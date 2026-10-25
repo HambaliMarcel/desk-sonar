@@ -385,6 +385,9 @@ def api_waterfall(store, minutes):
     return {"rows": [[ts, list(b)] for ts, b in rows]}
 
 
+_last_manual = 0.0      # rate limit for manual analysis (protects the API budget)
+
+
 class Handler(BaseHTTPRequestHandler):
     store = engine = None
 
@@ -420,7 +423,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"anomalies": analysis.anomalies(self.store, time.time() - days * 86400)[::-1][:60]})
             elif u.path == "/api/reports":
                 rows = self.store.q("SELECT day, created, model, input_tokens, output_tokens, cost_usd, body FROM reports ORDER BY day DESC LIMIT 14")
-                self._json({"has_key": bool(analysis.api_key()), "model": analysis.MODEL,
+                self._json({"has_key": bool(analysis.api_key()), "key_source": analysis.key_source(), "model": analysis.MODEL,
                             "reports": [{"day": d, "created": c, "model": m, "input_tokens": i, "output_tokens": o,
                                          "cost_usd": cu, "body": json.loads(b)} for d, c, m, i, o, cu, b in rows]})
             elif u.path == "/api/analyze":              # manual run for one day (default: yesterday)
@@ -429,6 +432,23 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(analysis.analyze_day(self.store, day, force=qs.get("force", ["0"])[0] == "1"))
                 except Exception as e:
                     self.store.health("error", f"analysis {day} failed: {e!r}")
+                    self._json({"error": repr(e)})
+            elif u.path == "/api/analyze_now":           # dashboard "Re-analyze now" button
+                global _last_manual
+                wait = 120 - (time.time() - _last_manual)
+                if wait > 0:
+                    self._json({"skipped": f"just ran one; try again in {int(wait)} s"})
+                    return
+                _last_manual = time.time()
+                hours = max(1, min(int(qs.get("hours", ["24"])[0]), 24))
+                try:
+                    r = analysis.analyze_recent(self.store, hours)
+                    if "_meta" in r:
+                        m = r["_meta"]
+                        self.store.health("info", f"manual analysis: {m['input_tokens']} in / {m['output_tokens']} out, ~Rp{m['cost_idr']}")
+                    self._json(r)
+                except Exception as e:
+                    self.store.health("error", f"manual analysis failed: {e!r}")
                     self._json({"error": repr(e)})
             elif u.path == "/api/audio":
                 mins = min(int(qs.get("minutes", ["60"])[0]), 1440)

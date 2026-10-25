@@ -67,6 +67,11 @@ td{padding:5px 6px;border-bottom:1px solid var(--grid);white-space:nowrap}
 .guess{display:grid;grid-template-columns:110px 70px 1fr;gap:4px 12px;font-size:13px;border-bottom:1px dashed var(--line);padding:6px 0}
 .guess .w{font:12px var(--mono);color:var(--muted)} .guess .e{grid-column:3;font-size:12px;color:var(--dim)}
 .conf-high{color:var(--ok)} .conf-medium{color:var(--warn)} .conf-low{color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:2px 0 10px}
+.btn{font:500 12px var(--mono);letter-spacing:.06em;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:2px;padding:7px 14px;cursor:pointer}
+.btn:hover{border-color:var(--muted)} .btn:focus-visible{outline:1px solid var(--sig)}
+.btn.primary{border-color:var(--sig);color:var(--sig)}
+.btn[disabled]{opacity:.5;cursor:progress}
 .tag{display:inline-block;font:10.5px var(--mono);border:1px solid var(--line);padding:0 6px;margin:0 4px 2px 0;color:var(--muted)}
 @media (max-width:980px){.grid,.row3{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -142,7 +147,12 @@ td{padding:5px 6px;border-bottom:1px solid var(--grid);white-space:nowrap}
 
 <div class="tab" id="tab-daily" hidden>
   <section class="panel">
-    <div class="ph"><h2>Daily analysis · Claude Sonnet 5.5, once a day at 06:00</h2><span class="note" id="dailyCost">—</span></div>
+    <div class="ph"><h2>Pattern analysis · Claude Sonnet 5.5 · auto daily at 06:00</h2><span class="note" id="dailyCost">—</span></div>
+    <div class="actions">
+      <button class="btn" id="btnSync" type="button">Sync now</button>
+      <button class="btn primary" id="btnAnalyze" type="button">Re-analyze last 24 h</button>
+      <span class="note" id="actNote">Sync reloads the latest logs (free). Re-analyze sends the last 24 h of numbers to Claude (~Rp200–1000).</span>
+    </div>
     <div id="dailyStatus" class="empty">Loading…</div>
     <div id="dailyBody"></div>
   </section>
@@ -344,7 +354,7 @@ async function loadDaily() {
   $('dailyCost').textContent = `${r.reports.length} reports · total ~Rp${Math.round(total * 16500).toLocaleString()}`;
   if (!r.reports.length) {
     $('dailyStatus').textContent = r.has_key
-      ? 'No report yet. The first one is written after 06:00 for the previous day, once there is at least ~1 h of data.'
+      ? 'No report yet. Press "Re-analyze last 24 h" for one now, or wait for the automatic run after 06:00.'
       : 'Waiting for an API key: put ANTHROPIC_API_KEY=... in desk-sonar/.env (a personal key, not a company one). Data keeps logging meanwhile.';
     $('dailyBody').innerHTML = ''; return;
   }
@@ -354,7 +364,7 @@ async function loadDaily() {
     const g = arr => (arr || []).map(x => `<div class="guess"><span class="w">${esc(x.when)}</span><span class="conf-${esc(x.confidence)}">${esc(x.confidence)}</span><span>${esc(x.guess)}</span><span class="e">${esc(x.evidence)}</span></div>`).join('') || '<div class="empty">—</div>';
     const li = arr => (arr || []).length ? `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<div class="empty">—</div>';
     return `<article class="rep panel" style="background:var(--panel2)">
-      <div class="ph"><span class="day">${esc(rep.day)}</span><span class="note">${esc(rep.model)} · ${rep.input_tokens} in / ${rep.output_tokens} out · ~Rp${m.cost_idr ?? '—'} · coverage ${m.coverage_pct ?? '—'}%</span></div>
+      <div class="ph"><span class="day">${esc(rep.day)}</span><span class="note">${esc(m.window || '')} · ${m.logged_minutes ?? '—'} min logged · ${m.events ?? 0} events · ${esc(rep.model)} · ${rep.input_tokens} in / ${rep.output_tokens} out · ~Rp${m.cost_idr ?? '—'}</span></div>
       <div><h3>Summary</h3><p>${esc(b.summary)}</p></div>
       <div><h3>Room condition</h3><p>${esc(b.room_condition)}</p></div>
       <div><h3>Activity guesses</h3>${g(b.activity_guesses)}</div>
@@ -363,6 +373,21 @@ async function loadDaily() {
       <div><h3>Data quality</h3><p>${esc(b.data_quality)}</p></div></article>`;
   }).join('');
 }
+
+$('btnSync').addEventListener('click', async () => {
+  const b = $('btnSync'); b.disabled = true; $('actNote').textContent = 'Syncing…';
+  await Promise.all([refreshSlow(), refreshDay(), loadDaily(), loadScan()]);
+  b.disabled = false; $('actNote').textContent = `Synced ${new Date().toLocaleTimeString()}.`;
+});
+$('btnAnalyze').addEventListener('click', async () => {
+  const b = $('btnAnalyze'); b.disabled = true; const t0 = Date.now();
+  const tick = setInterval(() => $('actNote').textContent = `Analyzing with Claude… ${Math.round((Date.now() - t0) / 1000)} s`, 500);
+  try {
+    const r = await (await fetch('/api/analyze_now?hours=24')).json();
+    $('actNote').textContent = r.skipped ? `Not run: ${r.skipped}` : r.error ? `Failed: ${r.error}` : `Done in ${Math.round((Date.now() - t0) / 1000)} s · ~Rp${r._meta.cost_idr}`;
+  } catch (e) { $('actNote').textContent = 'Failed: ' + e; }
+  clearInterval(tick); b.disabled = false; loadDaily();
+});
 
 // ---- anomaly scope
 let AN = [];
