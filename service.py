@@ -24,6 +24,7 @@ import numpy as np
 import sounddevice as sd
 
 import analysis
+import pcmon
 import sonar as cfg
 
 HERE = Path(__file__).parent
@@ -487,7 +488,7 @@ _last_manual = 0.0      # rate limit for manual analysis (protects the API budge
 
 
 class Handler(BaseHTTPRequestHandler):
-    store = engine = None
+    store = engine = mon = None
 
     def log_message(self, *a):
         pass
@@ -553,6 +554,31 @@ class Handler(BaseHTTPRequestHandler):
                 rows = self.store.q("SELECT ts/60, AVG(low), AVG(mid), AVG(high), MAX(mid_peak) FROM audio WHERE ts>=? GROUP BY ts/60 ORDER BY ts/60",
                                     (int(time.time()) - mins * 60,))
                 self._json({"minutes": [{"m": m * 60, "low": l, "mid": mi, "high": h, "mid_peak": p} for m, l, mi, h, p in rows]})
+            elif u.path == "/api/pc/now":
+                self._json(pcmon.pc_now(self.store, self.mon))
+            elif u.path == "/api/pc/power":
+                self._json(pcmon.power_summary(self.store, self.mon))
+            elif u.path == "/api/pc/sensors":
+                self._json({"sensors": self.mon.sensors})
+            elif u.path == "/api/pc/timeline":
+                hours = max(1, min(int(qs.get("hours", ["24"])[0]), 192))
+                cols = [c for c in qs.get("cols", ["cpu_temp,gpu_temp,cpu_load,gpu_load,wall_w"])[0].split(",") if c in pcmon.COLS]
+                self._json(pcmon.timeline(self.store, "pc", cols, hours, 60 if hours <= 24 else 600))
+            elif u.path == "/api/pc/procs":             # heaviest programs over a window, from the per-minute top 5
+                hours = max(1, min(int(qs.get("hours", ["24"])[0]), 192))
+                rows = self.store.q("SELECT name, AVG(cpu), MAX(cpu), AVG(mb), COUNT(*) FROM procs WHERE ts>=? GROUP BY name "
+                                    "ORDER BY SUM(cpu) DESC LIMIT 10", (int(time.time()) - hours * 3600,))
+                self._json({"hours": hours, "rows": [{"name": n, "avg_cpu": a, "max_cpu": m, "avg_mb": mb, "minutes": k} for n, a, m, mb, k in rows]})
+            elif u.path == "/api/net/summary":
+                self._json(pcmon.net_summary(self.store, self.mon))
+            elif u.path == "/api/net/timeline":
+                hours = max(1, min(int(qs.get("hours", ["24"])[0]), 192))
+                b = 60 if hours <= 24 else 600
+                rows = self.store.q(f"SELECT CAST(ts/{b} AS INTEGER)*{b} AS k, target, AVG(rtt), MAX(rtt), "
+                                    "SUM(rtt IS NULL)*1.0/COUNT(*) FROM ping WHERE ts>=? GROUP BY k, target ORDER BY k",
+                                    (time.time() - hours * 3600,))
+                sp = self.store.q("SELECT ts, down, up FROM speed WHERE ts>=? AND err IS NULL ORDER BY ts", (time.time() - hours * 3600,))
+                self._json({"t0": time.time() - hours * 3600, "bucket": b, "ping": rows, "speed": sp})
             elif u.path == "/api/sig":                  # Doppler fingerprint of one event
                 r = self.store.q("SELECT sig, start, end, gesture FROM events WHERE id=?", (int(qs.get("id", ["0"])[0]),))
                 if not r or r[0][0] is None:
@@ -581,6 +607,29 @@ class Handler(BaseHTTPRequestHandler):
             self.store.set_setting("wave_action", v)
             self.store.health("info", f"wave action set to {v}")
             self._json({"wave_action": v})
+        elif u.path == "/api/pc/settings":
+            changed = {}
+            for k in pcmon.DEFAULTS:
+                if k in qs:
+                    v = qs[k][0]
+                    if k != "tariff_label":
+                        try:
+                            f = float(v)
+                        except ValueError:
+                            self.send_error(400); return
+                        if f < 0 or (k == "psu_eff" and not 0.5 <= f <= 1) or (k == "speedtest_min" and 0 < f < 5):
+                            self.send_error(400); return
+                    self.store.set_setting(k, v[:60]); changed[k] = v[:60]
+            self.store.health("info", f"power/network settings changed: {changed}")
+            self._json({"saved": changed})
+        elif u.path == "/api/net/speedtest":
+            threading.Thread(target=self.mon.run_speedtest, daemon=True).start()
+            self._json({"started": True})
+        elif u.path == "/api/net/geo":
+            try:
+                self._json(self.mon.refresh_geo())
+            except Exception as e:
+                self._json({"error": repr(e)})
         else:
             self.send_error(404)
 
@@ -627,7 +676,9 @@ def main():
     store = Store(DB_PATH)
     store.health("info", f"service start (pid {__import__('os').getpid()})")
     engine = Engine(store)
-    Handler.store, Handler.engine = store, engine
+    mon = pcmon.PcMon(store)
+    mon.start()
+    Handler.store, Handler.engine, Handler.mon = store, engine, mon
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()
