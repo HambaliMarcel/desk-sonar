@@ -5,197 +5,322 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Desk Sonar</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-/* Instrument panel: one dark lab-instrument look. Signal = cyan, motion = amber. */
+/* A bench instrument: warm enclosure, physical soft keys, dark glass screens for the data.
+   Mono type is only for measurements. Orange is the motion lamp and nothing else. */
 :root{
-  --bg:#090c10; --panel:#0f141a; --panel2:#121921; --line:#1c2530; --grid:#18202a;
-  --fg:#d3dbe4; --muted:#7a8696; --dim:#4c5866;
-  --sig:#5cc4d6; --mot:#f0a646; --ok:#5fcf8f; --warn:#e8c25a; --bad:#e8686c;
-  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace; --sans:"IBM Plex Sans",system-ui,"Segoe UI",sans-serif;
-  color-scheme:dark;
+  --body:#d9d5cc; --body-2:#cdc8be; --edge:#b4ad9f; --hi:rgba(255,255,255,.55);
+  --ink:#1c1e21; --ink-2:#4f5257; --accent:#d4541b; --accent-ink:#9c3a0d;
+  --scr:#0c0f12; --scr-2:#11161b; --scr-grid:#1c242c; --scr-ink:#b3bec7; --scr-dim:#66727d;
+  --trace:#7fd0de; --mot:#f0a646; --ok:#2f8a55; --warn:#a87a12; --bad:#b8352f;
+  --ui:"Archivo",system-ui,sans-serif; --num:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --body:#222428; --body-2:#1b1d20; --edge:#363a3f; --hi:rgba(255,255,255,.04);
+  --ink:#e6e2da; --ink-2:#a9a59d; --accent:#ef6a2c; --accent-ink:#f39060;
+  --scr:#090b0d; --scr-2:#0e1216; --ok:#5fc48a; --warn:#e0b54e; --bad:#ec6a62; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --body:#222428; --body-2:#1b1d20; --edge:#363a3f; --hi:rgba(255,255,255,.04);
+  --ink:#e6e2da; --ink-2:#a9a59d; --accent:#ef6a2c; --accent-ink:#f39060;
+  --scr:#090b0d; --scr-2:#0e1216; --ok:#5fc48a; --warn:#e0b54e; --bad:#ec6a62; color-scheme:dark;
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 var(--sans);
-  padding:18px max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left))}
-.wrap{max-width:1320px;margin:0 auto;display:grid;gap:14px}
-header{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 22px;border-bottom:1px solid var(--line);padding-bottom:12px}
-h1{font:600 15px var(--mono);letter-spacing:.14em;text-transform:uppercase;margin:0}
-.sub{font:12px var(--mono);color:var(--muted)}
-.right{margin-left:auto;display:flex;gap:18px;align-items:baseline;font:12px var(--mono);color:var(--muted)}
-.chip{font:600 12px var(--mono);letter-spacing:.1em;padding:3px 10px;border:1px solid currentColor;border-radius:2px}
-.st-still{color:var(--ok)} .st-motion{color:var(--mot)} .st-calibrating,.st-starting{color:var(--warn)} .st-offline{color:var(--bad)}
-.grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) 320px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:12px 14px;min-width:0}
-.ph{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
-.ph h2{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0}
-.ph .note{font:11px var(--mono);color:var(--dim)}
-canvas{display:block;width:100%}
-.readouts{display:grid;gap:10px}
-.ro{border-bottom:1px solid var(--line);padding-bottom:9px}
-.ro:last-child{border-bottom:0}
-.ro .k{font:11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.ro .v{font:500 28px var(--mono);font-variant-numeric:tabular-nums;line-height:1.15}
-.ro .v small{font-size:13px;color:var(--muted);margin-left:4px}
-.ro .x{font:11px var(--mono);color:var(--dim)}
-.bar{height:6px;background:var(--grid);position:relative;margin-top:6px}
-.bar i{position:absolute;top:0;bottom:0;background:var(--sig)}
-.bar b{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--dim)}
-.row3{display:grid;gap:14px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
-.insights{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-.insights li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dashed var(--line);padding-bottom:6px;font-size:13px}
-.insights li span:last-child{font:500 13px var(--mono);font-variant-numeric:tabular-nums;text-align:right}
-table{width:100%;border-collapse:collapse;font:12px var(--mono);font-variant-numeric:tabular-nums}
-th{font-weight:500;text-align:left;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;font-size:10.5px;padding:5px 6px;border-bottom:1px solid var(--line)}
-td{padding:5px 6px;border-bottom:1px solid var(--grid);white-space:nowrap}
-.scroll{overflow:auto;max-height:280px}
-.lvl-warn{color:var(--warn)} .lvl-error{color:var(--bad)} .lvl-info{color:var(--muted)}
-.foot{font:11px var(--mono);color:var(--dim);display:flex;flex-wrap:wrap;gap:6px 20px}
-.empty{font:12px var(--mono);color:var(--dim);padding:14px 0}
-.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line)}
-.tabs button{all:unset;cursor:pointer;font:500 11.5px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:8px 14px;border-bottom:2px solid transparent}
-.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--sig)}
-.tabs button:focus-visible{outline:1px solid var(--sig)}
-.tab{display:grid;gap:14px}
+html{background:var(--body)}
+body{margin:0;background:var(--body);color:var(--ink);font:15px/1.5 var(--ui);font-stretch:96%;
+  padding:16px max(16px,env(safe-area-inset-right)) 48px max(16px,env(safe-area-inset-left));-webkit-font-smoothing:antialiased}
+::selection{background:var(--accent);color:#fff}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+::-webkit-scrollbar{width:10px;height:10px} ::-webkit-scrollbar-thumb{background:var(--edge);border-radius:5px;border:2px solid var(--body)}
+.wrap{max-width:1280px;margin:0 auto}
+.n{font-family:var(--num);font-variant-numeric:tabular-nums;font-feature-settings:"zero" 0}
+
+/* name plate */
+.plate{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:4px 0 14px}
+.plate h1{font:700 22px/1 var(--ui);font-stretch:80%;letter-spacing:-.01em;margin:0}
+.plate .spec{color:var(--ink-2);font-size:13px}
+.lamp{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.lamp i{width:11px;height:11px;border-radius:50%;background:#6b6f74;box-shadow:inset 0 -1px 2px rgba(0,0,0,.4)}
+.lamp[data-s="still"] i{background:#3aa66a}
+.lamp[data-s="motion"] i{background:radial-gradient(circle at 40% 35%,#ffd2b8,var(--accent) 55%,#8a2f08)}
+.lamp[data-s="calibrating"] i,.lamp[data-s="starting"] i{background:#d9a62c}
+.lamp[data-s="offline"] i{background:var(--bad)}
+.plate .clock{margin-left:auto;color:var(--ink-2);font-size:13px;display:flex;gap:16px}
+
+/* soft keys */
+.keys{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.key{appearance:none;font:600 13.5px var(--ui);font-stretch:90%;color:var(--ink);cursor:pointer;
+  background:linear-gradient(var(--hi),transparent 60%) ,var(--body-2);border:1px solid var(--edge);border-radius:5px;
+  padding:8px 14px 8px 12px;display:inline-flex;align-items:center;gap:8px;
+  box-shadow:0 1px 1px rgba(0,0,0,.12),0 2px 5px -2px rgba(0,0,0,.18);transition:transform .08s,box-shadow .08s}
+.key::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--edge)}
+.key:active{transform:translateY(1px);box-shadow:0 0 1px rgba(0,0,0,.2)}
+.key[aria-selected="true"]::before,.key[aria-pressed="true"]::before{background:radial-gradient(circle at 40% 35%,#ffd2b8,var(--accent) 60%)}
+.key[disabled]{opacity:.55;cursor:progress}
+.key.plain::before{display:none}
+.key.plain{padding:8px 14px}
+
+/* layout */
+.tab{display:grid;gap:26px}
 .tab[hidden]{display:none}
-.lv{display:grid;grid-template-columns:92px 1fr 54px;align-items:center;gap:8px;font:11px var(--mono);color:var(--dim);margin-top:5px}
-.lv .bar{margin:0} .lv em{font-style:normal;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
-.rep{display:grid;gap:14px}
-.rep h3{font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
-.rep p{margin:0;max-width:78ch}
-.rep .day{font:600 13px var(--mono);color:var(--fg)}
-.guess{display:grid;grid-template-columns:110px 70px 1fr;gap:4px 12px;font-size:13px;border-bottom:1px dashed var(--line);padding:6px 0}
-.guess .w{font:12px var(--mono);color:var(--muted)} .guess .e{grid-column:3;font-size:12px;color:var(--dim)}
-.conf-high{color:var(--ok)} .conf-medium{color:var(--warn)} .conf-low{color:var(--muted)}
-.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:2px 0 10px}
-.btn{font:500 12px var(--mono);letter-spacing:.06em;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:2px;padding:7px 14px;cursor:pointer}
-.btn:hover{border-color:var(--muted)} .btn:focus-visible{outline:1px solid var(--sig)}
-.btn.primary{border-color:var(--sig);color:var(--sig)}
-.btn[disabled]{opacity:.5;cursor:progress}
-.tag{display:inline-block;font:10.5px var(--mono);border:1px solid var(--line);padding:0 6px;margin:0 4px 2px 0;color:var(--muted)}
-@media (max-width:980px){.grid,.row3{grid-template-columns:minmax(0,1fr)}}
+.split{display:grid;gap:22px;grid-template-columns:minmax(0,1fr) 300px;align-items:start}
+.halves{display:grid;gap:26px;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}
+section{min-width:0}
+.sh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 14px;margin:0 0 10px;
+  padding-bottom:7px;border-bottom:1px solid var(--edge);box-shadow:0 1px 0 var(--hi)}
+.sh h2{font:650 16px var(--ui);font-stretch:88%;margin:0;letter-spacing:-.005em}
+.sh p{margin:0;font-size:13px;color:var(--ink-2)}
+
+/* screens */
+.screen{background:var(--scr);border-radius:7px;padding:10px;position:relative;
+  box-shadow:inset 0 2px 7px rgba(0,0,0,.55),0 0 0 1px var(--edge),0 1px 0 1px var(--hi)}
+.screen canvas{display:block;width:100%}
+.marker{position:absolute;left:18px;top:16px;font:12px/1.55 var(--num);color:var(--scr-ink);pointer-events:none;
+  background:color-mix(in srgb,var(--scr) 80%,transparent);padding:4px 8px;border-radius:3px}
+.marker b{font-weight:500;color:#e6edf2}
+.marker .m{color:var(--mot)}
+.under{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:10px;font-size:13px;color:var(--ink-2)}
+
+/* readout column */
+dl.ro{margin:0;display:grid;grid-template-columns:auto 1fr;border-top:1px solid var(--edge)}
+dl.ro dt,dl.ro dd{margin:0;padding:9px 0;border-bottom:1px solid var(--edge)}
+dl.ro dt{font-size:13.5px;color:var(--ink-2);padding-right:12px}
+dl.ro dd{text-align:right;font:500 19px/1.2 var(--num);font-variant-numeric:tabular-nums}
+dl.ro dd small{font:13px var(--ui);color:var(--ink-2);margin-left:3px}
+dl.ro dd .sub{display:block;font:12.5px/1.35 var(--ui);color:var(--ink-2);margin-top:3px}
+dl.ro dd.wide{grid-column:1/-1;text-align:left;padding-top:0}
+.meter{height:8px;border-radius:4px;background:var(--body-2);box-shadow:inset 0 1px 2px rgba(0,0,0,.25);position:relative;overflow:visible}
+.meter i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--ink-2);transition:width .12s}
+.meter i.hot{background:var(--accent)}
+.meter b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);border-radius:1px}
+.lv{display:grid;grid-template-columns:76px 1fr 56px;gap:8px;align-items:center;font-size:12.5px;color:var(--ink-2);margin-top:6px}
+.lv em{font:normal 12px var(--num);text-align:right}
+
+/* lists and tables */
+.facts{margin:0;padding:0;list-style:none}
+.facts li{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--edge);font-size:14px}
+.facts li span:first-child{color:var(--ink-2)}
+.facts li span:last-child{font:14px var(--num);text-align:right}
+.tbl{overflow:auto;max-height:340px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{font-weight:600;font-stretch:90%;text-align:left;color:var(--ink-2);padding:6px 8px;border-bottom:1px solid var(--edge);position:sticky;top:0;background:var(--body)}
+td{padding:6px 8px;border-bottom:1px solid color-mix(in srgb,var(--edge) 60%,transparent);white-space:nowrap;vertical-align:middle}
+td.n{font-size:13px}
+tr.sim td{color:var(--ink-2)}
+canvas.fp{width:72px;height:26px;border-radius:3px;background:var(--scr);display:block;image-rendering:pixelated}
+.gtag{font-weight:600;font-stretch:90%}
+.empty{color:var(--ink-2);font-size:14px;padding:12px 0}
+.lvl-warn{color:var(--warn)} .lvl-error{color:var(--bad)} .lvl-info{color:var(--ink-2)}
+.note{font-size:13px;color:var(--ink-2);max-width:72ch}
+.note a{color:var(--accent-ink);text-underline-offset:3px}
+footer{margin-top:34px;padding-top:10px;border-top:1px solid var(--edge);display:flex;flex-wrap:wrap;gap:6px 22px;font-size:12.5px;color:var(--ink-2)}
+
+/* gestures */
+.gbig{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.gname{font:700 44px/1 var(--ui);font-stretch:78%;letter-spacing:-.02em;margin:4px 0 2px}
+.gwhen{font-size:13.5px;color:var(--ink-2)}
+.glist{display:grid;gap:0;margin:0;padding:0;list-style:none}
+.glist li{display:grid;grid-template-columns:84px 1fr;gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--edge)}
+.glist b{font-weight:650;font-stretch:90%} .glist p{margin:2px 0 0;font-size:13.5px;color:var(--ink-2)}
+.glist canvas{width:84px;height:34px;border-radius:4px;background:var(--scr)}
+.switch{display:flex;gap:14px;align-items:flex-start;padding:12px 0}
+.switch input{appearance:none;flex:none;width:44px;height:24px;border-radius:12px;background:var(--body-2);border:1px solid var(--edge);position:relative;cursor:pointer;margin:2px 0 0;box-shadow:inset 0 1px 2px rgba(0,0,0,.2)}
+.switch input::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--ink-2);transition:left .15s}
+.switch input:checked{background:color-mix(in srgb,var(--accent) 30%,var(--body-2))}
+.switch input:checked::after{left:22px;background:var(--accent)}
+
+/* daily notes */
+.rep{padding:16px 0;border-bottom:1px solid var(--edge);display:grid;gap:14px}
+.rep h3{font:650 14px var(--ui);font-stretch:90%;margin:0 0 4px}
+.rep p{margin:0;max-width:74ch}
+.rep .day{font:700 20px var(--ui);font-stretch:82%}
+.rep ul{margin:0;padding-left:18px;max-width:74ch}
+.guess{display:grid;grid-template-columns:110px 64px 1fr;gap:2px 12px;font-size:14px;padding:6px 0;border-bottom:1px solid color-mix(in srgb,var(--edge) 60%,transparent)}
+.guess .w{font:12.5px var(--num);color:var(--ink-2)} .guess .e{grid-column:3;font-size:13px;color:var(--ink-2)}
+.conf-high{color:var(--ok)} .conf-medium{color:var(--warn)} .conf-low{color:var(--ink-2)}
+.tag{display:inline-block;font-size:12px;border:1px solid var(--edge);border-radius:3px;padding:0 6px;margin:0 4px 2px 0;color:var(--ink-2)}
+
+@media (max-width:960px){.split,.halves{grid-template-columns:minmax(0,1fr)}.plate .clock{margin-left:0;width:100%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <div class="wrap">
-<header>
-  <h1>Desk Sonar</h1>
-  <span class="sub">CW Doppler · f₀ 21.50 kHz · speaker → room → mic</span>
-  <span class="chip st-starting" id="chip">STARTING</span>
-  <div class="right"><span id="since">—</span><span id="uptime">uptime —</span><span id="clock">—</span></div>
-</header>
 
-<nav class="tabs" role="tablist">
-  <button role="tab" data-tab="live" aria-selected="true">Live</button>
-  <button role="tab" data-tab="daily" aria-selected="false">Daily analysis</button>
-  <button role="tab" data-tab="scan" aria-selected="false">Anomaly scanner</button>
+<div class="plate">
+  <h1>Desk Sonar</h1>
+  <span class="spec">21.5 kHz continuous-wave Doppler · Realtek speaker → KiiP M9 mic</span>
+  <span class="lamp" id="lamp" data-s="starting"><i></i><span id="lampTxt">Starting</span></span>
+  <span class="clock"><span id="since">—</span><span id="uptime" class="n">—</span><span id="clock" class="n">—</span></span>
+</div>
+
+<nav class="keys" role="tablist">
+  <button class="key" role="tab" data-tab="live" aria-selected="true">Live</button>
+  <button class="key" role="tab" data-tab="gest" aria-selected="false">Gestures</button>
+  <button class="key" role="tab" data-tab="daily" aria-selected="false">Daily notes</button>
+  <button class="key" role="tab" data-tab="scan" aria-selected="false">Odd motion</button>
 </nav>
 
+<!-- LIVE -->
 <div class="tab" id="tab-live">
-<div class="grid">
-  <section class="panel">
-    <div class="ph"><h2>Doppler waterfall · last 60 s</h2><span class="note">rise above quiet level per bin, 0–24 dB</span></div>
-    <canvas id="wf" height="300"></canvas>
+  <div class="split">
+    <section>
+      <div class="sh"><h2>Echo spectrum, last 60 seconds</h2><p>brightness = how far each frequency rose above the quiet room</p></div>
+      <div class="screen"><canvas id="wf" height="300"></canvas>
+        <div class="marker" id="marker"><b id="mkShift">0 Hz</b> · <b id="mkVel">0.00 m/s</b><br><span id="mkDir">nothing moving</span></div></div>
+      <div class="under">
+        <button class="key" id="btnListen" type="button" aria-pressed="false">Listen to the echo</button>
+        <span id="listenNote">Plays the Doppler band shifted down into hearing range, live. Toward = higher pitch.</span>
+      </div>
+    </section>
+    <section>
+      <div class="sh"><h2>Readout</h2></div>
+      <dl class="ro">
+        <dt>Motion score</dt><dd><span id="score">—</span><small>dB</small></dd>
+        <dd class="wide"><div class="meter"><i id="scoreBar"></i><b id="limitMark"></b></div><span class="sub" id="limit">threshold —</span></dd>
+        <dt>Carrier</dt><dd><span id="snr">—</span><small>dB</small><span class="sub" id="health">vs calibration</span></dd>
+        <dt>At the desk</dt><dd style="font-size:15px"><span id="desk">—</span><span class="sub" id="deskSub"></span></dd>
+        <dt>Last gesture</dt><dd style="font-size:15px"><span id="lastG">—</span><span class="sub" id="lastGSub"></span></dd>
+        <dt>Room sound</dt><dd style="font-size:12px"><span class="sub" style="margin:0">levels only, nothing recorded</span></dd>
+        <dd class="wide">
+          <div class="lv"><span>low</span><div class="meter"><i id="aLow"></i></div><em id="aLowV">—</em></div>
+          <div class="lv"><span>voice range</span><div class="meter"><i id="aMid"></i></div><em id="aMidV">—</em></div>
+          <div class="lv"><span>high</span><div class="meter"><i id="aHigh"></i></div><em id="aHighV">—</em></div>
+        </dd>
+      </dl>
+    </section>
+  </div>
+
+  <section>
+    <div class="sh"><h2>Motion score, last 2 minutes</h2><p>orange = motion · dashed = adaptive threshold</p></div>
+    <div class="screen"><canvas id="trace" height="130"></canvas></div>
   </section>
-  <section class="panel readouts">
-    <div class="ro"><div class="k">Motion score</div><div class="v" id="score">—<small>dB</small></div>
-      <div class="bar"><i id="scoreBar"></i><b id="limitMark"></b></div><div class="x" id="limit">threshold —</div></div>
-    <div class="ro"><div class="k">Doppler shift Δf</div><div class="v" id="shift">—<small>Hz</small></div><div class="x">sign: + toward the speaker, − away</div></div>
-    <div class="ro"><div class="k">Radial velocity</div><div class="v" id="vel">—<small>m/s</small></div><div class="x" id="dir">v = Δf·c / 2f₀ , c = 343 m/s</div></div>
-    <div class="ro"><div class="k">Carrier level</div><div class="v" id="snr">—<small>dB</small></div><div class="x" id="health">vs calibrated level</div></div>
-    <div class="ro"><div class="k">Room loudness · levels only</div>
-      <div class="lv"><span>low 60–300 Hz</span><div class="bar"><i id="aLow"></i></div><em id="aLowV">—</em></div>
-      <div class="lv"><span>mid 0.3–3 kHz</span><div class="bar"><i id="aMid"></i></div><em id="aMidV">—</em></div>
-      <div class="lv"><span>high 3–10 kHz</span><div class="bar"><i id="aHigh"></i></div><em id="aHighV">—</em></div>
-      <div class="x">dBFS · no audio is recorded</div></div>
+
+  <section>
+    <div class="sh"><h2>Last 24 hours</h2><p id="cov">—</p></div>
+    <div class="screen"><canvas id="day" height="110"></canvas></div>
   </section>
+
+  <div class="halves">
+    <section>
+      <div class="sh"><h2>Week by hour</h2><p>seconds of motion, local time</p></div>
+      <div class="screen"><canvas id="heat" height="200"></canvas></div>
+    </section>
+    <section>
+      <div class="sh"><h2>So far</h2><p>refreshes every 10 s</p></div>
+      <ul class="facts" id="ins"></ul>
+    </section>
+  </div>
+
+  <div class="halves">
+    <section>
+      <div class="sh"><h2>Motion events</h2><p>latest 40 · fingerprint = the event's own echo spectrum</p></div>
+      <div class="tbl"><table><thead><tr><th>Started</th><th>Fingerprint</th><th>Length</th><th>Speed</th><th>Shape</th></tr></thead><tbody id="ev"></tbody></table>
+      <div class="empty" id="evEmpty">Nothing has moved yet.</div></div>
+    </section>
+    <section>
+      <div class="sh"><h2>Instrument log</h2></div>
+      <div class="tbl"><table><thead><tr><th>Time</th><th>Message</th></tr></thead><tbody id="hl"></tbody></table></div>
+    </section>
+  </div>
 </div>
 
-<section class="panel">
-  <div class="ph"><h2>Motion score · last 2 min</h2><span class="note">amber = motion, dashed = adaptive threshold</span></div>
-  <canvas id="trace" height="130"></canvas>
-</section>
-
-<section class="panel">
-  <div class="ph"><h2>Activity · last 24 h</h2><span class="note" id="cov">coverage —</span></div>
-  <canvas id="day" height="90"></canvas>
-</section>
-
-<div class="row3">
-  <section class="panel">
-    <div class="ph"><h2>Weekly pattern · motion seconds by day × hour</h2><span class="note">local time</span></div>
-    <canvas id="heat" height="210"></canvas>
-  </section>
-  <section class="panel">
-    <div class="ph"><h2>Findings</h2><span class="note">updated every 10 s</span></div>
-    <ul class="insights" id="ins"></ul>
-  </section>
+<!-- GESTURES -->
+<div class="tab" id="tab-gest" hidden>
+  <div class="halves">
+    <section>
+      <div class="sh"><h2>Last gesture</h2><p>time runs left to right · up = toward the speaker</p></div>
+      <div class="screen"><canvas id="gfp" height="220"></canvas></div>
+      <div class="gname" id="gName">—</div>
+      <div class="gwhen" id="gWhen">Move a hand toward or away from the speaker, or wave at it.</div>
+    </section>
+    <section>
+      <div class="sh"><h2>What it can tell apart</h2></div>
+      <ul class="glist" id="glist"></ul>
+    </section>
+  </div>
+  <div class="halves">
+    <section>
+      <div class="sh"><h2>Recent gestures</h2><p>short motions only, under 3 s</p></div>
+      <div class="tbl"><table><thead><tr><th>When</th><th>Fingerprint</th><th>Gesture</th></tr></thead><tbody id="gHist"></tbody></table>
+      <div class="empty" id="gEmpty">No gestures yet.</div></div>
+    </section>
+    <section>
+      <div class="sh"><h2>Wave to play or pause</h2></div>
+      <label class="switch"><input type="checkbox" id="waveSw"><span><b>Send play/pause when it sees a wave</b><br>
+        <span class="note">Presses the media key on this PC (Spotify, YouTube, any player). Off by default. Anything short that swings back and forth near the speaker counts as a wave, so expect the odd false press.</span></span></label>
+      <p class="note" id="waveNote"></p>
+      <p class="note">Gesture names come from the sign of the Doppler shift over time, the method from
+        <a href="https://www.microsoft.com/en-us/research/publication/soundwave-using-doppler-effect-sense-gestures/" target="_blank" rel="noopener">SoundWave (Gupta et al., Microsoft Research, CHI 2012)</a>.
+        It reads direction, not hand shape, so a cat walking past gets a name too.</p>
+    </section>
+  </div>
 </div>
 
-<div class="row3">
-  <section class="panel">
-    <div class="ph"><h2>Motion events</h2><span class="note">last 40 · 7 days</span></div>
-    <div class="scroll"><table><thead><tr><th>Start</th><th>Duration</th><th>Peak</th><th>Typical |v|</th><th>Toward / away</th></tr></thead><tbody id="ev"></tbody></table><div class="empty" id="evEmpty">No motion recorded yet.</div></div>
-  </section>
-  <section class="panel">
-    <div class="ph"><h2>Instrument log</h2><span class="note">health and restarts</span></div>
-    <div class="scroll"><table><thead><tr><th>Time</th><th>Level</th><th>Message</th></tr></thead><tbody id="hl"></tbody></table></div>
-  </section>
-</div>
-
-</div><!-- /tab-live -->
-
+<!-- DAILY -->
 <div class="tab" id="tab-daily" hidden>
-  <section class="panel">
-    <div class="ph"><h2>Pattern analysis · Claude Sonnet 5.5 · auto daily at 06:00</h2><span class="note" id="dailyCost">—</span></div>
-    <div class="actions">
-      <button class="btn" id="btnSync" type="button">Sync now</button>
-      <button class="btn primary" id="btnAnalyze" type="button">Re-analyze last 24 h</button>
-      <span class="note" id="actNote">Sync reloads the latest logs (free). Re-analyze sends the last 24 h of numbers to Claude (~Rp200–1000).</span>
+  <section>
+    <div class="sh"><h2>Daily notes from Claude Sonnet 5.5</h2><p id="dailyCost">—</p></div>
+    <div class="keys" style="margin:4px 0 6px">
+      <button class="key plain" id="btnSync" type="button">Sync now</button>
+      <button class="key plain" id="btnAnalyze" type="button">Re-analyze last 24 h</button>
     </div>
+    <p class="note" id="actNote">Sync reloads the logs (free). Re-analyze sends the last 24 h of numbers, never audio, to Claude (about Rp200–1000). A note is also written automatically after 06:00.</p>
     <div id="dailyStatus" class="empty">Loading…</div>
     <div id="dailyBody"></div>
   </section>
 </div>
 
+<!-- ODD MOTION -->
 <div class="tab" id="tab-scan" hidden>
-  <div class="grid">
-    <section class="panel">
-      <div class="ph"><h2>Anomaly scope · 7 days</h2><span class="note">angle = time of day · radius = |v| · live sweep</span></div>
-      <canvas id="scope" height="460"></canvas>
+  <div class="split">
+    <section>
+      <div class="sh"><h2>Odd motion over 7 days</h2><p>angle = time of day · distance from centre = speed</p></div>
+      <div class="screen"><canvas id="scope" height="460"></canvas></div>
     </section>
-    <section class="panel readouts">
-      <div class="ro"><div class="k">What this shows</div><div class="x" style="font-size:12.5px;color:var(--muted);line-height:1.5">
-        Motion the sonar could not tie to an ordinary pattern: at night, isolated from other activity, very brief, or without a clear direction.
-        Sonar only detects moving matter, so every blip has a physical cause. The likely ones are listed per event.</div></div>
-      <div class="ro"><div class="k">Anomalies · 7 d</div><div class="v" id="anCount">—</div><div class="x" id="anLast">—</div></div>
-      <div class="ro"><div class="k">Live residue</div><div class="v" id="resid">—<small>dB</small></div><div class="x">echo energy left after the quiet model, right now</div></div>
+    <section>
+      <div class="sh"><h2>Reading it</h2></div>
+      <p class="note" style="margin-top:0">These are movements that don't fit the room's usual rhythm: at night, alone with nothing around them, very brief, or without a clear direction. Sonar only sees moving matter, so each has a physical cause, and the likely ones are listed.</p>
+      <dl class="ro" style="margin-top:12px">
+        <dt>Odd events, 7 days</dt><dd id="anCount">—</dd>
+        <dt>Most recent</dt><dd style="font-size:14px" id="anLast">—</dd>
+        <dt>Echo left over now</dt><dd><span id="resid">—</span><small>dB</small></dd>
+      </dl>
     </section>
   </div>
-  <section class="panel">
-    <div class="ph"><h2>Anomaly log</h2><span class="note">newest first</span></div>
-    <div class="scroll"><table><thead><tr><th>When</th><th>Signature</th><th>Duration</th><th>|v|</th><th>Likely physical causes</th></tr></thead><tbody id="anTable"></tbody></table><div class="empty" id="anEmpty">No anomalies yet.</div></div>
+  <section>
+    <div class="sh"><h2>Log</h2><p>newest first</p></div>
+    <div class="tbl"><table><thead><tr><th>When</th><th>Why it stood out</th><th>Length</th><th>Speed</th><th>Likely causes</th></tr></thead><tbody id="anTable"></tbody></table>
+    <div class="empty" id="anEmpty">Nothing odd yet.</div></div>
   </section>
 </div>
 
-<div class="foot"><span id="store">store —</span><span>Data stays on this PC (127.0.0.1). Kept 8 days.</span><span>Bins 5.9 Hz · hop 43 ms · 8-frame average</span></div>
+<footer><span id="store" class="n">—</span><span>Data stays on this PC. Kept 8 days.</span><span>5.9 Hz bins · 43 ms hop · 8-frame average</span>
+  <span><button class="key plain" id="btnTheme" type="button" style="padding:3px 10px;font-size:12px">Theme: auto</button></span></footer>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const C = { sig: css('--sig'), mot: css('--mot'), grid: css('--grid'), line: css('--line'), muted: css('--muted'), dim: css('--dim'), fg: css('--fg'), panel: css('--panel') };
+let C = {};
+function readColors() { for (const k of ['scr', 'scr-2', 'scr-grid', 'scr-ink', 'scr-dim', 'trace', 'mot', 'accent', 'ink', 'ink-2', 'edge', 'bad']) C[k] = css('--' + k); C.num = css('--num'); }
+readColors();
 const DPR = Math.min(window.devicePixelRatio || 1, 2);
 const fmtDur = s => { if (s == null) return '—'; s = Math.max(0, s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = Math.floor(s % 60); return h ? `${h}h ${String(m).padStart(2,'0')}m` : m ? `${m}m ${String(x).padStart(2,'0')}s` : `${s.toFixed(s < 10 ? 1 : 0)}s`; };
 const hhmm = t => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const hhmmss = t => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const dayTime = t => new Date(t * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const sign = (v, d = 0) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}`;
 
 // remember the CSS height once: setting cv.height rewrites the attribute, which would compound with DPR
 function fit(cv) { const r = cv.getBoundingClientRect(); const h = +(cv.dataset.h ||= cv.getAttribute('height')); cv.width = Math.round(r.width * DPR); cv.height = Math.round(h * DPR); cv.style.height = h + 'px'; const ctx = cv.getContext('2d'); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); return { ctx, w: r.width, h }; }
 
-// perceptual colormap: near-black -> deep blue -> teal -> amber -> white
-const STOPS = [[0,[9,12,16]],[0.25,[20,40,78]],[0.5,[38,128,150]],[0.75,[226,156,58]],[1,[250,244,226]]];
+// perceptual colormap for echo strength: screen black -> ink blue -> teal -> amber -> white
+const STOPS = [[0,[12,15,18]],[0.25,[22,42,80]],[0.5,[38,128,150]],[0.75,[228,156,58]],[1,[250,244,226]]];
 const LUT = Array.from({ length: 256 }, (_, i) => { const t = i / 255; let k = 0; while (t > STOPS[k + 1][0]) k++; const [a, ca] = STOPS[k], [b, cb] = STOPS[k + 1]; const u = (t - a) / (b - a); return ca.map((v, j) => Math.round(v + (cb[j] - v) * u)); });
 
 let META = null;
@@ -203,7 +328,7 @@ let META = null;
 // hidden tabs and reconnects never wipe what was already shown.
 const WF_SPAN = 60, WF_COLS = 600;          // 0.1 s per column
 const wf = { cv: $('wf'), rows: [], lastLive: 0 };
-const AXIS = 54;
+const AXIS = 70;
 function setupWaterfall() {
   const r = wf.cv.getBoundingClientRect();
   if (r.width < 50) return false;           // tab hidden: keep data, render later
@@ -227,8 +352,8 @@ async function backfill(minutes) {
   dirty = true;
 }
 function renderWaterfallImage() {
-  const NB = META.bins, img = wf.octx.createImageData(WF_COLS, NB), d = img.data, t0 = Date.now() / 1000 - WF_SPAN;
-  for (let i = 0; i < d.length; i += 4) { d[i] = 9; d[i + 1] = 12; d[i + 2] = 16; d[i + 3] = 255; }
+  const NB = META.bins, img = wf.octx.createImageData(WF_COLS, NB), d = img.data, t0 = Date.now() / 1000 - WF_SPAN, bg = LUT[0];
+  for (let i = 0; i < d.length; i += 4) { d[i] = bg[0]; d[i + 1] = bg[1]; d[i + 2] = bg[2]; d[i + 3] = 255; }
   for (const { t, row, w } of wf.rows) {
     const x0 = Math.floor((t - w - t0) * WF_COLS / WF_SPAN), x1 = Math.ceil((t - t0) * WF_COLS / WF_SPAN);
     for (let x = Math.max(0, x0); x < Math.min(WF_COLS, Math.max(x1, x0 + 1)); x++)
@@ -243,144 +368,285 @@ function drawWaterfall() {
   renderWaterfallImage();
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(wf.off, 0, 0, pw, ph);
-  ctx.strokeStyle = C.line; ctx.strokeRect(0.5, 0.5, pw - 1, ph - 1);
-  ctx.font = `10.5px ${css('--mono')}`; ctx.fillStyle = C.muted; ctx.textBaseline = 'middle';
+  ctx.font = `10.5px ${C.num}`; ctx.textBaseline = 'middle';
   const vh = META.view_hz, f0 = META.carrier;
   for (const hz of [-200, -100, 0, 100, 200]) {
     const y = ph / 2 - hz / vh * ph / 2;
-    ctx.strokeStyle = hz === 0 ? 'rgba(92,196,214,.35)' : 'rgba(122,134,150,.18)'; ctx.setLineDash(hz === 0 ? [] : [2, 4]);
+    ctx.strokeStyle = hz === 0 ? 'rgba(127,208,222,.3)' : 'rgba(179,190,199,.13)'; ctx.setLineDash(hz === 0 ? [] : [2, 5]);
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(pw, y); ctx.stroke(); ctx.setLineDash([]);
     const v = hz * 343 / (2 * f0);
-    ctx.fillText(`${hz > 0 ? '+' : ''}${hz} Hz`, pw + 6, y - 6);
-    ctx.fillStyle = C.dim; ctx.fillText(`${v > 0 ? '+' : ''}${v.toFixed(2)} m/s`, pw + 6, y + 6); ctx.fillStyle = C.muted;
+    ctx.fillStyle = C['scr-ink']; ctx.fillText(hz ? `${sign(hz)} Hz` : 'f₀', pw + 8, y - 6);
+    ctx.fillStyle = C['scr-dim']; ctx.fillText(`${sign(v, 2)} m/s`, pw + 8, y + 6);
   }
-  ctx.textBaseline = 'alphabetic';
-  for (const s of [60, 45, 30, 15, 0]) { const x = pw - s / 60 * pw; ctx.fillText(s ? `−${s}s` : 'now', Math.min(Math.max(x - 10, 0), pw - 24), h - 4); }
+  ctx.textBaseline = 'alphabetic'; ctx.fillStyle = C['scr-dim'];
+  for (const s of [60, 45, 30, 15, 0]) { const x = pw - s / 60 * pw; ctx.fillText(s ? `−${s}s` : 'now', Math.min(Math.max(x - 10, 0), pw - 24), h - 3); }
 }
 
 const tr = { cv: $('trace'), pts: [] };
 function drawTrace() {
   const { ctx, w, h } = fit(tr.cv); const pts = tr.pts, now = Date.now() / 1000, span = 120;
-  ctx.font = `10.5px ${css('--mono')}`;
-  const lo = 0, hi = Math.max(18, ...pts.map(p => p.score + 2));
-  const X = t => (t - (now - span)) / span * (w - 34), Y = v => h - 14 - (v - lo) / (hi - lo) * (h - 22);
-  ctx.strokeStyle = C.grid; ctx.fillStyle = C.dim;
-  for (let v = 0; v <= hi; v += 5) { ctx.beginPath(); ctx.moveTo(0, Y(v)); ctx.lineTo(w - 34, Y(v)); ctx.stroke(); ctx.fillText(`${v} dB`, w - 30, Y(v) + 3); }
-  for (let i = 1; i < pts.length; i++) if (pts[i].motion) { ctx.fillStyle = 'rgba(240,166,70,.13)'; ctx.fillRect(X(pts[i - 1].t), 4, X(pts[i].t) - X(pts[i - 1].t) + 0.5, h - 18); }
-  if (pts.length) { ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(232,194,90,.7)'; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(p.t), Y(p.limit)) : ctx.moveTo(X(p.t), Y(p.limit))); ctx.stroke(); ctx.setLineDash([]); }
-  ctx.lineWidth = 1.4; ctx.strokeStyle = C.sig; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(p.t), Y(p.score)) : ctx.moveTo(X(p.t), Y(p.score))); ctx.stroke(); ctx.lineWidth = 1;
-  ctx.fillStyle = C.dim; for (const s of [120, 90, 60, 30, 0]) ctx.fillText(s ? `−${s}s` : 'now', Math.max(0, X(now - s) - 12), h - 2);
+  ctx.font = `10.5px ${C.num}`;
+  const hi = Math.max(18, ...pts.map(p => p.score + 2));
+  const X = t => (t - (now - span)) / span * (w - 40), Y = v => h - 16 - v / hi * (h - 24);
+  ctx.strokeStyle = C['scr-grid']; ctx.fillStyle = C['scr-dim'];
+  for (let v = 0; v <= hi; v += 5) { ctx.beginPath(); ctx.moveTo(0, Y(v)); ctx.lineTo(w - 40, Y(v)); ctx.stroke(); ctx.fillText(`${v} dB`, w - 36, Y(v) + 3); }
+  for (let i = 1; i < pts.length; i++) if (pts[i].motion) { ctx.fillStyle = 'rgba(240,166,70,.16)'; ctx.fillRect(X(pts[i - 1].t), 4, X(pts[i].t) - X(pts[i - 1].t) + 0.5, h - 20); }
+  if (pts.length) { ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(224,181,78,.75)'; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(p.t), Y(p.limit)) : ctx.moveTo(X(p.t), Y(p.limit))); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.lineWidth = 1.5; ctx.strokeStyle = C.trace; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(p.t), Y(Math.max(0, p.score))) : ctx.moveTo(X(p.t), Y(Math.max(0, p.score)))); ctx.stroke(); ctx.lineWidth = 1;
+  ctx.fillStyle = C['scr-dim']; for (const s of [120, 90, 60, 30, 0]) ctx.fillText(s ? `−${s}s` : 'now', Math.max(0, X(now - s) - 12), h - 2);
 }
 
+// 24 h strip: top band = desk sessions (presence), bars = motion seconds per minute, red wash = engine offline
 function drawDay(tl) {
-  const { ctx, w, h } = fit($('day')); const pw = w - 34, now = Date.now() / 1000, start = now - 86400;
-  ctx.font = `10.5px ${css('--mono')}`;
+  const { ctx, w, h } = fit($('day')); const pw = w - 40, now = Date.now() / 1000, start = now - 86400;
+  ctx.font = `10.5px ${C.num}`;
   const byMin = new Map(tl.minutes.map(m => [m.m, m]));
+  const top = 20, base = h - 18, born = (window._sum && window._sum.logged_since) || start;
   let covered = 0;
   for (let i = 0; i < 1440; i++) {
     const t = Math.floor((start + i * 60) / 60) * 60, m = byMin.get(t), x = i / 1440 * pw, bw = Math.max(pw / 1440, 1);
-    if (!m) { ctx.fillStyle = 'rgba(232,104,108,.10)'; ctx.fillRect(x, 6, bw, h - 26); continue; }
+    if (!m) { if (t >= born) { ctx.fillStyle = 'rgba(236,106,98,.14)'; ctx.fillRect(x, top, bw, base - top); } continue; }
     covered++;
-    ctx.fillStyle = C.grid; ctx.fillRect(x, h - 22, bw, 2);
-    if (m.motion_s > 0) { const f = Math.min(1, m.motion_s / 60); ctx.fillStyle = C.mot; ctx.fillRect(x, h - 20 - f * (h - 28), bw, f * (h - 28)); }
+    ctx.fillStyle = C['scr-grid']; ctx.fillRect(x, base - 1, bw, 1);
+    if (m.motion_s > 0) { const f = Math.min(1, m.motion_s / 60); ctx.fillStyle = C.mot; ctx.fillRect(x, base - 1 - f * (base - top - 2), bw, f * (base - top - 2)); }
   }
-  ctx.fillStyle = C.dim;
-  for (let k = 0; k <= 24; k += 3) { const t = start + k * 3600, x = k / 24 * pw; ctx.fillText(k === 24 ? 'now' : hhmm(t), Math.min(x, pw - 26), h - 4); }
-  ctx.fillText('60s', pw + 4, 12); ctx.fillText('0', pw + 4, h - 20);
-  $('cov').textContent = `logged ${(covered / 14.4).toFixed(1)}% of minutes · red = engine offline`;
+  const S = window._sum;
+  if (S && S.desk_24h) {
+    ctx.fillStyle = C.trace;
+    for (const [s, e] of S.desk_24h) { const x0 = Math.max(0, (s - start) / 86400 * pw), x1 = Math.min(pw, (e - start) / 86400 * pw); ctx.fillRect(x0, 6, Math.max(2, x1 - x0), 6); }
+  }
+  ctx.fillStyle = C['scr-dim'];
+  for (let k = 0; k <= 24; k += 3) { const t = start + k * 3600, x = k / 24 * pw; ctx.fillText(k === 24 ? 'now' : hhmm(t), Math.min(x, pw - 26), h - 3); }
+  ctx.fillText('desk', pw + 6, 13); ctx.fillText('60 s', pw + 6, top + 8); ctx.fillText('0', pw + 6, base);
+  const possible = Math.min(1440, Math.max(1, (now - Math.max(start, born)) / 60));
+  $('cov').textContent = `blue = at the desk · orange = motion per minute · red = sonar was off · ${Math.min(100, covered / possible * 100).toFixed(0)}% of minutes logged`;
 }
 
 function drawHeat(s) {
-  const { ctx, w, h } = fit($('heat')); const L = 30, T = 4, B = 18, cw = (w - L) / 24, ch = (h - T - B) / 7;
+  const { ctx, w, h } = fit($('heat')); const L = 34, T = 2, B = 18, cw = (w - L) / 24, ch = (h - T - B) / 7;
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const max = Math.max(1, ...s.heat.flat());
-  ctx.font = `10.5px ${css('--mono')}`;
-  for (let d = 0; d < 7; d++) { ctx.fillStyle = C.dim; ctx.fillText(days[d], 0, T + d * ch + ch / 2 + 4);
-    for (let hr = 0; hr < 24; hr++) { const v = s.heat[d][hr]; const c = v ? LUT[Math.round(60 + 195 * Math.sqrt(v / max))] : [20, 27, 35]; ctx.fillStyle = `rgb(${c})`; ctx.fillRect(L + hr * cw + 1, T + d * ch + 1, cw - 2, ch - 2); } }
-  ctx.fillStyle = C.dim; for (let hr = 0; hr < 24; hr += 3) ctx.fillText(String(hr).padStart(2, '0'), L + hr * cw + 2, h - 4);
+  ctx.font = `10.5px ${C.num}`;
+  for (let d = 0; d < 7; d++) { ctx.fillStyle = C['scr-dim']; ctx.fillText(days[d], 0, T + d * ch + ch / 2 + 4);
+    for (let hr = 0; hr < 24; hr++) { const v = s.heat[d][hr]; ctx.fillStyle = v ? `rgb(${LUT[Math.round(60 + 195 * Math.sqrt(v / max))]})` : C['scr-2']; ctx.fillRect(L + hr * cw + 1, T + d * ch + 1, cw - 2, ch - 2); } }
+  ctx.fillStyle = C['scr-dim']; for (let hr = 0; hr < 24; hr += 3) ctx.fillText(String(hr).padStart(2, '0'), L + hr * cw + 2, h - 3);
 }
+
+// time at the desk today, from presence sessions clipped to local midnight
+function deskToday(s) { return (s.desk_24h || []).reduce((a, [x, y]) => a + Math.max(0, y - Math.max(x, s.day0)), 0); }
 
 function insights(s) {
   const ev = s.events.filter(e => !e.sim), durs = ev.map(e => e.end - e.start).sort((a, b) => a - b), speeds = ev.map(e => e.speed).sort((a, b) => a - b);
   const med = a => a.length ? a[Math.floor(a.length / 2)] : null;
   const items = [
-    ['Last motion', s.last_motion ? `${fmtDur(s.now - s.last_motion)} ago` : 'none yet'],
-    ['Events today', `${s.events_today} · ${fmtDur(s.active_s_today)} active`],
-    ['Presence sessions', `${s.sessions_today} today · ${s.sessions_7d} in 7 d`],
-    ['Busiest hour (7 d)', s.busiest_hour == null ? '—' : `${String(s.busiest_hour).padStart(2, '0')}:00–${String((s.busiest_hour + 1) % 24).padStart(2, '0')}:00`],
-    ['Longest quiet stretch', fmtDur(s.longest_quiet_s)],
-    ['Typical event', durs.length ? `${fmtDur(med(durs))}, |v| ${med(speeds).toFixed(2)} m/s` : '—'],
+    ['Last movement', s.last_motion ? `${fmtDur(s.now - s.last_motion)} ago` : 'none yet'],
+    ['Events today', `${s.events_today} · ${fmtDur(s.active_s_today)} moving`],
+    ['Time at the desk today', `${fmtDur(deskToday(s))} · ${s.sessions_today} sittings`],
+    ['Busiest hour this week', s.busiest_hour == null ? '—' : `${String(s.busiest_hour).padStart(2, '0')}:00–${String((s.busiest_hour + 1) % 24).padStart(2, '0')}:00`],
+    ['Longest stillness', fmtDur(s.longest_quiet_s)],
+    ['Typical event', durs.length ? `${fmtDur(med(durs))} at ${med(speeds).toFixed(2)} m/s` : '—'],
     ['Logging since', s.logged_since ? dayTime(s.logged_since) : '—'],
   ];
   $('ins').innerHTML = items.map(([k, v]) => `<li><span>${k}</span><span>${v}</span></li>`).join('');
+  if (s.at_desk_since) { $('desk').textContent = `since ${hhmm(s.at_desk_since)}`; $('deskSub').textContent = `${fmtDur(s.now - s.at_desk_since)} this sitting`; }
+  else { $('desk').textContent = 'away'; $('deskSub').textContent = s.last_motion ? `last seen ${fmtDur(s.now - s.last_motion)} ago` : 'nobody seen yet'; }
 }
 
+const GNAME = { push: 'Push', pull: 'Pull', 'push-pull': 'Push, pull', 'pull-push': 'Pull, push', wave: 'Wave', flick: 'Flick' };
 function tables(s) {
-  $('ev').innerHTML = s.events.map(e => `<tr${e.sim ? ' style="color:var(--dim)"' : ''}><td>${dayTime(e.start)}${e.sim ? ' · SIM' : ''}</td><td>${fmtDur(e.end - e.start)}</td><td>+${e.peak.toFixed(1)} dB</td><td>${e.speed.toFixed(2)} m/s</td><td>${fmtDur(e.approach)} / ${fmtDur(e.recede)}</td></tr>`).join('');
+  $('ev').innerHTML = s.events.map(e => `<tr class="${e.sim ? 'sim' : ''}"><td class="n">${dayTime(e.start)}${e.sim ? ' · test' : ''}</td><td>${e.has_sig ? `<canvas class="fp" data-id="${e.id}" width="48" height="42"></canvas>` : ''}</td><td class="n">${fmtDur(e.end - e.start)}</td><td class="n">${e.speed.toFixed(2)} m/s</td><td>${e.gesture ? GNAME[e.gesture] || esc(e.gesture) : e.approach > e.recede * 2 ? 'toward' : e.recede > e.approach * 2 ? 'away' : 'mixed'}</td></tr>`).join('');
   $('evEmpty').hidden = s.events.length > 0;
-  $('hl').innerHTML = s.health_log.map(h => `<tr><td>${dayTime(h.ts)}</td><td class="lvl-${h.level}">${h.level}</td><td>${h.msg.replace(/</g, '&lt;')}</td></tr>`).join('');
-  $('store').textContent = `store ${s.db_mb} MB · ${s.samples_total.toLocaleString()} s logged`;
-  $('uptime').textContent = `uptime ${fmtDur(s.uptime_s)}`;
+  paintFingerprints($('ev'));
+  $('hl').innerHTML = s.health_log.map(h => `<tr><td class="n">${dayTime(h.ts)}</td><td class="lvl-${h.level}" style="white-space:normal">${esc(h.msg)}</td></tr>`).join('');
+  $('store').textContent = `${s.db_mb} MB · ${s.samples_total.toLocaleString()} s logged`;
+  $('uptime').textContent = `up ${fmtDur(s.uptime_s)}`;
+  // gestures tab
+  $('gHist').innerHTML = s.gestures.map(g => `<tr class="${g.sim ? 'sim' : ''}"><td class="n">${dayTime(g.t)}${g.sim ? ' · test' : ''}</td><td><canvas class="fp" data-id="${g.id}" width="48" height="42"></canvas></td><td class="gtag">${GNAME[g.gesture] || esc(g.gesture)}</td></tr>`).join('');
+  $('gEmpty').hidden = s.gestures.length > 0;
+  paintFingerprints($('gHist'));
+  if (s.gestures.length && !shownGesture) showGesture(s.gestures[0]);
+  $('waveSw').checked = s.wave_action === 'media';
+  const g = s.gestures[0];
+  $('lastG').textContent = g ? GNAME[g.gesture] || g.gesture : '—'; $('lastGSub').textContent = g ? `${fmtDur(s.now - g.t)} ago${g.sim ? ' · test' : ''}` : '';
+}
+
+// ---- fingerprints: each event's echo spectrum, fetched once and cached (they never change)
+const SIG = new Map();
+async function sig(id) {
+  if (!SIG.has(id)) SIG.set(id, getJSON(`/api/sig?id=${id}`).catch(() => null));
+  return SIG.get(id);
+}
+function drawSig(cv, s) {
+  if (!s) return;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(s.cols, s.bins);
+  cv.width = s.cols; cv.height = s.bins;
+  const gain = 255 / Math.max(60, ...s.data);       // stretch each fingerprint to its own peak: shape matters, not loudness
+  for (let x = 0; x < s.cols; x++) for (let y = 0; y < s.bins; y++) {
+    const c = LUT[Math.min(255, Math.round(s.data[x * s.bins + (s.bins - 1 - y)] * gain))], o = (y * s.cols + x) * 4;
+    img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+function paintFingerprints(root) { root.querySelectorAll('canvas.fp').forEach(cv => sig(+cv.dataset.id).then(s => drawSig(cv, s))); }
+
+let shownGesture = null;
+async function showGesture(g) {
+  shownGesture = g;
+  $('gName').textContent = GNAME[g.gesture] || g.gesture;
+  $('gWhen').textContent = `${dayTime(g.t)}${g.sim ? ' · simulated test echo' : ''}`;
+  const s = await sig(g.id); if (!s) return;
+  const cv = $('gfp'); if (cv.getBoundingClientRect().width < 50) return;
+  const { ctx, w, h } = fit(cv), off = document.createElement('canvas'); drawSig(off, s);
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(off, 0, 0, w - 50, h - 16);
+  ctx.font = `10.5px ${C.num}`; ctx.fillStyle = C['scr-dim'];
+  ctx.fillText(`+${s.view_hz} Hz`, w - 46, 10); ctx.fillText('f₀', w - 46, (h - 16) / 2 + 4); ctx.fillText(`−${s.view_hz} Hz`, w - 46, h - 18);
+  ctx.fillText('start', 0, h - 2); ctx.fillText(`${fmtDur(s.end - s.start)}`, w - 50 - 34, h - 2);
+}
+
+// reference shapes for each gesture, drawn from the same rules the classifier uses
+const REF = [
+  ['push', 'Push', 'Hand moves toward the speaker. The echo shifts up.', [[0, 1, 1]]],
+  ['pull', 'Pull', 'Hand moves away. The echo shifts down.', [[0, 1, -1]]],
+  ['push-pull', 'Push, pull', 'Toward then back, like a tap in the air.', [[0, .5, 1], [.5, 1, -1]]],
+  ['wave', 'Wave', 'Three or more direction changes. Can press play/pause.', [[0, .25, 1], [.25, .5, -1], [.5, .75, 1], [.75, 1, -1]]],
+  ['flick', 'Flick', 'Too quick or too weak to read a direction.', [[.4, .6, 0]]],
+];
+function drawRef() {
+  $('glist').innerHTML = REF.map(([k, n, d]) => `<li><canvas data-ref="${k}" width="84" height="34"></canvas><div><b>${n}</b><p>${d}</p></div></li>`).join('');
+  for (const [k, , , segs] of REF) {
+    const cv = $('glist').querySelector(`[data-ref="${k}"]`), ctx = cv.getContext('2d');
+    cv.width = 84 * DPR; cv.height = 34 * DPR; ctx.scale(DPR, DPR);
+    ctx.fillStyle = C.scr; ctx.fillRect(0, 0, 84, 34);
+    ctx.strokeStyle = 'rgba(127,208,222,.25)'; ctx.beginPath(); ctx.moveTo(0, 17); ctx.lineTo(84, 17); ctx.stroke();
+    for (const [a, b, dir] of segs) {
+      const x0 = 6 + a * 72, x1 = 6 + b * 72;
+      const g = ctx.createLinearGradient(0, 3, 0, 31); g.addColorStop(0, `rgb(${LUT[230]})`); g.addColorStop(1, `rgb(${LUT[150]})`);
+      ctx.fillStyle = g;
+      if (dir > 0) ctx.fillRect(x0, 5, x1 - x0 - 1, 10); else if (dir < 0) ctx.fillRect(x0, 19, x1 - x0 - 1, 10); else ctx.fillRect(x0, 12, x1 - x0, 10);
+    }
+  }
 }
 
 async function refreshSlow() {
-  try { const s = await (await fetch('/api/summary')).json(); insights(s); tables(s); drawHeat(s); window._sum = s; } catch (e) {}
+  try { const s = await getJSON('/api/summary'); window._sum = s; insights(s); tables(s); if (TAB === 'live') drawHeat(s); } catch (e) {}
 }
 async function refreshDay() { drawDay(await getJSON('/api/timeline?hours=24')); }
 
 let last = null;
+const STATE_TXT = { still: 'Still', motion: 'Motion', calibrating: 'Calibrating', starting: 'Starting', offline: 'Audio offline' };
 function onLive(d) {
   last = d;
-  const chip = $('chip'); chip.textContent = d.state.toUpperCase(); chip.className = `chip st-${d.state}`;
-  $('since').textContent = `${d.state} for ${fmtDur(Date.now() / 1000 - d.since)}`;
-  $('score').innerHTML = `${d.score >= 0 ? '+' : ''}${d.score.toFixed(1)}<small>dB</small>`;
+  $('lamp').dataset.s = d.state; $('lampTxt').textContent = STATE_TXT[d.state] || d.state;
+  $('since').textContent = `${(STATE_TXT[d.state] || d.state).toLowerCase()} for ${fmtDur(Date.now() / 1000 - d.since)}`;
+  $('score').textContent = sign(d.score, 1);
   const span = Math.max(20, d.limit * 2);
-  $('scoreBar').style.width = `${Math.min(100, Math.max(0, d.score / span * 100))}%`; $('scoreBar').style.background = d.motion ? C.mot : C.sig;
+  $('scoreBar').style.width = `${Math.min(100, Math.max(0, d.score / span * 100))}%`; $('scoreBar').className = d.motion ? 'hot' : '';
   $('limitMark').style.left = `${Math.min(100, d.limit / span * 100)}%`;
-  $('limit').textContent = `threshold +${d.limit.toFixed(1)} dB (adaptive)`;
-  const moving = d.motion;
-  $('shift').innerHTML = moving ? `${d.shift >= 0 ? '+' : ''}${d.shift.toFixed(0)}<small>Hz</small>` : `0<small>Hz</small>`;
-  $('vel').innerHTML = moving ? `${d.speed >= 0 ? '+' : ''}${d.speed.toFixed(2)}<small>m/s</small>` : `0.00<small>m/s</small>`;
-  $('dir').textContent = moving ? (Math.abs(d.shift) < 3 ? 'mixed motion' : d.shift > 0 ? 'moving toward the speaker' : 'moving away from the speaker') : 'v = Δf·c / 2f₀ , c = 343 m/s';
-  $('snr').innerHTML = `${d.snr_db >= 0 ? '+' : ''}${d.snr_db.toFixed(1)}<small>dB</small>`;
-  $('health').textContent = d.health === 'ok' ? 'vs calibrated level · healthy' : 'carrier low: speaker muted or volume changed';
-  $('health').style.color = d.health === 'ok' ? '' : css('--bad');
+  $('limit').textContent = `motion above +${d.limit.toFixed(1)} dB (learns the room)`;
+  const m = d.motion;
+  $('mkShift').textContent = `${m ? sign(d.shift) : '0'} Hz`; $('mkVel').textContent = `${m ? sign(d.speed, 2) : '0.00'} m/s`;
+  $('mkDir').textContent = m ? (Math.abs(d.shift) < 3 ? 'moving, no clear direction' : d.shift > 0 ? 'coming toward the speaker' : 'going away from the speaker') : 'nothing moving';
+  $('mkDir').className = m ? 'm' : '';
+  $('snr').textContent = sign(d.snr_db, 1);
+  $('health').textContent = d.health === 'ok' ? 'vs calibration · healthy' : 'low: speaker muted or volume changed';
+  $('health').style.color = d.health === 'ok' ? '' : C.bad;
   if (d.audio) for (const [k, id] of [['low', 'aLow'], ['mid', 'aMid'], ['high', 'aHigh']]) {
     const v = d.audio[k], pct = Math.max(0, Math.min(100, (v + 90) / 70 * 100));   // -90..-20 dBFS
     $(id).style.width = pct + '%'; $(id + 'V').textContent = v.toFixed(0) + ' dB';
   }
-  $('resid').innerHTML = `${(d.score - (window._quiet ?? d.score)).toFixed(1)}<small>dB</small>`;
+  $('resid').textContent = (d.score - (window._quiet ?? d.score)).toFixed(1);
   if (!d.motion) window._quiet = window._quiet == null ? d.score : window._quiet * 0.98 + d.score * 0.02;
-  pushRow(d.row);
+  if (d.gesture) { SIG.delete(d.gesture.id); showGesture(d.gesture); refreshSlow(); }
+  pushRow(d.row); listen(d.row);
   tr.pts.push({ t: d.t, score: d.score, limit: d.limit, motion: d.motion });
   const cut = Date.now() / 1000 - 125; while (tr.pts.length && tr.pts[0].t < cut) tr.pts.shift();
 }
+
+// ---- listen: the Doppler band (±250 Hz around 21.5 kHz) re-voiced as a bank of audible tones.
+// Each pair of FFT bins drives one oscillator: offset 0 -> 330 Hz, +250 Hz -> 1.5 octaves up, −250 -> 1.5 down.
+const snd = { on: false };
+function startListen() {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+  snd.ctx = snd.ctx || new AC(); snd.ctx.resume();
+  if (!snd.osc) {
+    const n = Math.floor(META.bins / 2); snd.master = snd.ctx.createGain(); snd.master.gain.value = 0.5;
+    const comp = snd.ctx.createDynamicsCompressor(); snd.master.connect(comp).connect(snd.ctx.destination);
+    snd.osc = Array.from({ length: n }, (_, i) => {
+      const off = ((i * 2 + 1) / META.bins - 0.5) * 2 * META.view_hz, o = snd.ctx.createOscillator(), g = snd.ctx.createGain();
+      o.type = 'sine'; o.frequency.value = 330 * Math.pow(2, off / META.view_hz * 1.5); g.gain.value = 0;
+      o.connect(g).connect(snd.master); o.start(); return g;
+    });
+  }
+  return true;
+}
+function listen(row) {
+  if (!snd.on || !snd.osc) return;
+  const t = snd.ctx.currentTime, n = snd.osc.length, mid = n / 2;
+  for (let i = 0; i < n; i++) {
+    if (Math.abs(i - mid) < 2) { snd.osc[i].gain.setTargetAtTime(0, t, 0.05); continue; }   // the carrier itself stays silent
+    const v = Math.max(row[i * 2] || 0, row[i * 2 + 1] || 0) / 255, a = v < 0.25 ? 0 : (v - 0.25) ** 2 * 0.12;
+    snd.osc[i].gain.setTargetAtTime(a, t, 0.04);
+  }
+}
+$('btnListen').addEventListener('click', () => {
+  snd.on = !snd.on;
+  if (snd.on && !startListen()) { snd.on = false; $('listenNote').textContent = 'This browser has no Web Audio.'; return; }
+  if (!snd.on && snd.osc) snd.osc.forEach(g => g.gain.setTargetAtTime(0, snd.ctx.currentTime, 0.05));
+  $('btnListen').setAttribute('aria-pressed', snd.on);
+  $('btnListen').textContent = snd.on ? 'Listening' : 'Listen to the echo';
+});
+
+// ---- wave action switch
+$('waveSw').addEventListener('change', async e => {
+  const want = e.target.checked ? 'media' : 'off';
+  try { const r = await fetch(`/api/settings?wave_action=${want}`, { method: 'POST' }); if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    $('waveNote').textContent = want === 'media' ? 'On. A wave now presses play/pause on the PC.' : 'Off.'; }
+  catch (err) { e.target.checked = !e.target.checked; $('waveNote').textContent = `Could not change it: ${err.message}`; }
+});
 
 // ---- tabs
 let TAB = 'live';
 function showTab(t) {
   TAB = t;
-  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
-  for (const id of ['live', 'daily', 'scan']) $('tab-' + id).hidden = id !== t;
+  document.querySelectorAll('[role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+  for (const id of ['live', 'gest', 'daily', 'scan']) $('tab-' + id).hidden = id !== t;
   try { localStorage.setItem('sonarTab', t); } catch (e) {}
   if (t === 'live') { if (!wf.ready || Math.abs(wf.cv.getBoundingClientRect().width - wf.w) > 1) setupWaterfall(); dirty = true; refreshDay().catch(() => {}); if (window._sum) drawHeat(window._sum); }
+  if (t === 'gest') { drawRef(); if (shownGesture) showGesture(shownGesture); }
   if (t === 'daily') loadDaily();
   if (t === 'scan') loadScan().catch(() => {});
 }
-document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+document.querySelectorAll('[role=tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
 
-// ---- daily analysis
-const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+// ---- theme: auto -> light -> dark
+const THEMES = ['auto', 'light', 'dark'];
+function applyTheme(t) {
+  if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  $('btnTheme').textContent = `Theme: ${t}`; readColors(); redrawAll();
+}
+$('btnTheme').addEventListener('click', () => {
+  let t = 'auto'; try { t = localStorage.getItem('sonarTheme') || 'auto'; } catch (e) {}
+  t = THEMES[(THEMES.indexOf(t) + 1) % 3]; try { localStorage.setItem('sonarTheme', t); } catch (e) {}
+  applyTheme(t);
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); redrawAll(); });
+function redrawAll() {
+  if (!META) return;
+  if (TAB === 'live') { setupWaterfall(); if (window._sum) drawHeat(window._sum); refreshDay().catch(() => {}); }
+  if (TAB === 'gest') { drawRef(); if (shownGesture) showGesture(shownGesture); }
+}
+
+// ---- daily notes
 async function loadDaily(rethrow) {
   let r;
   try { r = await getJSON('/api/reports'); }
-  catch (e) { $('dailyStatus').textContent = `Could not load reports: ${e.message}`; if (rethrow) throw e; return; }
+  catch (e) { $('dailyStatus').textContent = `Could not load notes: ${e.message}`; if (rethrow) throw e; return; }
   const total = r.reports.reduce((a, x) => a + (x.cost_usd || 0), 0);
-  $('dailyCost').textContent = `${r.reports.length} reports · total ~Rp${Math.round(total * 16500).toLocaleString()}`;
+  $('dailyCost').textContent = `${r.reports.length} notes · about Rp${Math.round(total * 16500).toLocaleString()} spent so far`;
   if (!r.reports.length) {
     $('dailyStatus').textContent = r.has_key
-      ? 'No report yet. Press "Re-analyze last 24 h" for one now, or wait for the automatic run after 06:00.'
-      : 'Waiting for an API key: put ANTHROPIC_API_KEY=... in desk-sonar/.env (a personal key, not a company one). Data keeps logging meanwhile.';
+      ? 'No note yet. Press "Re-analyze last 24 h" for one now, or wait for the automatic run after 06:00.'
+      : 'No API key yet: put ANTHROPIC_API_KEY=... in desk-sonar/.env. Logging continues meanwhile.';
     $('dailyBody').innerHTML = ''; return;
   }
   $('dailyStatus').textContent = '';
@@ -388,14 +654,14 @@ async function loadDaily(rethrow) {
     const b = rep.body, m = b._meta || {};
     const g = arr => (arr || []).map(x => `<div class="guess"><span class="w">${esc(x.when)}</span><span class="conf-${esc(x.confidence)}">${esc(x.confidence)}</span><span>${esc(x.guess)}</span><span class="e">${esc(x.evidence)}</span></div>`).join('') || '<div class="empty">—</div>';
     const li = arr => (arr || []).length ? `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<div class="empty">—</div>';
-    return `<article class="rep panel" style="background:var(--panel2)">
-      <div class="ph"><span class="day">${esc(rep.day)}</span><span class="note">${esc(m.window || '')} · ${m.logged_minutes ?? '—'} min logged · ${m.events ?? 0} events · ${esc(rep.model)} · ${rep.input_tokens} in / ${rep.output_tokens} out · ~Rp${m.cost_idr ?? '—'}</span></div>
-      <div><h3>Summary</h3><p>${esc(b.summary)}</p></div>
-      <div><h3>Room condition</h3><p>${esc(b.room_condition)}</p></div>
-      <div><h3>Activity guesses</h3>${g(b.activity_guesses)}</div>
-      <div><h3>Sound guesses</h3>${g(b.sound_guesses)}</div>
-      <div class="row3"><div><h3>Notable events</h3>${li(b.notable_events)}</div><div><h3>Anomalies explained</h3>${li(b.anomalies_explained)}</div></div>
-      <div><h3>Data quality</h3><p>${esc(b.data_quality)}</p></div></article>`;
+    return `<article class="rep">
+      <div class="sh" style="margin:0"><span class="day">${esc(rep.day)}</span><p>${esc(m.window || '')} · ${m.logged_minutes ?? '—'} min logged · ${m.events ?? 0} events · ${rep.input_tokens} in / ${rep.output_tokens} out tokens · about Rp${m.cost_idr ?? '—'}</p></div>
+      <div><h3>In short</h3><p>${esc(b.summary)}</p></div>
+      <div><h3>The room</h3><p>${esc(b.room_condition)}</p></div>
+      <div><h3>What was probably happening</h3>${g(b.activity_guesses)}</div>
+      <div><h3>What it probably sounded like</h3>${g(b.sound_guesses)}</div>
+      <div class="halves"><div><h3>Worth noting</h3>${li(b.notable_events)}</div><div><h3>Odd motion, explained</h3>${li(b.anomalies_explained)}</div></div>
+      <div><h3>How much to trust this</h3><p>${esc(b.data_quality)}</p></div></article>`;
   }).join('');
 }
 
@@ -414,49 +680,49 @@ $('btnSync').addEventListener('click', async () => {
     const res = await Promise.allSettled([refreshDay(), loadDaily(true), loadScan()]);
     const failed = res.filter(x => x.status === 'rejected');
     const newSecs = lastSync ? s.samples_total - lastSync.samples_total : null;
-    const rep = s.last_report && s.last_report[0] ? `latest report "${s.last_report[0]}"` : 'no report yet';
-    $('actNote').textContent = `Synced ${new Date().toLocaleTimeString()} · data up to ${s.last_sample ? hhmmss(s.last_sample) : '—'}`
-      + (newSecs != null ? ` · +${newSecs.toLocaleString()} s new` : ` · ${s.samples_total.toLocaleString()} s logged`)
-      + ` · ${s.events_today} events today · ${rep}` + (failed.length ? ` · ${failed.length} panel(s) failed to load` : '')
-      + '. Sync only reloads data; press Re-analyze for a new Claude report.';
+    const rep = s.last_report && s.last_report[0] ? `latest note ${s.last_report[0]}` : 'no note yet';
+    $('actNote').textContent = `Synced at ${new Date().toLocaleTimeString()}. Data up to ${s.last_sample ? hhmmss(s.last_sample) : '—'}`
+      + (newSecs != null ? `, ${newSecs.toLocaleString()} s new` : `, ${s.samples_total.toLocaleString()} s logged`)
+      + `, ${s.events_today} events today, ${rep}.` + (failed.length ? ` ${failed.length} panel(s) failed to load.` : '')
+      + ' Sync only reloads; press Re-analyze for a new note.';
     lastSync = s;
   } catch (e) {
-    $('actNote').style.color = css('--bad');
-    $('actNote').textContent = `Sync failed: cannot reach the PC (${e.message}). Check that Tailscale is on and the PC is awake.`;
+    $('actNote').style.color = C.bad;
+    $('actNote').textContent = `Sync failed: can't reach the PC (${e.message}). Check Tailscale is on and the PC is awake.`;
   }
   b.disabled = false;
 });
 $('btnAnalyze').addEventListener('click', async () => {
-  const b = $('btnAnalyze'); b.disabled = true; const t0 = Date.now();
-  const tick = setInterval(() => $('actNote').textContent = `Analyzing with Claude… ${Math.round((Date.now() - t0) / 1000)} s`, 500);
+  const b = $('btnAnalyze'); b.disabled = true; const t0 = Date.now(); $('actNote').style.color = '';
+  const tick = setInterval(() => $('actNote').textContent = `Claude is reading the last 24 h… ${Math.round((Date.now() - t0) / 1000)} s`, 500);
   try {
-    const r = await (await fetch('/api/analyze_now?hours=24')).json();
-    $('actNote').textContent = r.skipped ? `Not run: ${r.skipped}` : r.error ? `Failed: ${r.error}` : `Done in ${Math.round((Date.now() - t0) / 1000)} s · ~Rp${r._meta.cost_idr}`;
-  } catch (e) { $('actNote').textContent = 'Failed: ' + e; }
+    const r = await getJSON('/api/analyze_now?hours=24');
+    $('actNote').textContent = r.skipped ? `Not run: ${r.skipped}` : r.error ? `Failed: ${r.error}` : `Done in ${Math.round((Date.now() - t0) / 1000)} s, about Rp${r._meta.cost_idr}.`;
+  } catch (e) { $('actNote').textContent = `Failed: ${e.message}`; }
   clearInterval(tick); b.disabled = false; loadDaily();
 });
 
-// ---- anomaly scope
+// ---- odd motion scope
 let AN = [];
 async function loadScan() {
   AN = (await getJSON('/api/anomalies?days=7')).anomalies;
   $('anCount').textContent = AN.length;
-  $('anLast').textContent = AN.length ? `last ${dayTime(AN[0].start)}` : 'none in the last 7 days';
-  $('anTable').innerHTML = AN.map(a => `<tr><td>${dayTime(a.start)}</td><td>${a.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</td><td>${fmtDur(a.duration_s)}</td><td>${a.speed_ms.toFixed(2)} m/s</td><td style="white-space:normal">${a.likely_causes.map(esc).join(' · ')}</td></tr>`).join('');
+  $('anLast').textContent = AN.length ? dayTime(AN[0].start) : 'none in 7 days';
+  $('anTable').innerHTML = AN.map(a => `<tr><td class="n">${dayTime(a.start)}</td><td>${a.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</td><td class="n">${fmtDur(a.duration_s)}</td><td class="n">${a.speed_ms.toFixed(2)} m/s</td><td style="white-space:normal">${a.likely_causes.map(esc).join(' · ')}</td></tr>`).join('');
   $('anEmpty').hidden = AN.length > 0;
 }
 function drawScope() {
-  const cv = $('scope'); if (!cv.width || cv._w !== cv.getBoundingClientRect().width) { cv._ctx = fit(cv).ctx; cv._w = cv.getBoundingClientRect().width; }
+  const cv = $('scope'); if (!cv.width || cv._w !== cv.getBoundingClientRect().width || cv._theme !== C.scr) { cv._ctx = fit(cv).ctx; cv._w = cv.getBoundingClientRect().width; cv._theme = C.scr; }
   const ctx = cv._ctx, w = cv._w, h = +cv.dataset.h, cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 26;
   ctx.clearRect(0, 0, w, h);
-  ctx.font = `10.5px ${css('--mono')}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const f of [0.25, 0.5, 0.75, 1]) { ctx.strokeStyle = f === 1 ? C.line : 'rgba(122,134,150,.14)'; ctx.beginPath(); ctx.arc(cx, cy, R * f, 0, 7); ctx.stroke(); ctx.fillStyle = C.dim; ctx.fillText(`${(f * 1.2).toFixed(1)} m/s`, cx + 4, cy - R * f + 9); }
-  for (let hr = 0; hr < 24; hr += 3) { const a = hr / 24 * 2 * Math.PI - Math.PI / 2; ctx.strokeStyle = 'rgba(122,134,150,.10)'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); ctx.stroke(); ctx.fillStyle = C.muted; ctx.fillText(String(hr).padStart(2, '0'), cx + Math.cos(a) * (R + 14), cy + Math.sin(a) * (R + 14)); }
+  ctx.font = `10.5px ${C.num}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const f of [0.25, 0.5, 0.75, 1]) { ctx.strokeStyle = f === 1 ? 'rgba(179,190,199,.35)' : 'rgba(179,190,199,.12)'; ctx.beginPath(); ctx.arc(cx, cy, R * f, 0, 7); ctx.stroke(); ctx.fillStyle = C['scr-dim']; ctx.fillText(`${(f * 1.2).toFixed(1)} m/s`, cx + 4, cy - R * f + 9); }
+  for (let hr = 0; hr < 24; hr += 3) { const a = hr / 24 * 2 * Math.PI - Math.PI / 2; ctx.strokeStyle = 'rgba(179,190,199,.09)'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); ctx.stroke(); ctx.fillStyle = C['scr-ink']; ctx.fillText(String(hr).padStart(2, '0'), cx + Math.cos(a) * (R + 14), cy + Math.sin(a) * (R + 14)); }
   const now = new Date(), tod = (now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()) / 86400;
   const sweep = tod * 2 * Math.PI - Math.PI / 2, wob = (performance.now() / 4000) % 1;
   const g = ctx.createConicGradient ? ctx.createConicGradient(sweep - 0.6, cx, cy) : null;
-  if (g) { g.addColorStop(0, 'rgba(92,196,214,0)'); g.addColorStop(0.095, 'rgba(92,196,214,.16)'); g.addColorStop(0.0955, 'rgba(92,196,214,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill(); }
-  ctx.strokeStyle = 'rgba(92,196,214,.7)'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(sweep) * R, cy + Math.sin(sweep) * R); ctx.stroke();
+  if (g) { g.addColorStop(0, 'rgba(127,208,222,0)'); g.addColorStop(0.095, 'rgba(127,208,222,.14)'); g.addColorStop(0.0955, 'rgba(127,208,222,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill(); }
+  ctx.strokeStyle = 'rgba(127,208,222,.7)'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(sweep) * R, cy + Math.sin(sweep) * R); ctx.stroke();
   const nowS = Date.now() / 1000;
   for (const a of AN) {
     const lt = new Date(a.start * 1000), ang = (lt.getHours() * 3600 + lt.getMinutes() * 60 + lt.getSeconds()) / 86400 * 2 * Math.PI - Math.PI / 2;
@@ -465,7 +731,7 @@ function drawScope() {
     ctx.fillStyle = `rgba(240,166,70,${alpha})`; ctx.beginPath(); ctx.arc(x, y, 3 + Math.min(4, a.duration_s), 0, 7); ctx.fill();
     if (age < 1 / 7) { ctx.strokeStyle = `rgba(240,166,70,${0.5 * (1 - wob)})`; ctx.beginPath(); ctx.arc(x, y, 6 + wob * 12, 0, 7); ctx.stroke(); }
   }
-  if (last && last.motion) { const r = Math.min(1, Math.abs(last.speed) / 1.2) * R; ctx.fillStyle = C.sig; ctx.beginPath(); ctx.arc(cx + Math.cos(sweep) * r, cy + Math.sin(sweep) * r, 4, 0, 7); ctx.fill(); }
+  if (last && last.motion) { const r = Math.min(1, Math.abs(last.speed) / 1.2) * R; ctx.fillStyle = C.trace; ctx.beginPath(); ctx.arc(cx + Math.cos(sweep) * r, cy + Math.sin(sweep) * r, 4, 0, 7); ctx.fill(); }
   ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
 }
 
@@ -478,27 +744,25 @@ function frame() {
 }
 
 async function init() {
-  META = await (await fetch('/meta')).json();
+  let th = 'auto'; try { th = localStorage.getItem('sonarTheme') || 'auto'; } catch (e) {}
+  if (th !== 'auto') applyTheme(th);
+  META = await getJSON('/meta');
   setupWaterfall();
   await backfill(2).catch(() => {});
   const es = new EventSource('/stream');
   let dropped = false;
   es.onmessage = m => { onLive(JSON.parse(m.data)); dirty = true; };
-  es.onerror = () => { dropped = true; const c = $('chip'); c.textContent = 'RECONNECTING'; c.className = 'chip st-offline'; };
+  es.onerror = () => { dropped = true; $('lamp').dataset.s = 'offline'; $('lampTxt').textContent = 'Reconnecting'; };
   es.onopen = () => { if (dropped) { dropped = false; backfill(2).catch(() => {}); } };
   // phones pause background tabs; refill the gap when the page becomes visible again
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { backfill(2).catch(() => {}); refreshSlow(); if (TAB === 'scan') loadScan().catch(() => {}); } });
-  refreshSlow(); refreshDay().catch(() => {}); setInterval(refreshSlow, 10000); setInterval(() => refreshDay().catch(() => {}), 60000);
+  refreshSlow(); refreshDay().catch(() => {}); setInterval(refreshSlow, 10000); setInterval(() => { if (TAB === 'live') refreshDay().catch(() => {}); }, 60000);
   setInterval(() => $('clock').textContent = new Date().toLocaleTimeString(), 1000);
   setInterval(() => { if (TAB === 'scan') loadScan().catch(() => {}); if (TAB === 'daily') loadDaily(); }, 30000);
   requestAnimationFrame(frame);
   // mobile browsers fire resize when the URL bar slides; only re-layout when the width really changes
   let lastW = innerWidth;
-  addEventListener('resize', () => {
-    if (Math.abs(innerWidth - lastW) < 2) return;
-    lastW = innerWidth;
-    if (TAB === 'live') { setupWaterfall(); dirty = true; if (window._sum) drawHeat(window._sum); refreshDay().catch(() => {}); }
-  });
+  addEventListener('resize', () => { if (Math.abs(innerWidth - lastW) < 2) return; lastW = innerWidth; redrawAll(); });
   let saved = 'live'; try { saved = localStorage.getItem('sonarTab') || 'live'; } catch (e) {}
   if (saved !== 'live') showTab(saved);
 }

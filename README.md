@@ -27,6 +27,15 @@ Keep still for the first ~5 s so it can learn the quiet baseline.
 - Self-healing: audio streams reopen after device errors/sleep; carrier drop (speaker muted) is logged; the motion threshold adapts to the room.
 - `/debug/simulate?seconds=5&shift=60` injects a simulated echo for an end-to-end check; such events are tagged SIM and never counted as activity.
 
+## Gestures, fingerprints, presence, listening
+
+- **Gestures** (after SoundWave, Gupta et al., CHI 2012): motions under 3 s are named from the sign of the Doppler shift frame by frame: push (toward), pull (away), push-pull / pull-push, wave (3+ direction changes), flick (too short/weak). It reads direction, not hand shape.
+- **Wave to play/pause**: optional, off by default; switch in the Gestures tab (`POST /api/settings?wave_action=media|off`). Presses the Windows media key. Simulated echoes never trigger it.
+- **Fingerprints**: every event stores its own echo spectrum (48 time steps x 43 frequency cells, ~2 KB) in `events.sig`; `/api/sig?id=N`.
+- **At the desk**: presence sittings (events less than 90 s apart) drawn on the 24 h strip; readout shows the current sitting or how long since anyone was seen.
+- **Listen to the echo**: the dashboard re-voices the ±250 Hz Doppler band as audible tones in the browser (Web Audio). Toward = higher pitch. Nothing leaves the PC except the same spectrum rows the waterfall uses.
+- Test any of these with `/debug/simulate?seconds=2&shift=70&pattern=wave` (or `shift=-80` for a pull).
+
 ## Daily analysis (Claude Sonnet 5.5)
 
 Once a day after 06:00 the previous day's numbers (hourly motion, events, loudness levels; no audio) go to `claude-sonnet-5-5` at low effort with a JSON schema; output is capped so one call stays under ~Rp1000 (cost is logged per report). It needs a personal key in `desk-sonar/.env`:
