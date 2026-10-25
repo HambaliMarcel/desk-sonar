@@ -17,6 +17,30 @@ python sonar.py --selftest   # 30 s: quiet -> simulated echo -> quiet, saves sel
 
 Keep still for the first ~5 s so it can learn the quiet baseline.
 
+## Always-on service + dashboard
+
+`service.py` runs the engine, the store and a dashboard in one light process (~0.1% CPU, ~50 MB RAM):
+
+- Dashboard: http://127.0.0.1:8740 (localhost only). Tabs: **Live** (Doppler waterfall, velocity, carrier health, room loudness levels, 24 h strip, weekly heatmap, findings, event log), **Daily analysis**, **Anomaly scanner**.
+- Background: Task Scheduler task `DeskSonar` starts it at logon and re-checks every 15 min (one instance only). Stop: `Stop-ScheduledTask DeskSonar` then end the `pythonw service.py` process; disable with `Disable-ScheduledTask DeskSonar`.
+- Storage: `data/sonar.db` (SQLite, WAL). Per-second samples (score, carrier, Doppler, compressed spectrum row), loudness levels per second (no audio is recorded), motion events, health log, daily reports. Kept 8 days. Logs: `data/service.log` (rotating).
+- Self-healing: audio streams reopen after device errors/sleep; carrier drop (speaker muted) is logged; the motion threshold adapts to the room.
+- `/debug/simulate?seconds=5&shift=60` injects a simulated echo for an end-to-end check; such events are tagged SIM and never counted as activity.
+
+## Daily analysis (Claude Sonnet 5.5)
+
+Once a day after 06:00 the previous day's numbers (hourly motion, events, loudness levels; no audio) go to `claude-sonnet-5-5` at low effort with a JSON schema; output is capped so one call stays under ~Rp1000 (cost is logged per report). It needs a personal key in `desk-sonar/.env`:
+
+```
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+Without a key the service keeps logging and the tab says it is waiting. Run one day manually: http://127.0.0.1:8740/api/analyze?day=YYYY-MM-DD
+
+## Anomaly scanner
+
+Motion that does not fit an ordinary pattern (night, isolated, very brief, no clear direction), plotted on a 24 h radar (angle = time of day, radius = speed) with the physical causes that fit each signature. Sonar detects moving matter only; nothing here is paranormal.
+
 ## How it works
 
 1. A 21.5 kHz carrier is played quietly (amplitude 0.12, faded in and out so it does not click).
