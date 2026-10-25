@@ -41,6 +41,50 @@ ENTER_FRAMES, EXIT_FRAMES = 3, 12
 SESSION_GAP_S = 90            # events closer than this belong to one "presence session"
 KEEP_DAYS = 8
 CARRIER_DROP_DB = 15          # carrier this far below normal = speaker muted/unplugged
+GESTURE_MAX_S = 3.0           # longer events are activity, not gestures
+SIG_COLS = 48                 # stored Doppler fingerprint: 48 time steps x ~42 frequency cells, 1 byte each
+VK_MEDIA_PLAY_PAUSE = 0xB3
+
+
+def classify_gesture(shifts, dur):
+    """Name a short motion from its frame-by-frame Doppler sign, after SoundWave (Gupta et al., CHI 2012).
+    + shift = toward the speaker. Runs shorter than 2 frames are noise and dropped."""
+    if dur > GESTURE_MAX_S:
+        return None
+    runs = []
+    for s in (1 if x > 3 else -1 for x in shifts if abs(x) > 3):
+        if runs and runs[-1][0] == s:
+            runs[-1][1] += 1
+        else:
+            runs.append([s, 1])
+    runs = [r for r in runs if r[1] >= 2]
+    merged = []
+    for s, n in runs:                    # dropping a short run can leave two equal neighbours
+        if merged and merged[-1][0] == s:
+            merged[-1][1] += n
+        else:
+            merged.append([s, n])
+    if not merged:
+        return "flick"
+    if len(merged) >= 3:
+        return "wave"
+    if len(merged) == 2:
+        return "push-pull" if merged[0][0] > 0 else "pull-push"
+    return "push" if merged[0][0] > 0 else "pull"
+
+
+def fingerprint(rows):
+    """Resample an event's waterfall rows to SIG_COLS x SIG_BINS bytes (column-major)."""
+    a = np.stack(rows).astype(np.uint8)
+    a = a[np.linspace(0, len(a) - 1, SIG_COLS).round().astype(int)]
+    a = a[:, : (a.shape[1] // 2) * 2].reshape(SIG_COLS, -1, 2).max(axis=2)    # pairs of 5.9 Hz bins
+    return a.tobytes()
+
+
+def press_media_key():
+    import ctypes
+    ctypes.windll.user32.keybd_event(VK_MEDIA_PLAY_PAUSE, 0, 0, 0)
+    ctypes.windll.user32.keybd_event(VK_MEDIA_PLAY_PAUSE, 0, 2, 0)
 
 log = logging.getLogger("sonar")
 log.setLevel(logging.INFO)
@@ -66,9 +110,23 @@ class Store:
                     mid_peak REAL, high_peak REAL);
                 CREATE TABLE IF NOT EXISTS reports(day TEXT PRIMARY KEY, created REAL, model TEXT,
                     input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL, body TEXT);
+                CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
                 CREATE INDEX IF NOT EXISTS ev_start ON events(start);
             """)
+            for col in ("gesture TEXT", "sig BLOB"):          # added after the first release
+                try:
+                    self.db.execute(f"ALTER TABLE events ADD COLUMN {col}")
+                except sqlite3.OperationalError:
+                    pass
         self.pending, self.pending_audio = [], []
+
+    def setting(self, k, default=None):
+        r = self.q("SELECT v FROM settings WHERE k=?", (k,))
+        return r[0][0] if r else default
+
+    def set_setting(self, k, v):
+        with self.lock:
+            self.db.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", (k, v))
 
     def sample(self, row):
         self.pending.append(row)
@@ -89,7 +147,9 @@ class Store:
 
     def event(self, ev):
         with self.lock:
-            self.db.execute("INSERT INTO events(start,end,peak_db,max_speed,approach_s,recede_s,sim) VALUES (?,?,?,?,?,?,?)", ev)
+            cur = self.db.execute("INSERT INTO events(start,end,peak_db,max_speed,approach_s,recede_s,sim,gesture,sig) "
+                                  "VALUES (?,?,?,?,?,?,?,?,?)", ev)
+            return cur.lastrowid
 
     def health(self, level, msg):
         log.log(logging.WARNING if level != "info" else logging.INFO, msg)
@@ -128,6 +188,8 @@ class Engine(threading.Thread):
         self.fs_norm = float(self.window.sum()) ** 2 / 2
         self.subs = []                       # SSE subscriber queues
         self.sim_until, self.sim_shift = 0.0, 60.0   # simulated echo for end-to-end checks
+        self.sim_pattern = "steady"
+        self.last_gesture = None
         self.status = {"state": "starting", "since": time.time()}
         self.started = time.time()
         self._reset()
@@ -145,6 +207,7 @@ class Engine(threading.Thread):
         self.carrier_norm = None
         self.motion, self.hits, self.miss = False, 0, 0
         self.ev = None
+        self.pre_rows = deque(maxlen=ENTER_FRAMES + 3)      # frames just before motion is confirmed
         self.t0 = time.time()
 
     # audio callbacks ---------------------------------------------------
@@ -154,7 +217,10 @@ class Engine(threading.Thread):
         self.fade = ramp[-1]
         x = AMP * ramp * np.sin(2 * np.pi * CARRIER * n)
         if time.time() < self.sim_until:
-            x = x + 0.08 * AMP * np.sin(2 * np.pi * (CARRIER + self.sim_shift) * n)
+            shift = self.sim_shift
+            if self.sim_pattern == "wave":            # flip direction every 0.4 s, like a hand waving
+                shift *= 1 if int(time.time() / 0.4) % 2 else -1
+            x = x + 0.08 * AMP * np.sin(2 * np.pi * (CARRIER + shift) * n)
         x = x.astype(np.float32)
         self.phase = (self.phase + frames) % SR      # whole cycles of 21.5 kHz fit in 1 s
         outdata[:] = x[:, None]
@@ -206,7 +272,7 @@ class Engine(threading.Thread):
                 sec_bucket["motion"] |= int(r["motion"]); sec_bucket["rows"].append(r["row"])
                 if r["motion"]:
                     sec_bucket["shift"].append(r["shift"])
-                if frame_i % 2 == 0:                      # ~11 updates/s to the dashboard
+                if frame_i % 2 == 0 or r["gesture"]:      # ~11 updates/s to the dashboard; never drop a gesture
                     self._broadcast(r)
                 if now - last_flush > 5:
                     self.store.flush(); last_flush = now
@@ -257,6 +323,8 @@ class Engine(threading.Thread):
         shift = float(self.side_off[k]) if ratio[k] >= 2.0 else 0.0
         speed = shift * SPEED_OF_SOUND / (2 * CARRIER)
 
+        row = (np.clip(10 * np.log10(vavg / (self.view_ref + 1e-18) + 1e-12), 0, 24) / 24 * 255).astype(np.uint8)
+
         # state machine with hysteresis
         if score > self.limit:
             self.hits += 1; self.miss = 0
@@ -268,9 +336,10 @@ class Engine(threading.Thread):
         elif self.motion and self.miss >= EXIT_FRAMES:
             self.motion = False
         now = time.time()
+        gesture = None
         if self.motion and not was:
             self.ev = {"start": now, "peak": score, "speeds": [], "app": 0.0, "rec": 0.0,
-                       "sim": int(time.time() < self.sim_until + 1)}
+                       "sim": int(time.time() < self.sim_until + 1), "rows": list(self.pre_rows), "shifts": []}
         if self.motion and self.ev:
             dt = HOP / SR
             self.ev["peak"] = max(self.ev["peak"], score)
@@ -278,11 +347,23 @@ class Engine(threading.Thread):
                 self.ev["speeds"].append(abs(speed))
             if shift > 3: self.ev["app"] += dt
             elif shift < -3: self.ev["rec"] += dt
+            self.ev["shifts"].append(shift)
+            if len(self.ev["rows"]) < 2000:                # ~90 s; a fingerprint needs only the shape
+                self.ev["rows"].append(row)
+        else:
+            self.pre_rows.append(row)
         if was and not self.motion and self.ev:
             e = self.ev
             # typical radial speed of the event; onset/fade frames give one-off spikes, so no max()
             spd = float(np.median(e["speeds"])) if e["speeds"] else 0.0
-            self.store.event((e["start"], now, e["peak"], spd, e["app"], e["rec"], e["sim"]))
+            # the last EXIT_FRAMES frames are the quiet tail that ended the event
+            active = e["shifts"][:-EXIT_FRAMES] or e["shifts"]
+            gesture = classify_gesture(active, len(active) * HOP / SR)
+            eid = self.store.event((e["start"], now, e["peak"], spd, e["app"], e["rec"], e["sim"], gesture,
+                                    fingerprint(e["rows"]) if e["rows"] else None))
+            if gesture:
+                self.last_gesture = {"id": eid, "t": now, "gesture": gesture, "sim": bool(e["sim"])}
+                self._gesture_action(gesture, e["sim"])
             self.ev = None
 
         health = "ok"
@@ -295,12 +376,21 @@ class Engine(threading.Thread):
         self.status["health"] = health
         self._set_state("motion" if self.motion else "still")
 
-        row = np.clip(10 * np.log10(vavg / (self.view_ref + 1e-18) + 1e-12), 0, 24) / 24 * 255
         # dBFS: a full-scale sine in the band reads ~0 dB
         audio = {k: 10 * math.log10(float(spec[m].sum()) / self.fs_norm + 1e-12) for k, m in self.bands.items()}
         return {"t": now, "score": score, "peak": peak, "limit": self.limit, "carrier_db": carrier_db,
                 "snr_db": carrier_db - self.carrier_norm, "motion": self.motion, "shift": shift, "speed": speed,
-                "audio": audio, "row": row.astype(np.uint8)}
+                "audio": audio, "row": row, "gesture": self.last_gesture if gesture else None}
+
+    def _gesture_action(self, gesture, sim):
+        """Optional: a wave toggles media play/pause. Off unless switched on in the dashboard."""
+        if sim or gesture != "wave" or self.store.setting("wave_action", "off") != "media":
+            return
+        try:
+            press_media_key()
+            self.store.health("info", "wave gesture -> media play/pause")
+        except Exception as e:
+            self.store.health("warn", f"wave action failed: {e!r}")
 
     def _set_state(self, s):
         if self.status.get("state") != s:
@@ -333,9 +423,11 @@ class Engine(threading.Thread):
 def api_summary(store, engine):
     now = time.time()
     day0 = time.mktime(time.localtime(now)[:3] + (0, 0, 0, 0, 0, -1))
-    all_ev = store.q("SELECT start,end,peak_db,max_speed,approach_s,recede_s,sim FROM events WHERE start>? ORDER BY start", (now - 7 * 86400,))
+    all_ev = store.q("SELECT start,end,peak_db,max_speed,approach_s,recede_s,sim,id,gesture,sig IS NOT NULL FROM events "
+                     "WHERE start>? ORDER BY start", (now - 7 * 86400,))
     listing = all_ev[-40:][::-1]
     ev = [e[:6] for e in all_ev if not e[6]]            # simulated checks never count as real activity
+    gestures = [{"id": e[7], "t": e[1], "gesture": e[8], "sim": bool(e[6])} for e in all_ev if e[8]][-12:][::-1]
     today = [e for e in ev if e[0] >= day0]
     sessions = []
     for s, e, *_ in ev:
@@ -369,7 +461,11 @@ def api_summary(store, engine):
         "samples_total": total_secs, "db_mb": round(db_mb, 2),
         "last_sample": store.q("SELECT MAX(ts) FROM samples")[0][0],
         "last_report": (store.q("SELECT day, created FROM reports ORDER BY created DESC LIMIT 1") or [[None, None]])[0],
-        "events": [{"start": s, "end": e, "peak": p, "speed": v, "approach": a, "recede": r, "sim": bool(sm)} for s, e, p, v, a, r, sm in listing],
+        "events": [{"id": i, "start": s, "end": e, "peak": p, "speed": v, "approach": a, "recede": r, "sim": bool(sm),
+                    "gesture": g, "has_sig": bool(hs)} for s, e, p, v, a, r, sm, i, g, hs in listing],
+        "gestures": gestures, "wave_action": store.setting("wave_action", "off"),
+        "desk_24h": [[s, e] for s, e in sessions if e >= now - 86400], "day0": day0,
+        "at_desk_since": sessions[-1][0] if sessions and now - sessions[-1][1] <= SESSION_GAP_S else None,
         "health_log": [{"ts": t, "level": l, "msg": m} for t, l, m in health],
         "carrier": CARRIER, "carrier_norm_db": engine.carrier_norm,
     }
@@ -457,8 +553,16 @@ class Handler(BaseHTTPRequestHandler):
                 rows = self.store.q("SELECT ts/60, AVG(low), AVG(mid), AVG(high), MAX(mid_peak) FROM audio WHERE ts>=? GROUP BY ts/60 ORDER BY ts/60",
                                     (int(time.time()) - mins * 60,))
                 self._json({"minutes": [{"m": m * 60, "low": l, "mid": mi, "high": h, "mid_peak": p} for m, l, mi, h, p in rows]})
+            elif u.path == "/api/sig":                  # Doppler fingerprint of one event
+                r = self.store.q("SELECT sig, start, end, gesture FROM events WHERE id=?", (int(qs.get("id", ["0"])[0]),))
+                if not r or r[0][0] is None:
+                    self.send_error(404); return
+                b = r[0][0]
+                self._json({"cols": SIG_COLS, "bins": len(b) // SIG_COLS, "data": list(b), "start": r[0][1],
+                            "end": r[0][2], "gesture": r[0][3], "view_hz": VIEW_HZ})
             elif u.path == "/debug/simulate":           # localhost-only server, so no remote trigger
                 secs = min(float(qs.get("seconds", ["5"])[0]), 15)
+                self.engine.sim_pattern = qs.get("pattern", ["steady"])[0]
                 self.engine.sim_shift = float(qs.get("shift", ["60"])[0])
                 self.engine.sim_until = time.time() + secs
                 self.store.health("info", f"simulated echo {self.engine.sim_shift:+.0f} Hz for {secs:.0f} s (test)")
@@ -467,6 +571,18 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_error(404)
         except (BrokenPipeError, ConnectionResetError):
             pass
+
+    def do_POST(self):
+        u = urlparse(self.path); qs = parse_qs(u.query)
+        if u.path == "/api/settings":
+            v = qs.get("wave_action", [""])[0]
+            if v not in ("off", "media"):
+                self.send_error(400); return
+            self.store.set_setting("wave_action", v)
+            self.store.health("info", f"wave action set to {v}")
+            self._json({"wave_action": v})
+        else:
+            self.send_error(404)
 
     def _sse(self):
         self.send_response(200)
