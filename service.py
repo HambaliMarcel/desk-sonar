@@ -43,6 +43,7 @@ SESSION_GAP_S = 90            # events closer than this belong to one "presence 
 KEEP_DAYS = 8
 CARRIER_DROP_DB = 15          # carrier this far below normal = speaker muted/unplugged
 GESTURE_MAX_S = 3.0           # longer events are activity, not gestures
+GLITCH_HOLD_S = (NFFT + cfg.AVG_FRAMES * HOP) / SR + 0.1    # ~0.6 s: FFT window + averaging after a dropout
 SIG_COLS = 48                 # stored Doppler fingerprint: 48 time steps x ~42 frequency cells, 1 byte each
 VK_MEDIA_PLAY_PAUSE = 0xB3
 
@@ -209,10 +210,13 @@ class Engine(threading.Thread):
         self.motion, self.hits, self.miss = False, 0, 0
         self.ev = None
         self.pre_rows = deque(maxlen=ENTER_FRAMES + 3)      # frames just before motion is confirmed
+        self.last_glitch, self.glitches, self.low_since = 0.0, 0, None
         self.t0 = time.time()
 
     # audio callbacks ---------------------------------------------------
     def _out(self, outdata, frames, t, status):
+        if status.output_underflow:
+            self.last_glitch = time.time()
         n = (np.arange(frames) + self.phase) / SR
         ramp = np.clip(self.fade + np.arange(frames) / (SR * 0.5), 0, 1)
         self.fade = ramp[-1]
@@ -227,6 +231,8 @@ class Engine(threading.Thread):
         outdata[:] = x[:, None]
 
     def _in(self, indata, frames, t, status):
+        if status.input_overflow:
+            self.last_glitch = time.time()
         with self.lock:
             self.ring.extend(indata[:, 0])
 
@@ -293,6 +299,21 @@ class Engine(threading.Thread):
         self.recent.append(side); self.view_recent.append(view)
         avg = np.mean(self.recent, axis=0)
         vavg = np.mean(self.view_recent, axis=0)
+
+        # a brief carrier dip is a dropout the driver didn't flag; a long one is a muted speaker (reported below)
+        if self.carrier_norm is not None and carrier_db < self.carrier_norm - 8:
+            self.low_since = self.low_since or time.time()
+            if time.time() - self.low_since < 3:
+                self.last_glitch = time.time()
+        else:
+            self.low_since = None
+        # an audio dropout (PC under heavy load) splashes energy across every bin and looks like motion;
+        # sit out (and don't calibrate) until the glitched samples have left the FFT window and the average
+        if time.time() - self.last_glitch < GLITCH_HOLD_S:
+            self.glitches += 1
+            if self.glitches % 200 == 1:
+                self.store.health("warn", f"audio dropouts (CPU busy?): ignoring affected frames ({self.glitches} so far)")
+            return None
 
         learning = el < 0.8 + LEARN_S
         if learning:
@@ -675,6 +696,11 @@ def daily_reports(store):
 def main():
     store = Store(DB_PATH)
     store.health("info", f"service start (pid {__import__('os').getpid()})")
+    try:                                    # keep the audio callbacks fed when other jobs max out the CPU
+        import psutil
+        psutil.Process().nice(psutil.ABOVE_NORMAL_PRIORITY_CLASS)
+    except Exception as e:
+        store.health("warn", f"could not raise priority: {e!r}")
     engine = Engine(store)
     mon = pcmon.PcMon(store)
     mon.start()

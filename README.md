@@ -47,15 +47,9 @@ The same service also watches the PC itself; tabs **PC health**, **Power & cost*
 - Location: Windows Location (±~160 m here) with IP fallback, refreshed every 6 h; outside weather from Open-Meteo every 30 min using the position rounded to 0.1° (~10 km).
 - Cost: the service plus LHM measured ~0.8% CPU and ~35 MB RAM together.
 
-## Daily analysis (Claude Sonnet 5.5)
+## Daily notes (Claude Haiku 5.5)
 
-Once a day after 06:00 the previous day's numbers (hourly motion, events, loudness levels; no audio) go to `claude-sonnet-5-5` at low effort with a JSON schema; output is capped so one call stays under ~Rp1000 (cost is logged per report). It needs a personal key in `desk-sonar/.env`:
-
-```
-ANTHROPIC_API_KEY=sk-ant-...
-```
-
-Without a key the service keeps logging and the tab says it is waiting. Run one day manually: http://127.0.0.1:8740/api/analyze?day=YYYY-MM-DD
+Once a day after 06:00 (and on "Re-analyze last 24 h") one call to `claude-haiku-5-5` summarises everything in a short Indonesian note: sonar activity and odd motion, PC heat/RAM/top programs, estimated kWh and Rp, ping/drop-outs/speed tests. Numbers only, never audio. Thinking off, effort low, JSON schema, 2000-token cap: about 5k tokens in / 1k out, **~Rp15 a note**. Key: an Anthropic API key, read live via `ANTHROPIC_KEY_FILE` in `desk-sonar/.env`.
 
 ## Anomaly scanner
 
@@ -80,3 +74,7 @@ Motion that does not fit an ordinary pattern (night, isolated, very brief, no cl
 - Range is roughly the desk area; works best when you move toward/away from the speaker.
 - Dogs and cats can hear 21.5 kHz.
 - Loud sounds near 21 kHz (some chargers, monitors) can raise the noise floor; re-run the baseline.
+
+## Load and false motion
+
+Heavy jobs (whisper, blender) can starve the audio callbacks; a dropout splashes energy across every Doppler bin and looks like motion. The service runs at above-normal priority, ignores ~0.6 s after any flagged under/overflow or brief carrier dip (>8 dB, <3 s), and walks the process list in a separate child (`procscan.py`) so it never holds the GIL against audio. Measured: ~4 false events/min at 80–95% CPU before, ~1 per 5 min after.

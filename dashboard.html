@@ -141,6 +141,14 @@ footer{margin-top:34px;padding-top:10px;border-top:1px solid var(--edge);display
 .rep ul{margin:0;padding-left:18px;max-width:74ch}
 .guess{display:grid;grid-template-columns:110px 64px 1fr;gap:2px 12px;font-size:14px;padding:6px 0;border-bottom:1px solid color-mix(in srgb,var(--edge) 60%,transparent)}
 .guess .w{font:12.5px var(--num);color:var(--ink-2)} .guess .e{grid-column:3;font-size:13px;color:var(--ink-2)}
+.hl{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-width:80ch}
+.hl li{display:grid;grid-template-columns:76px 1fr;gap:10px;font-size:14px;align-items:baseline}
+.hl li span{font:600 12px var(--ui);font-stretch:90%;color:var(--ink-2)}
+.hl li span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:var(--edge)}
+.hl .lv-good span::before{background:var(--ok)} .hl .lv-watch span::before{background:var(--warn)} .hl .lv-warn span::before{background:var(--bad)}
+.hl .lv-warn{font-weight:600}
+dl.areas{display:grid;grid-template-columns:76px 1fr;gap:6px 10px;margin:0;font-size:14px;max-width:80ch}
+dl.areas dt{color:var(--ink-2);font-weight:600;font-stretch:90%;font-size:12.5px;padding-top:2px} dl.areas dd{margin:0}
 .conf-high{color:var(--ok)} .conf-medium{color:var(--warn)} .conf-low{color:var(--ink-2)}
 .tag{display:inline-block;font-size:12px;border:1px solid var(--edge);border-radius:3px;padding:0 6px;margin:0 4px 2px 0;color:var(--ink-2)}
 
@@ -396,12 +404,12 @@ td.hot,dd.hot{color:var(--bad);font-weight:600}
 <!-- DAILY -->
 <div class="tab" id="tab-daily" hidden>
   <section>
-    <div class="sh"><h2>Daily notes from Claude Sonnet 5.5</h2><p id="dailyCost">—</p></div>
+    <div class="sh"><h2>Daily notes from Claude Haiku 5.5</h2><p id="dailyCost">—</p></div>
     <div class="keys" style="margin:4px 0 6px">
       <button class="key plain" id="btnSync" type="button">Sync now</button>
       <button class="key plain" id="btnAnalyze" type="button">Re-analyze last 24 h</button>
     </div>
-    <p class="note" id="actNote">Sync reloads the logs (free). Re-analyze sends the last 24 h of numbers, never audio, to Claude (about Rp200–1000). A note is also written automatically after 06:00.</p>
+    <p class="note" id="actNote">Sync reloads the logs (free). Re-analyze sends the last 24 h of numbers (sonar, PC, power, network; never audio) to Claude, about Rp20–50 a note. One is also written automatically after 06:00.</p>
     <div id="dailyStatus" class="empty">Loading…</div>
     <div id="dailyBody"></div>
   </section>
@@ -981,6 +989,16 @@ async function loadDaily(rethrow) {
   $('dailyStatus').textContent = '';
   $('dailyBody').innerHTML = r.reports.map(rep => {
     const b = rep.body, m = b._meta || {};
+    if (b.highlights) {                            // compact notes (Haiku): one line per area plus flagged items
+      const AREA = { room: 'Room', pc: 'PC', power: 'Power', network: 'Network' };
+      return `<article class="rep">
+      <div class="sh" style="margin:0"><span class="day">${esc(rep.day)}</span><p>${esc(m.window || '')} · ${m.input_tokens ?? rep.input_tokens} in / ${m.output_tokens ?? rep.output_tokens} out tokens · about Rp${m.cost_idr ?? '—'}</p></div>
+      <p style="font-size:16px;margin:0;max-width:74ch">${esc(b.summary)}</p>
+      ${b.highlights.length ? `<ul class="hl">${b.highlights.map(h => `<li class="lv-${esc(h.level)}"><span>${AREA[h.area] || esc(h.area)}</span>${esc(h.text)}</li>`).join('')}</ul>` : ''}
+      <dl class="areas">${['room', 'pc', 'power', 'network'].map(k => `<dt>${AREA[k]}</dt><dd>${esc(b[k])}</dd>`).join('')}</dl>
+      ${(b.tips || []).length ? `<div><h3>Worth doing</h3><ul>${b.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
+      <p class="note" style="margin:0">${esc(b.data_quality)}</p></article>`;
+    }
     const g = arr => (arr || []).map(x => `<div class="guess"><span class="w">${esc(x.when)}</span><span class="conf-${esc(x.confidence)}">${esc(x.confidence)}</span><span>${esc(x.guess)}</span><span class="e">${esc(x.evidence)}</span></div>`).join('') || '<div class="empty">—</div>';
     const li = arr => (arr || []).length ? `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<div class="empty">—</div>';
     return `<article class="rep">

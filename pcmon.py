@@ -10,13 +10,16 @@ Runs as background threads inside service.py and shares its SQLite store.
 """
 import ctypes
 import json
+import os
 import re
 import socket
 import statistics
 import subprocess
+import sys
 import threading
 import time
 import urllib.request
+from pathlib import Path
 
 import psutil
 
@@ -146,13 +149,13 @@ class PcMon:
         return float(self.store.setting(k, DEFAULTS[k]))
 
     def start(self):
-        for fn in (self._fast_loop, self._speed_loop, self._geo_loop):
+        for fn in (self._fast_loop, self._speed_loop, self._geo_loop, self._proc_loop):
             threading.Thread(target=fn, daemon=True).start()
 
     # sensors + ping + processes ---------------------------------------
     def _fast_loop(self):
         pinger = Pinger()
-        nxt = {"s": 0, "p": 0, "c": 0, "prune": time.time() + 600}
+        nxt = {"s": 0, "p": 0, "prune": time.time() + 600}
         rows = []
         while True:
             now = time.time()
@@ -169,9 +172,6 @@ class PcMon:
                     with self.store.lock:
                         self.store.db.executemany("INSERT INTO ping VALUES (?,?,?)", rows)
                     rows = []
-                if now >= nxt["c"]:
-                    nxt["c"] = now + PROC_S
-                    self._procs(now)
                 if now >= nxt["prune"]:
                     nxt["prune"] = now + 3600
                     cut = now - KEEP_DAYS * 86400
@@ -213,24 +213,22 @@ class PcMon:
             self.store.db.execute(f"INSERT OR REPLACE INTO pc VALUES ({','.join('?' * (len(COLS) + 1))})",
                                   (int(now), *[vals[c] for c in COLS]))
 
-    def _procs(self, now):
-        ncpu = psutil.cpu_count() or 1
-        cur = []
-        for p in psutil.process_iter(["name", "memory_info"]):
+    def _proc_loop(self):
+        """Reads procscan.py's one-line-per-minute output; the scan itself runs in a child process (see its docstring)."""
+        exe = sys.executable.replace("pythonw.exe", "python.exe")
+        while True:
             try:
-                c = p.cpu_percent(None) / ncpu          # since the previous pass, as % of the whole CPU
-                cur.append((p.info["name"] or "?", c, (p.info["memory_info"].rss if p.info["memory_info"] else 0) / 2**20))
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
-                pass
-        agg = {}
-        for n, c, mb in cur:                              # one row per program (chrome, node... have many processes)
-            a = agg.setdefault(n, [0.0, 0.0, 0])
-            a[0] += c; a[1] += mb; a[2] += 1
-        top = sorted(agg.items(), key=lambda x: (-x[1][0], -x[1][1]))
-        self.top = [{"name": n, "cpu": round(c, 1), "mb": round(mb), "count": k} for n, (c, mb, k) in top[:12]]
-        with self.store.lock:
-            self.store.db.executemany("INSERT INTO procs VALUES (?,?,?,?)",
-                                      [(int(now), x["name"], x["cpu"], x["mb"]) for x in self.top[:5]])
+                child = subprocess.Popen([exe, "-s", str(Path(__file__).with_name("procscan.py")), str(PROC_S), str(os.getpid())],
+                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                                         creationflags=0x08000000 | 0x00004000)   # no window, below-normal priority
+                for line in child.stdout:
+                    self.top = json.loads(line)
+                    with self.store.lock:
+                        self.store.db.executemany("INSERT INTO procs VALUES (?,?,?,?)",
+                                                  [(int(time.time()), x["name"], x["cpu"], x["mb"]) for x in self.top[:5]])
+            except Exception as e:
+                self.store.health("warn", f"process scan: {e!r}")
+            time.sleep(30)                                # child died: restart it
 
     # speed test ---------------------------------------------------------
     def _speed_loop(self):

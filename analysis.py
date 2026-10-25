@@ -10,9 +10,9 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).parent
-MODEL = "claude-sonnet-5-5"
-PRICE_IN, PRICE_OUT = 2.0, 10.0          # USD per million tokens (Claude Sonnet 5.5)
-MAX_OUTPUT = 2500                        # keeps one call under ~Rp1000 even at full length
+MODEL = "claude-haiku-5-5"
+PRICE_IN, PRICE_OUT = 0.10, 0.50         # USD per million tokens (Claude Haiku 5.5, prompts under 100K)
+MAX_OUTPUT = 2000                        # short notes; a full call stays around Rp20-40
 IDR_PER_USD = 16500
 
 
@@ -97,7 +97,7 @@ def features_range(store, t0, t1, label):
                                                                "mid_peak": round(au[3], 1), "high_peak": round(au[4], 1)}})
     classified = [classify(e, starts) for e in ev]
     for c in classified:
-        c["time"] = _hhmm(c.pop("start")); c.pop("end")
+        c["time"] = _hhmm(c.pop("start")); c.pop("end"); c.pop("likely_causes")
     health = store.q("SELECT ts,level,msg FROM health WHERE ts>=? AND ts<? AND level!='info'", (t0, t1))
     logged = sum(h["logged_s"] for h in hours)
     loud = store.q("SELECT ts, mid_peak, high_peak FROM audio WHERE ts>=? AND ts<? AND (mid_peak > (SELECT AVG(mid)+15 FROM audio WHERE ts>=? AND ts<?)) ORDER BY mid_peak DESC LIMIT 15",
@@ -109,32 +109,80 @@ def features_range(store, t0, t1, label):
         "loud_moments": [{"time": _hhmm(t), "mid_peak_dbfs": round(m, 1), "high_peak_dbfs": round(h, 1)} for t, m, h in loud],
         "sensor": "21.5 kHz CW Doppler sonar at a desk: detects moving matter within ~1-2 m; "
                   "audio_db are broadband loudness levels in dB re full scale (low 60-300 Hz, mid 300-3000 Hz, high 3-10 kHz), no recordings",
-        "hours": hours, "events": classified[:80], "events_total": len(classified),
-        "health_warnings": [{"time": _hhmm(t), "level": l, "msg": m} for t, l, m in health],
+        "hours": hours, "events": [c for c in classified if c["anomaly"]][:15] or classified[:10], "events_total": len(classified),
+        "anomalies_total": sum(1 for c in classified if c["anomaly"]),
+        "health_warnings": [{"time": _hhmm(t), "level": l, "msg": m} for t, l, m in health][:10],
+        "pc": pc_features(store, t0, t1),
     }
 
 
-SYSTEM = """You analyse a window of data (a whole day, or the last few hours) from a home-made desk sonar (21.5 kHz Doppler, speaker + mic on a PC) and the room's loudness levels.
-Write in casual Indonesian (gw/lu ok), plain and honest. Base every claim on the numbers given; give a confidence (low/medium/high) for each guess
-and say which numbers support it. The sonar only sees moving matter near the desk; it cannot see through walls, identify people, or detect anything
-supernatural, so never claim ghosts or the paranormal - explain unusual events with physical causes. If coverage is low or data is thin, say so."""
+def _r(x, d=1):
+    return None if x is None else round(x, d)
+
+
+def pc_features(store, t0, t1):
+    """Hourly PC health, power and network numbers for the same window (empty when pcmon has no data yet)."""
+    import pcmon
+    hours = []
+    for a, n, ct, cmax, cl, gt, gmax, gl, ram, rmax, w, ssd in store.q(
+            "SELECT CAST(ts/3600 AS INTEGER)*3600 AS h, COUNT(*), AVG(cpu_temp), MAX(cpu_temp), AVG(cpu_load), AVG(gpu_temp), "
+            "MAX(gpu_hot), AVG(gpu_load), AVG(ram_pct), MAX(ram_pct), AVG(wall_w), MAX(ssd_temp) FROM pc WHERE ts>=? AND ts<? "
+            "GROUP BY h ORDER BY h", (int(t0), int(t1))):
+        hours.append({"from": time.strftime("%H:%M", time.localtime(a)), "cpu_temp": _r(ct), "cpu_temp_max": _r(cmax), "cpu_load": _r(cl, 0),
+                      "gpu_temp": _r(gt), "gpu_hotspot_max": _r(gmax), "gpu_load": _r(gl, 0), "ram_pct": _r(ram, 0), "ram_pct_max": _r(rmax, 0),
+                      "wall_w": _r(w, 0), "ssd_temp_max": _r(ssd)})
+    if not hours:
+        return None
+    kwh, peak, secs = pcmon._kwh(store, t0, t1)
+    tariff = float(store.setting("tariff_rp", "1352"))
+    procs = store.q("SELECT name, ROUND(AVG(cpu),1), ROUND(MAX(cpu),1), ROUND(AVG(mb)), COUNT(*) FROM procs WHERE ts>=? AND ts<? "
+                    "GROUP BY name ORDER BY SUM(cpu) DESC LIMIT 6", (int(t0), int(t1)))
+    net = []
+    for a, tgt, avg, mx, loss in store.q(
+            "SELECT CAST(ts/3600 AS INTEGER)*3600 AS h, target, AVG(rtt), MAX(rtt), SUM(rtt IS NULL)*100.0/COUNT(*) FROM ping "
+            "WHERE ts>=? AND ts<? AND target IN ('router','1.1.1.1') GROUP BY h, target ORDER BY h", (t0, t1)):
+        net.append({"from": time.strftime("%H:%M", time.localtime(a)), "target": tgt, "avg_ms": _r(avg), "max_ms": _r(mx, 0), "loss_pct": _r(loss)})
+    sp = store.q("SELECT down, up, latency FROM speed WHERE ts>=? AND ts<? AND err IS NULL", (t0, t1))
+    sp_fail = store.q("SELECT COUNT(*) FROM speed WHERE ts>=? AND ts<? AND err IS NOT NULL", (t0, t1))[0][0]
+    med = lambda xs: sorted(xs)[len(xs) // 2] if xs else None
+    wx = store.q("SELECT AVG(temp), MIN(temp), MAX(temp), AVG(rh) FROM weather WHERE ts>=? AND ts<?", (t0, t1))[0]
+    return {
+        "note": "wall_w is estimated from CPU+GPU package power plus fixed overhead, not metered; cost uses the PLN tariff",
+        "hourly": hours,
+        "energy": {"kwh": _r(kwh, 3), "cost_rp": round(kwh * tariff), "peak_w": _r(peak, 0), "logged_h": _r(secs / 3600),
+                   "tariff_rp_per_kwh": tariff, "tariff": store.setting("tariff_label", "")},
+        "top_programs_cpu_pct": [{"name": n, "avg": a, "max": m, "avg_mb": mb, "minutes_in_top5": k} for n, a, m, mb, k in procs],
+        "ping_hourly": net,
+        "speedtests": {"n": len(sp), "failed": sp_fail, "down_mbps_median": _r(med([x[0] for x in sp]), 0),
+                       "down_mbps_min": _r(min((x[0] for x in sp), default=None), 0), "up_mbps_median": _r(med([x[1] for x in sp]), 0),
+                       "latency_ms_median": _r(med([x[2] for x in sp]))},
+        "outside_weather": None if wx[0] is None else {"temp_avg": _r(wx[0]), "temp_min": _r(wx[1]), "temp_max": _r(wx[2]), "rh_avg": _r(wx[3], 0)},
+    }
+
+
+SYSTEM = """You write a short daily note about one always-on home PC ("Uranium") from logged numbers:
+a desk sonar (21.5 kHz Doppler; sees moving matter within ~1-2 m of the desk) with room loudness levels, plus PC health, estimated power cost and network quality.
+Write casual Indonesian (gw/lu ok), plain, honest and SHORT: every text field is one sentence of at most 25 words,
+at most 4 highlights, at most 3 tips of at most 15 words each. Numbers over adjectives.
+Only claim what the numbers show; when you guess, say so and name the number behind it. Power is an estimate, not a meter.
+The sonar cannot see through walls or identify people, and nothing is paranormal: explain odd motion with physical causes.
+Flag what deserves attention (heat near limits, RAM pressure, internet drops, high cost, unusual night activity); skip what is normal.
+If a part has no data (null) or coverage is thin, say so in data_quality instead of guessing.
+health_warnings are raw log lines and many were fixed right after they appeared: use them only to judge how far to trust
+the data (e.g. audio dropouts while the CPU was busy can fake sonar motion), never turn them into tips.
+Every text value MUST be in Indonesian (bahasa sehari-hari, bukan baku), even though the data keys are English."""
 
 SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "required": ["summary", "room_condition", "activity_guesses", "sound_guesses", "notable_events", "anomalies_explained", "data_quality"],
+    "required": ["summary", "highlights", "room", "pc", "power", "network", "tips", "data_quality"],
     "properties": {
         "summary": {"type": "string"},
-        "room_condition": {"type": "string"},
-        "activity_guesses": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-            "required": ["when", "guess", "confidence", "evidence"],
-            "properties": {"when": {"type": "string"}, "guess": {"type": "string"},
-                           "confidence": {"type": "string", "enum": ["low", "medium", "high"]}, "evidence": {"type": "string"}}}},
-        "sound_guesses": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-            "required": ["when", "guess", "confidence", "evidence"],
-            "properties": {"when": {"type": "string"}, "guess": {"type": "string"},
-                           "confidence": {"type": "string", "enum": ["low", "medium", "high"]}, "evidence": {"type": "string"}}}},
-        "notable_events": {"type": "array", "items": {"type": "string"}},
-        "anomalies_explained": {"type": "array", "items": {"type": "string"}},
+        "highlights": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+            "required": ["area", "level", "text"],
+            "properties": {"area": {"type": "string", "enum": ["room", "pc", "power", "network"]},
+                           "level": {"type": "string", "enum": ["good", "info", "watch", "warn"]}, "text": {"type": "string"}}}},
+        "room": {"type": "string"}, "pc": {"type": "string"}, "power": {"type": "string"}, "network": {"type": "string"},
+        "tips": {"type": "array", "items": {"type": "string"}},
         "data_quality": {"type": "string"},
     },
 }
@@ -202,14 +250,15 @@ def _call(store, label, feats):
         return {"skipped": "no API key: put ANTHROPIC_API_KEY=... in desk-sonar/.env"}
     import anthropic
     client = anthropic.Anthropic(api_key=key, timeout=120, max_retries=2)
-    resp = client.beta.messages.create(
+    # Haiku 5.5 has no server-side fallback; thinking off + low effort keeps the bill to the visible note
+    resp = client.messages.create(
         model=MODEL,
         max_tokens=MAX_OUTPUT,
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
+        thinking={"type": "disabled"},
         output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}},
         system=SYSTEM,
-        messages=[{"role": "user", "content": "Data window " + label + ":\n" + json.dumps(feats, separators=(",", ":"))}],
+        messages=[{"role": "user", "content": "Data window " + label + ":\n" + json.dumps(feats, separators=(",", ":"))
+                   + "\n\nTulis catatannya dalam bahasa Indonesia santai, singkat."}],
     )
     if resp.stop_reason == "refusal":
         body = {"error": "model declined", "details": str(getattr(resp, "stop_details", ""))}
@@ -218,7 +267,8 @@ def _call(store, label, feats):
         try:
             body = json.loads(text)
         except json.JSONDecodeError:
-            body = {"summary": text, "error": "unstructured output"}
+            why = "cut off at the output limit" if resp.stop_reason == "max_tokens" else "unstructured output"
+            body = {"summary": f"(note {why})", "error": why}
     tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
     cost = tin * PRICE_IN / 1e6 + tout * PRICE_OUT / 1e6
     body["_meta"] = {"model": resp.model, "input_tokens": tin, "output_tokens": tout,
