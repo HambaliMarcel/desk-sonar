@@ -199,27 +199,50 @@ const STOPS = [[0,[9,12,16]],[0.25,[20,40,78]],[0.5,[38,128,150]],[0.75,[226,156
 const LUT = Array.from({ length: 256 }, (_, i) => { const t = i / 255; let k = 0; while (t > STOPS[k + 1][0]) k++; const [a, ca] = STOPS[k], [b, cb] = STOPS[k + 1]; const u = (t - a) / (b - a); return ca.map((v, j) => Math.round(v + (cb[j] - v) * u)); });
 
 let META = null;
-const wf = { cv: $('wf'), cols: 0, img: null };
+// The waterfall keeps the last 60 s as timestamped data and re-renders from it, so resizes,
+// hidden tabs and reconnects never wipe what was already shown.
+const WF_SPAN = 60, WF_COLS = 600;          // 0.1 s per column
+const wf = { cv: $('wf'), rows: [], lastLive: 0 };
 const AXIS = 54;
 function setupWaterfall() {
-  const { ctx, w, h } = fit(wf.cv); wf.ctx = ctx; wf.w = w; wf.h = h;
-  wf.plotW = Math.floor((w - AXIS) * DPR); wf.plotH = Math.floor((h - 18) * DPR);
-  wf.buf = document.createElement('canvas'); wf.buf.width = wf.plotW; wf.buf.height = wf.plotH;
-  wf.bctx = wf.buf.getContext('2d'); wf.bctx.fillStyle = 'rgb(9,12,16)'; wf.bctx.fillRect(0, 0, wf.plotW, wf.plotH);
-  wf.colW = Math.max(1, Math.round(wf.plotW / (60 / (META.hop_s * 2))));
+  const r = wf.cv.getBoundingClientRect();
+  if (r.width < 50) return false;           // tab hidden: keep data, render later
+  const { ctx, w, h } = fit(wf.cv); wf.ctx = ctx; wf.w = w; wf.h = h; wf.ready = true;
+  if (!wf.off) { wf.off = document.createElement('canvas'); wf.off.width = WF_COLS; wf.off.height = META.bins; wf.octx = wf.off.getContext('2d'); }
   drawWaterfall();
+  return true;
 }
-function pushRow(row, colW) {
-  const b = wf.bctx, W = wf.plotW, H = wf.plotH, cw = colW || wf.colW;
-  b.drawImage(wf.buf, cw, 0, W - cw, H, 0, 0, W - cw, H);
-  const img = b.createImageData(cw, H), n = row.length;
-  for (let y = 0; y < H; y++) { const v = row[Math.min(n - 1, Math.floor((1 - y / H) * n))]; const c = LUT[v]; for (let x = 0; x < cw; x++) { const o = (y * cw + x) * 4; img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255; } }
-  b.putImageData(img, W - cw, 0);
+function addRow(t, row, width) {             // width in seconds (live frames ~0.09 s, backfilled seconds 1 s)
+  wf.rows.push({ t, row, w: width });
+  const cut = Date.now() / 1000 - WF_SPAN - 2;
+  while (wf.rows.length && wf.rows[0].t < cut) wf.rows.shift();
+}
+function pushRow(row) { const t = Date.now() / 1000; addRow(t, row, Math.max(0.1, t - (wf.lastLive || t - 0.1))); wf.lastLive = t; }
+async function backfill(minutes) {
+  // fill seconds that have no live frame (page just opened, stream dropped, phone slept)
+  const r = await getJSON(`/api/waterfall?minutes=${minutes}`);
+  const have = new Set(wf.rows.filter(x => x.w < 0.5).map(x => Math.floor(x.t)));
+  for (const [ts, row] of r.rows) if (!have.has(ts)) addRow(ts, row, 1);
+  wf.rows.sort((a, b) => a.t - b.t);
+  dirty = true;
+}
+function renderWaterfallImage() {
+  const NB = META.bins, img = wf.octx.createImageData(WF_COLS, NB), d = img.data, t0 = Date.now() / 1000 - WF_SPAN;
+  for (let i = 0; i < d.length; i += 4) { d[i] = 9; d[i + 1] = 12; d[i + 2] = 16; d[i + 3] = 255; }
+  for (const { t, row, w } of wf.rows) {
+    const x0 = Math.floor((t - w - t0) * WF_COLS / WF_SPAN), x1 = Math.ceil((t - t0) * WF_COLS / WF_SPAN);
+    for (let x = Math.max(0, x0); x < Math.min(WF_COLS, Math.max(x1, x0 + 1)); x++)
+      for (let y = 0; y < NB; y++) { const c = LUT[row[NB - 1 - y]], o = (y * WF_COLS + x) * 4; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; }
+  }
+  wf.octx.putImageData(img, 0, 0);
 }
 function drawWaterfall() {
+  if (!wf.ready) return;
   const { ctx, w, h } = wf, pw = w - AXIS, ph = h - 18;
   ctx.clearRect(0, 0, w, h);
-  ctx.drawImage(wf.buf, 0, 0, pw, ph);
+  renderWaterfallImage();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(wf.off, 0, 0, pw, ph);
   ctx.strokeStyle = C.line; ctx.strokeRect(0.5, 0.5, pw - 1, ph - 1);
   ctx.font = `10.5px ${css('--mono')}`; ctx.fillStyle = C.muted; ctx.textBaseline = 'middle';
   const vh = META.view_hz, f0 = META.carrier;
@@ -340,7 +363,7 @@ function showTab(t) {
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   for (const id of ['live', 'daily', 'scan']) $('tab-' + id).hidden = id !== t;
   try { localStorage.setItem('sonarTab', t); } catch (e) {}
-  if (t === 'live') { setupWaterfall(); dirty = true; refreshDay().catch(() => {}); if (window._sum) drawHeat(window._sum); }
+  if (t === 'live') { if (!wf.ready || Math.abs(wf.cv.getBoundingClientRect().width - wf.w) > 1) setupWaterfall(); dirty = true; refreshDay().catch(() => {}); if (window._sum) drawHeat(window._sum); }
   if (t === 'daily') loadDaily();
   if (t === 'scan') loadScan().catch(() => {});
 }
@@ -448,7 +471,8 @@ function drawScope() {
 
 let dirty = false;
 function frame() {
-  if (TAB === 'live' && dirty && META) { drawWaterfall(); drawTrace(); dirty = false; }
+  const nowMs = performance.now();
+  if (TAB === 'live' && META && (dirty || nowMs - (frame.last || 0) > 1000)) { drawWaterfall(); drawTrace(); dirty = false; frame.last = nowMs; }
   if (TAB === 'scan') drawScope();
   requestAnimationFrame(frame);
 }
@@ -456,15 +480,25 @@ function frame() {
 async function init() {
   META = await (await fetch('/meta')).json();
   setupWaterfall();
-  try { const wfh = await (await fetch('/api/waterfall?minutes=1')).json(); const per = Math.max(1, Math.round(wf.plotW / 60)); wfh.rows.forEach(r => pushRow(r[1], per)); } catch (e) {}
+  await backfill(2).catch(() => {});
   const es = new EventSource('/stream');
+  let dropped = false;
   es.onmessage = m => { onLive(JSON.parse(m.data)); dirty = true; };
-  es.onerror = () => { const c = $('chip'); c.textContent = 'RECONNECTING'; c.className = 'chip st-offline'; };
+  es.onerror = () => { dropped = true; const c = $('chip'); c.textContent = 'RECONNECTING'; c.className = 'chip st-offline'; };
+  es.onopen = () => { if (dropped) { dropped = false; backfill(2).catch(() => {}); } };
+  // phones pause background tabs; refill the gap when the page becomes visible again
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { backfill(2).catch(() => {}); refreshSlow(); if (TAB === 'scan') loadScan().catch(() => {}); } });
   refreshSlow(); refreshDay().catch(() => {}); setInterval(refreshSlow, 10000); setInterval(() => refreshDay().catch(() => {}), 60000);
   setInterval(() => $('clock').textContent = new Date().toLocaleTimeString(), 1000);
   setInterval(() => { if (TAB === 'scan') loadScan().catch(() => {}); if (TAB === 'daily') loadDaily(); }, 30000);
   requestAnimationFrame(frame);
-  addEventListener('resize', () => { if (TAB === 'live') { setupWaterfall(); dirty = true; if (window._sum) drawHeat(window._sum); refreshDay().catch(() => {}); } });
+  // mobile browsers fire resize when the URL bar slides; only re-layout when the width really changes
+  let lastW = innerWidth;
+  addEventListener('resize', () => {
+    if (Math.abs(innerWidth - lastW) < 2) return;
+    lastW = innerWidth;
+    if (TAB === 'live') { setupWaterfall(); dirty = true; if (window._sum) drawHeat(window._sum); refreshDay().catch(() => {}); }
+  });
   let saved = 'live'; try { saved = localStorage.getItem('sonarTab') || 'live'; } catch (e) {}
   if (saved !== 'live') showTab(saved);
 }

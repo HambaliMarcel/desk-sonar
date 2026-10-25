@@ -30,13 +30,15 @@ def classify(ev, all_starts):
     start, end, peak, speed, app, rec = ev
     dur = end - start
     hour = time.localtime(start).tm_hour
-    neighbours = sum(1 for s in all_starts if abs(s - start) < 1800) - 1
+    # look back only: an event's label must not change when later events arrive,
+    # otherwise blips vanish from the scanner after the fact
+    neighbours = sum(1 for s in all_starts if start - 1800 < s < start)
     directed = (app + rec) > 0 and max(app, rec) / (app + rec) > 0.7
     tags, causes = [], []
     if hour < 5:
         tags.append("night")
     if neighbours == 0:
-        tags.append("isolated")
+        tags.append("isolated")             # nothing in the 30 min before it
     if dur < 1.5:
         tags.append("brief")
     if not directed:
