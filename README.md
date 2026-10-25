@@ -21,7 +21,7 @@ Keep still for the first ~5 s so it can learn the quiet baseline.
 
 `service.py` runs the engine, the store and a dashboard in one light process (~0.1% CPU, ~50 MB RAM):
 
-- Dashboard: http://127.0.0.1:8740 (localhost only). Tabs: **Live** (Doppler waterfall, velocity, carrier health, room loudness levels, 24 h strip, weekly heatmap, findings, event log), **Daily analysis**, **Anomaly scanner**.
+- Dashboard: http://127.0.0.1:8740 on this PC; from your other devices https://pc.example.ts.net (Tailscale Serve, tailnet only; turn off with `tailscale serve --https=443 off`). Tabs: **Live** (Doppler waterfall, velocity, carrier health, room loudness levels, 24 h strip, weekly heatmap, findings, event log), **Daily analysis**, **Anomaly scanner**.
 - Background: Task Scheduler task `DeskSonar` starts it at logon and re-checks every 15 min (one instance only). Stop: `Stop-ScheduledTask DeskSonar` then end the `pythonw service.py` process; disable with `Disable-ScheduledTask DeskSonar`.
 - Storage: `data/sonar.db` (SQLite, WAL). Per-second samples (score, carrier, Doppler, compressed spectrum row), loudness levels per second (no audio is recorded), motion events, health log, daily reports. Kept 8 days. Logs: `data/service.log` (rotating).
 - Self-healing: audio streams reopen after device errors/sleep; carrier drop (speaker muted) is logged; the motion threshold adapts to the room.
