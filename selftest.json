@@ -1,0 +1,7 @@
+{
+  "carrier_db_median": -9.7,
+  "baseline_db": 4.25,
+  "detected_in_sim_windows": "196/211",
+  "false_alarms_while_quiet": "0/317",
+  "pass": true
+}
