@@ -367,6 +367,8 @@ def api_summary(store, engine):
         "heat": heat, "by_hour": by_hour,
         "coverage_24h": coverage[0] / 86400, "logged_since": store.q("SELECT MIN(ts) FROM samples")[0][0],
         "samples_total": total_secs, "db_mb": round(db_mb, 2),
+        "last_sample": store.q("SELECT MAX(ts) FROM samples")[0][0],
+        "last_report": (store.q("SELECT day, created FROM reports ORDER BY created DESC LIMIT 1") or [[None, None]])[0],
         "events": [{"start": s, "end": e, "peak": p, "speed": v, "approach": a, "recede": r, "sim": bool(sm)} for s, e, p, v, a, r, sm in listing],
         "health_log": [{"ts": t, "level": l, "msg": m} for t, l, m in health],
         "carrier": CARRIER, "carrier_norm_db": engine.carrier_norm,
