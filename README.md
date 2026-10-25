@@ -36,6 +36,17 @@ Keep still for the first ~5 s so it can learn the quiet baseline.
 - **Listen to the echo**: the dashboard re-voices the ±250 Hz Doppler band as audible tones in the browser (Web Audio). Toward = higher pitch. Nothing leaves the PC except the same spectrum rows the waterfall uses.
 - Test any of these with `/debug/simulate?seconds=2&shift=70&pattern=wave` (or `shift=-80` for a pull).
 
+## PC health, power and network (`pcmon.py`)
+
+The same service also watches the PC itself; tabs **PC health**, **Power & cost**, **Network**.
+
+- Sensors: LibreHardwareMonitor v0.9.6 (`C:\Users\you\Tools\LibreHardwareMonitor`, PawnIO 2.2.0 driver) runs from the elevated logon task `UraniumSensors`, minimised to tray, updating every 5 s, JSON at `http://127.0.0.1:8085/data.json` (Windows Firewall has no inbound rule for it, so it is local only). Cindy's `cindy-hwlog` reads the same instance.
+- Every 10 s: CPU/GPU temperature, load, watts, clocks, Vcore, fans, RAM, DIMM and SSD temperature, SSD throughput, board temperature, +3.3 V, network throughput (psutil). Top programs every 60 s.
+- Power: wall watts = (CPU package + GPU package + overhead) / PSU efficiency + extra devices. An estimate (±15–25%), not a meter. Tariff defaults to PLN R-1 900 VA RTM, Rp1.352/kWh; all of it is editable in the Power tab.
+- Network: ICMP ping every 5 s to the router, 1.1.1.1 and 8.8.8.8 (Windows ICMP API, no subprocess); drop-out = both public targets silent for 15 s+. Cloudflare speed test every 10 min (25 MB down + 10 MB up, about 5 GB a day; set `speedtest_min` to 0 to stop).
+- Location: Windows Location (±~160 m here) with IP fallback, refreshed every 6 h; outside weather from Open-Meteo every 30 min using the position rounded to 0.1° (~10 km).
+- Cost: the service plus LHM measured ~0.8% CPU and ~35 MB RAM together.
+
 ## Daily analysis (Claude Sonnet 5.5)
 
 Once a day after 06:00 the previous day's numbers (hourly motion, events, loudness levels; no audio) go to `claude-sonnet-5-5` at low effort with a JSON schema; output is capped so one call stays under ~Rp1000 (cost is logged per report). It needs a personal key in `desk-sonar/.env`:

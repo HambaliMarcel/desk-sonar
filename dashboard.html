@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Desk Sonar</title>
+<title>Uranium Bench</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..700&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -78,6 +78,7 @@ section{min-width:0}
 .screen{background:var(--scr);border-radius:7px;padding:10px;position:relative;
   box-shadow:inset 0 2px 7px rgba(0,0,0,.55),0 0 0 1px var(--edge),0 1px 0 1px var(--hi)}
 .screen canvas{display:block;width:100%}
+.screen canvas:not([style]){height:160px}
 .marker{position:absolute;left:18px;top:16px;font:12px/1.55 var(--num);color:var(--scr-ink);pointer-events:none;
   background:color-mix(in srgb,var(--scr) 80%,transparent);padding:4px 8px;border-radius:3px}
 .marker b{font-weight:500;color:#e6edf2}
@@ -143,6 +144,20 @@ footer{margin-top:34px;padding-top:10px;border-top:1px solid var(--edge);display
 .conf-high{color:var(--ok)} .conf-medium{color:var(--warn)} .conf-low{color:var(--ink-2)}
 .tag{display:inline-block;font-size:12px;border:1px solid var(--edge);border-radius:3px;padding:0 6px;margin:0 4px 2px 0;color:var(--ink-2)}
 
+/* PC / power / network */
+.cols{display:grid;gap:8px 26px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.cols h3{font:650 14px var(--ui);font-stretch:88%;margin:6px 0 0;color:var(--ink)}
+.cols dl.ro dd{font-size:17px}
+.cols dl.ro dt,.cols dl.ro dd{padding:6px 0}
+.key.mini{padding:3px 10px;font-size:12.5px}
+.key.mini[aria-pressed="true"]{background:var(--ink);color:var(--body);border-color:var(--ink)}
+.form{display:grid;gap:10px;margin-top:12px;max-width:440px}
+.form label{display:grid;grid-template-columns:1fr 140px;gap:10px;align-items:center;font-size:14px;color:var(--ink-2)}
+.form input{font:14px var(--num);color:var(--ink);background:var(--body-2);border:1px solid var(--edge);border-radius:4px;padding:6px 8px;box-shadow:inset 0 1px 2px rgba(0,0,0,.15);min-width:0;caret-color:var(--accent)}
+.presets{font-size:13px;color:var(--ink-2);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+details>summary{list-style:none} details>summary::-webkit-details-marker{display:none}
+details>summary h2::before{content:"+ ";color:var(--ink-2)} details[open]>summary h2::before{content:"− "}
+td.hot,dd.hot{color:var(--bad);font-weight:600}
 @media (max-width:960px){.split,.halves{grid-template-columns:minmax(0,1fr)}.plate .clock{margin-left:0;width:100%}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -151,15 +166,18 @@ footer{margin-top:34px;padding-top:10px;border-top:1px solid var(--edge);display
 <div class="wrap">
 
 <div class="plate">
-  <h1>Desk Sonar</h1>
-  <span class="spec">21.5 kHz continuous-wave Doppler · Realtek speaker → KiiP M9 mic</span>
+  <h1>Uranium</h1>
+  <span class="spec">Ryzen 5 7500F · RX 9060 XT · on 24/7 · desk sonar at 21.5 kHz</span>
   <span class="lamp" id="lamp" data-s="starting"><i></i><span id="lampTxt">Starting</span></span>
   <span class="clock"><span id="since">—</span><span id="uptime" class="n">—</span><span id="clock" class="n">—</span></span>
 </div>
 
 <nav class="keys" role="tablist">
-  <button class="key" role="tab" data-tab="live" aria-selected="true">Live</button>
+  <button class="key" role="tab" data-tab="live" aria-selected="true">Sonar</button>
   <button class="key" role="tab" data-tab="gest" aria-selected="false">Gestures</button>
+  <button class="key" role="tab" data-tab="pc" aria-selected="false">PC health</button>
+  <button class="key" role="tab" data-tab="power" aria-selected="false">Power &amp; cost</button>
+  <button class="key" role="tab" data-tab="net" aria-selected="false">Network</button>
   <button class="key" role="tab" data-tab="daily" aria-selected="false">Daily notes</button>
   <button class="key" role="tab" data-tab="scan" aria-selected="false">Odd motion</button>
 </nav>
@@ -256,6 +274,121 @@ footer{margin-top:34px;padding-top:10px;border-top:1px solid var(--edge);display
       <p class="note">Gesture names come from the sign of the Doppler shift over time, the method from
         <a href="https://www.microsoft.com/en-us/research/publication/soundwave-using-doppler-effect-sense-gestures/" target="_blank" rel="noopener">SoundWave (Gupta et al., Microsoft Research, CHI 2012)</a>.
         It reads direction, not hand shape, so a cat walking past gets a name too.</p>
+    </section>
+  </div>
+</div>
+
+<!-- PC HEALTH -->
+<div class="tab" id="tab-pc" hidden>
+  <section>
+    <div class="sh"><h2>Right now</h2><p id="pcStamp">—</p></div>
+    <div class="cols" id="pcNow"></div>
+  </section>
+  <section>
+    <div class="sh"><h2>Temperatures, last 24 hours</h2><p>per-minute average</p></div>
+    <div class="screen"><canvas id="pcTemp" height="190"></canvas></div>
+  </section>
+  <section>
+    <div class="sh"><h2>Load, last 24 hours</h2><p>CPU and GPU busy %, memory in use %</p></div>
+    <div class="screen"><canvas id="pcLoad" height="150"></canvas></div>
+  </section>
+  <div class="halves">
+    <section>
+      <div class="sh"><h2>Heaviest programs</h2>
+        <p><button class="key plain mini" id="procNow" aria-pressed="true" type="button">now</button> <button class="key plain mini" id="proc24" aria-pressed="false" type="button">last 24 h</button></p></div>
+      <div class="tbl"><table><thead id="procHead"></thead><tbody id="procBody"></tbody></table></div>
+    </section>
+    <section>
+      <div class="sh"><h2>SSD health</h2><p>ADATA Legend 860, 500 GB</p></div>
+      <ul class="facts" id="ssd"></ul>
+      <p class="note" id="ssdNote"></p>
+    </section>
+  </div>
+  <section>
+    <details><summary class="sh" style="cursor:pointer"><h2>Every sensor</h2><p>straight from the board, like HWiNFO · tap to open</p></summary>
+      <div class="tbl" style="max-height:560px"><table><thead><tr><th>Hardware</th><th>Sensor</th><th>Now</th><th>Min</th><th>Max</th></tr></thead><tbody id="allSensors"></tbody></table></div>
+    </details>
+  </section>
+</div>
+
+<!-- POWER -->
+<div class="tab" id="tab-power" hidden>
+  <div class="split">
+    <section>
+      <div class="sh"><h2>Power from the wall, last 24 hours</h2><p>estimate · orange = CPU, blue = GPU, grey = the rest</p></div>
+      <div class="screen"><canvas id="pwChart" height="260"></canvas></div>
+    </section>
+    <section>
+      <div class="sh"><h2>Meter</h2></div>
+      <dl class="ro">
+        <dt>Drawing now</dt><dd><span id="pwNow">—</span><small>W</small><span class="sub" id="pwSplit"></span></dd>
+        <dt>Today</dt><dd><span id="pwToday">—</span><small>kWh</small><span class="sub" id="pwTodayRp"></span></dd>
+        <dt>Last 24 h average</dt><dd><span id="pw24">—</span><small>W</small><span class="sub" id="pw24k"></span></dd>
+        <dt>A month like this</dt><dd><span id="pwMonth">—</span><span class="sub" id="pwMonthK"></span></dd>
+        <dt>Tariff</dt><dd style="font-size:15px"><span id="pwTariff">—</span><span class="sub" id="pwTariffL"></span></dd>
+      </dl>
+    </section>
+  </div>
+  <div class="halves">
+    <section>
+      <div class="sh"><h2>Day by day</h2><p>local days, last 7</p></div>
+      <div class="tbl"><table><thead><tr><th>Day</th><th>kWh</th><th>Cost</th><th>Average</th><th>Peak</th><th>Logged</th></tr></thead><tbody id="pwDays"></tbody></table></div>
+    </section>
+    <section>
+      <div class="sh"><h2>How it's worked out</h2></div>
+      <p class="note" style="margin-top:0">Wall power = (CPU package + GPU package + everything else) ÷ PSU efficiency + extra devices. CPU and GPU watts come from their own sensors; the rest is a fixed guess. Expect it to be off by 15–25% against the PLN meter. A smart plug with energy monitoring would make it exact.</p>
+      <form id="pwForm" class="form">
+        <label>Tariff (Rp per kWh)<input name="tariff_rp" inputmode="decimal" required></label>
+        <label>Tariff name<input name="tariff_label"></label>
+        <label>Board, RAM, SSD, fans (W)<input name="overhead_w" inputmode="decimal" required></label>
+        <label>PSU efficiency (0.5–1)<input name="psu_eff" inputmode="decimal" required></label>
+        <label>Monitors and other plugs (W)<input name="extra_w" inputmode="decimal" required></label>
+        <div class="presets">Tariff presets:
+          <button type="button" class="key plain mini" data-t="1352" data-l="R-1 900 VA (RTM)">900 VA</button>
+          <button type="button" class="key plain mini" data-t="605" data-l="R-1 900 VA subsidised">900 VA subsidised</button>
+          <button type="button" class="key plain mini" data-t="1444.70" data-l="R-1 1300 VA">1300 VA+</button></div>
+        <div><button class="key plain" type="submit">Save</button> <span class="note" id="pwSaved"></span></div>
+      </form>
+    </section>
+  </div>
+</div>
+
+<!-- NETWORK -->
+<div class="tab" id="tab-net" hidden>
+  <div class="split">
+    <section>
+      <div class="sh"><h2>Ping, last 24 hours</h2><p>blue = internet (1.1.1.1), grey = router · red = lost pings</p></div>
+      <div class="screen"><canvas id="netPing" height="190"></canvas></div>
+      <div class="sh" style="margin-top:18px"><h2>Speed tests</h2><p id="spEvery">—</p></div>
+      <div class="screen"><canvas id="netSpeed" height="150"></canvas></div>
+      <div class="under"><button class="key" id="btnSpeed" type="button">Run a speed test now</button><span id="spNote"></span></div>
+    </section>
+    <section>
+      <div class="sh"><h2>Line</h2></div>
+      <dl class="ro">
+        <dt>Internet ping</dt><dd><span id="nInet">—</span><small>ms</small><span class="sub" id="nInetSub"></span></dd>
+        <dt>Router ping</dt><dd><span id="nRouter">—</span><small>ms</small><span class="sub" id="nRouterSub"></span></dd>
+        <dt>Last speed test</dt><dd style="font-size:16px"><span id="nSpeed">—</span><span class="sub" id="nSpeedSub"></span></dd>
+        <dt>Traffic now</dt><dd style="font-size:16px"><span id="nTraffic">—</span><span class="sub">all programs on this PC</span></dd>
+        <dt>Provider</dt><dd style="font-size:15px"><span id="nIsp">—</span></dd>
+        <dt>Outside</dt><dd style="font-size:15px"><span id="nWx">—</span><span class="sub" id="nWxSub"></span></dd>
+      </dl>
+    </section>
+  </div>
+  <div class="halves">
+    <section>
+      <div class="sh"><h2>Recent speed tests</h2><p>Cloudflare, nearest server · last 48 h</p></div>
+      <div class="tbl"><table><thead><tr><th>When</th><th>Down</th><th>Up</th><th>Latency</th><th>Jitter</th><th>Server</th></tr></thead><tbody id="spRows"></tbody></table>
+      <div class="empty" id="spEmpty">The first test runs a minute after the service starts.</div></div>
+    </section>
+    <section>
+      <div class="sh"><h2>Internet drop-outs</h2><p>both 1.1.1.1 and 8.8.8.8 silent for 15 s or more · 7 days</p></div>
+      <div class="tbl"><table><thead><tr><th>Started</th><th>Lasted</th></tr></thead><tbody id="outRows"></tbody></table>
+      <div class="empty" id="outEmpty">No drop-outs recorded.</div></div>
+      <div class="sh" style="margin-top:22px"><h2>Where this PC is</h2></div>
+      <ul class="facts" id="geo"></ul>
+      <p class="note" id="geoNote"></p>
+      <button class="key plain mini" id="btnGeo" type="button">Locate again</button>
     </section>
   </div>
 </div>
@@ -604,12 +737,201 @@ $('waveSw').addEventListener('change', async e => {
   catch (err) { e.target.checked = !e.target.checked; $('waveNote').textContent = `Could not change it: ${err.message}`; }
 });
 
+// ---- shared time-series screen: lines, stacked areas, bars and dots over a time axis
+function chart(cv, o) {
+  const { ctx, w, h } = fit(cv), L = 4, R = 46, T = 8, B = 18, pw = w - L - R, ph = h - T - B;
+  const X = t => L + (t - o.t0) / (o.t1 - o.t0) * pw, Y = v => T + ph - (v - o.yMin) / (o.yMax - o.yMin) * ph;
+  ctx.font = `10.5px ${C.num}`; ctx.lineWidth = 1;
+  const step = o.yStep || niceStep((o.yMax - o.yMin) / 4);
+  for (let v = Math.ceil(o.yMin / step) * step; v <= o.yMax + 1e-9; v += step) {
+    ctx.strokeStyle = C['scr-grid']; ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); ctx.stroke();
+    ctx.fillStyle = C['scr-dim']; ctx.fillText(`${+v.toFixed(2)}${o.unit || ''}`, L + pw + 6, Y(v) + 3);
+  }
+  for (const b of o.bars || []) { ctx.fillStyle = b.color; const x0 = X(b.t), x1 = X(b.t + b.w); ctx.fillRect(x0, T + ph * (1 - b.v), Math.max(1, x1 - x0), ph * b.v); }
+  for (const a of o.areas || []) {
+    ctx.fillStyle = a.color; let open = false, prev = null;
+    const close = () => { if (open) { ctx.lineTo(X(prev[0]), Y(o.yMin)); ctx.closePath(); ctx.fill(); open = false; } };
+    for (const p of a.pts) {
+      if (p[1] == null || (prev && p[0] - prev[0] > (o.gap || 300))) close();
+      if (p[1] == null) { prev = null; continue; }
+      if (!open) { ctx.beginPath(); ctx.moveTo(X(p[0]), Y(o.yMin)); open = true; }
+      ctx.lineTo(X(p[0]), Y(Math.min(o.yMax, p[1]))); prev = p;
+    }
+    close();
+  }
+  for (const s of o.lines || []) {
+    ctx.strokeStyle = s.color; ctx.lineWidth = s.w || 1.5; ctx.setLineDash(s.dash || []); ctx.beginPath();
+    let prev = null;
+    for (const p of s.pts) {
+      if (p[1] == null) { prev = null; continue; }
+      const x = X(p[0]), y = Y(Math.max(o.yMin, Math.min(o.yMax, p[1])));
+      if (!prev || p[0] - prev[0] > (o.gap || 300)) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      prev = p;
+    }
+    ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
+  }
+  for (const d of o.dots || []) { ctx.fillStyle = d.color; ctx.beginPath(); ctx.arc(X(d.t), Y(Math.min(o.yMax, d.v)), d.r || 3, 0, 7); ctx.fill(); }
+  ctx.fillStyle = C['scr-dim']; const span = o.t1 - o.t0;
+  const ticks = pw < 520 ? 4 : 8;
+  for (let k = 0; k <= ticks; k++) { const t = o.t0 + span * k / ticks; ctx.fillText(k === ticks ? 'now' : hhmm(t), Math.min(X(t), L + pw - 26), h - 3); }
+  let lx = L + 6;                                   // legend, top-left
+  for (const s of [...(o.lines || []), ...(o.legend || [])].filter(s => s.label)) {
+    ctx.fillStyle = s.color; ctx.fillRect(lx, T + 4, 10, 3); ctx.fillStyle = C['scr-ink']; ctx.fillText(s.label, lx + 14, T + 9); lx += ctx.measureText(s.label).width + 30;
+  }
+}
+function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x || 1))), f = x / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; }
+function series(tl, col, which = 'avg') { const i = 1 + tl.cols.indexOf(col) * 2 + (which === 'max' ? 1 : 0); return tl.rows.map(r => [r[0] + tl.bucket / 2, r[i]]); }
+const rp = x => x == null ? '—' : 'Rp' + Math.round(x).toLocaleString('id-ID');
+const f1 = (x, d = 1) => x == null ? '—' : (+x).toFixed(d);
+const PCOL = { cpu: '#f0a646', gpu: '#7fd0de', ssd: '#c9a3f0', dimm: '#9ad17c', board: '#b3bec7', ram: '#c9a3f0' };
+
+// ---- PC health
+let procMode = 'now', PCN = null;
+async function loadPC(full) {
+  const n = PCN = await getJSON('/api/pc/now'), L = n.latest || {};
+  $('pcStamp').textContent = n.lhm_ok === false ? 'sensors offline: the UraniumSensors task (LibreHardwareMonitor) is not answering' : `read ${L.ts ? hhmmss(L.ts) : '—'} · every 10 s`;
+  $('pcStamp').style.color = n.lhm_ok === false ? C.bad : '';
+  const hot = (v, lim) => v != null && v >= lim ? ' class="hot"' : '';
+  const col = (title, rows) => `<div><h3>${title}</h3><dl class="ro">${rows.map(([k, v, u, cls]) => `<dt>${k}</dt><dd${cls || ''}>${v}<small>${u}</small></dd>`).join('')}</dl></div>`;
+  $('pcNow').innerHTML = [
+    col('Processor', [['Temperature', f1(L.cpu_temp), '°C', hot(L.cpu_temp, 90)], ['Busy', f1(L.cpu_load, 0), '%'], ['Power', f1(L.cpu_w), 'W'], ['Clock (effective)', f1(L.cpu_clk / 1000, 2), 'GHz'], ['Vcore', f1(L.vcore, 3), 'V'], ['CPU fan', f1(L.cpu_fan, 0), 'rpm']]),
+    col('Graphics', [['Temperature', f1(L.gpu_temp), '°C', hot(L.gpu_temp, 85)], ['Hot spot', f1(L.gpu_hot), '°C', hot(L.gpu_hot, 100)], ['Busy', f1(L.gpu_load, 0), '%'], ['Power', f1(L.gpu_w), 'W'], ['Fan', f1(L.gpu_fan, 0), 'rpm'], ['VRAM used', f1(L.vram_mb / 1024), 'GB']]),
+    col('Memory', [['In use', f1(L.ram_pct, 0), '%', hot(L.ram_pct, 90)], ['Used', f1(L.ram_gb), 'of 16 GB'], ['DIMM temperature', f1(L.dimm_temp), '°C', hot(L.dimm_temp, 55)]]),
+    col('Storage', [['SSD temperature', f1(L.ssd_temp), '°C', hot(L.ssd_temp, 70)], ['Reading', f1(L.ssd_r), 'MB/s'], ['Writing', f1(L.ssd_w), 'MB/s']]),
+    col('Board and supply', [['Board temperature', f1(L.mobo_temp), '°C'], ['+3.3 V rail', f1(L.v33, 2), 'V'], ['Network ↓ / ↑', `${f1(L.net_rx)} / ${f1(L.net_tx)}`, 'Mbit/s'], ['Since Windows boot', fmtDur(n.boot_uptime_s), '']]),
+  ].join('');
+  const s = n.static;
+  if (s.ssd_life != null) {
+    const perH = s.ssd_data_written / s.ssd_power_on_hours;
+    $('ssd').innerHTML = [['Life left (drive\'s own count)', `${f1(s.ssd_life, 0)}%`], ['Written so far', `${(s.ssd_data_written / 1000).toFixed(1)} TB`], ['Read so far', `${(s.ssd_data_read / 1000).toFixed(1)} TB`],
+      ['Hours powered on', `${f1(s.ssd_power_on_hours, 0)} h`], ['Written per powered hour', `${f1(perH, 0)} GB`], ['Free space', `${f1(s.ssd_free_space, 0)} of ${f1(s.ssd_total_space, 0)} GB`]].map(([k, v]) => `<li><span>${k}</span><span>${v}</span></li>`).join('');
+    $('ssdNote').textContent = perH > 20 ? `That is a lot of writing for a desktop: about ${f1(perH * 24 / 1000, 1)} TB a day while on. The usual causes are Windows paging to disk when RAM runs out, VM disks and AI model files. The drive's own life counter is the number to watch.` : '';
+  }
+  drawProcs();
+  if (full) {
+    const tl = await getJSON('/api/pc/timeline?hours=24&cols=cpu_temp,gpu_temp,gpu_hot,ssd_temp,dimm_temp,mobo_temp,cpu_load,gpu_load,ram_pct');
+    const now = Date.now() / 1000;
+    chart($('pcTemp'), { t0: now - 86400, t1: now, yMin: 20, yMax: 100, unit: '°', lines: [
+      { pts: series(tl, 'cpu_temp'), color: PCOL.cpu, label: 'CPU' }, { pts: series(tl, 'gpu_temp'), color: PCOL.gpu, label: 'GPU' },
+      { pts: series(tl, 'ssd_temp'), color: PCOL.ssd, label: 'SSD' }, { pts: series(tl, 'dimm_temp'), color: PCOL.dimm, label: 'RAM' },
+      { pts: series(tl, 'mobo_temp'), color: PCOL.board, w: 1, label: 'board' }] });
+    chart($('pcLoad'), { t0: now - 86400, t1: now, yMin: 0, yMax: 100, unit: '%', yStep: 25, lines: [
+      { pts: series(tl, 'cpu_load'), color: PCOL.cpu, label: 'CPU' }, { pts: series(tl, 'gpu_load'), color: PCOL.gpu, label: 'GPU' },
+      { pts: series(tl, 'ram_pct'), color: PCOL.ram, dash: [3, 3], label: 'RAM' }] });
+    const all = (await getJSON('/api/pc/sensors')).sensors.filter(x => !/Timing|tCK|tRFC|tAA|tRCD|tRP|tRAS|tRC|tWR|Limit|Resolution/.test(x.name));
+    $('allSensors').innerHTML = all.map(x => `<tr><td>${esc(x.hw)}</td><td>${esc(x.group)} · ${esc(x.name)}</td><td class="n">${esc(x.value)}</td><td class="n">${esc(x.min)}</td><td class="n">${esc(x.max)}</td></tr>`).join('');
+  }
+}
+async function drawProcs() {
+  $('procNow').setAttribute('aria-pressed', procMode === 'now'); $('proc24').setAttribute('aria-pressed', procMode === '24h');
+  if (procMode === 'now') {
+    $('procHead').innerHTML = '<tr><th>Program</th><th>CPU</th><th>Memory</th><th>Processes</th></tr>';
+    $('procBody').innerHTML = (PCN?.top || []).map(p => `<tr><td>${esc(p.name)}</td><td class="n">${f1(p.cpu)}%</td><td class="n">${Math.round(p.mb).toLocaleString()} MB</td><td class="n">${p.count}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Measuring, back in a minute.</td></tr>';
+  } else {
+    const r = await getJSON('/api/pc/procs?hours=24');
+    $('procHead').innerHTML = '<tr><th>Program</th><th>Avg CPU</th><th>Peak CPU</th><th>Avg memory</th><th>Minutes in top 5</th></tr>';
+    $('procBody').innerHTML = r.rows.map(p => `<tr><td>${esc(p.name)}</td><td class="n">${f1(p.avg_cpu)}%</td><td class="n">${f1(p.max_cpu)}%</td><td class="n">${Math.round(p.avg_mb).toLocaleString()} MB</td><td class="n">${p.minutes}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Not enough history yet.</td></tr>';
+  }
+}
+$('procNow').addEventListener('click', () => { procMode = 'now'; drawProcs(); });
+$('proc24').addEventListener('click', () => { procMode = '24h'; drawProcs().catch(() => {}); });
+
+// ---- power and cost
+async function loadPower(full) {
+  const p = await getJSON('/api/pc/power'), st = p.settings;
+  $('pwNow').textContent = f1(p.now_w, 0);
+  $('pwSplit').textContent = `CPU ${f1(p.cpu_w, 0)} W + GPU ${f1(p.gpu_w, 0)} W + the rest`;
+  $('pwToday').textContent = f1(p.today.kwh, 2); $('pwTodayRp').textContent = `${rp(p.today.rp)} since midnight`;
+  $('pw24').textContent = f1(p.avg_w_24h, 0); $('pw24k').textContent = `${f1(p.kwh_24h, 2)} kWh over ${f1(p.logged_h_24h, 1)} h logged`;
+  $('pwMonth').textContent = rp(p.month_rp); $('pwMonthK').textContent = p.month_kwh ? `${f1(p.month_kwh, 0)} kWh in 30 days at the 24 h average` : 'needs a few hours of data';
+  $('pwTariff').textContent = `Rp${(+st.tariff_rp).toLocaleString('id-ID')}/kWh`; $('pwTariffL').textContent = st.tariff_label;
+  $('pwDays').innerHTML = p.days.slice().reverse().map(d => `<tr><td>${d.day}</td><td class="n">${f1(d.kwh, 2)}</td><td class="n">${rp(d.rp)}</td><td class="n">${d.avg_w ? f1(d.avg_w, 0) + ' W' : '—'}</td><td class="n">${d.peak_w ? f1(d.peak_w, 0) + ' W' : '—'}</td><td class="n">${f1(d.logged_h, 1)} h</td></tr>`).join('');
+  const f = $('pwForm'); if (!f.contains(document.activeElement)) for (const k of ['tariff_rp', 'tariff_label', 'overhead_w', 'psu_eff', 'extra_w']) f.elements[k].value = st[k];
+  if (full) {
+    const tl = await getJSON('/api/pc/timeline?hours=24&cols=wall_w,cpu_w,gpu_w'), now = Date.now() / 1000, eff = +st.psu_eff;
+    const wall = series(tl, 'wall_w'), cpu = series(tl, 'cpu_w').map(([t, v]) => [t, v == null ? null : v / eff]);
+    const both = series(tl, 'cpu_w').map(([t, v], i) => [t, v == null ? null : (v + (series(tl, 'gpu_w')[i][1] || 0)) / eff]);
+    const top = Math.max(100, ...wall.map(x => x[1] || 0)) * 1.1;
+    chart($('pwChart'), { t0: now - 86400, t1: now, yMin: 0, yMax: top, unit: ' W', areas: [
+      { pts: wall, color: 'rgba(179,190,199,.28)' }, { pts: both, color: 'rgba(127,208,222,.55)' }, { pts: cpu, color: 'rgba(240,166,70,.8)' }],
+      legend: [{ label: 'CPU', color: '#f0a646' }, { label: 'GPU', color: '#7fd0de' }, { label: 'rest', color: '#b3bec7' }] });
+  }
+}
+$('pwForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = new URLSearchParams(new FormData(e.target));
+  try { const r = await fetch(`/api/pc/settings?${q}`, { method: 'POST' }); if (!r.ok) throw new Error(`HTTP ${r.status}, check the numbers`); $('pwSaved').textContent = 'Saved. New samples use it right away.'; loadPower(true); }
+  catch (err) { $('pwSaved').textContent = `Not saved: ${err.message}`; }
+});
+document.querySelectorAll('.presets [data-t]').forEach(b => b.addEventListener('click', () => { $('pwForm').elements.tariff_rp.value = b.dataset.t; $('pwForm').elements.tariff_label.value = b.dataset.l; }));
+
+// ---- network
+const WX = c => c === 0 ? 'clear' : c <= 3 ? 'cloudy' : c <= 48 ? 'fog' : c <= 57 ? 'drizzle' : c <= 67 ? 'rain' : c <= 77 ? 'snow' : c <= 82 ? 'showers' : 'thunderstorm';
+async function loadNet(full) {
+  const [s, n] = await Promise.all([getJSON('/api/net/summary'), getJSON('/api/pc/now')]);
+  const st = s.stats || {}, i1 = st['1.1.1.1'] || {}, rt = st.router || {};
+  $('nInet').textContent = s.now['1.1.1.1'] == null ? 'lost' : f1(s.now['1.1.1.1'], 0);
+  $('nInetSub').textContent = i1['1h'] ? `1 h: avg ${f1(i1['1h'].avg)} ms, p95 ${f1(i1['1h'].p95, 0)} ms, ${f1(i1['1h'].loss_pct)}% lost` : '';
+  $('nRouter').textContent = s.now.router == null ? 'lost' : f1(s.now.router, 0);
+  $('nRouterSub').textContent = rt['1h'] ? `${s.targets.router} · 1 h: ${f1(rt['1h'].loss_pct)}% lost` : '';
+  const last = s.speedtests.find(x => !x.err);
+  $('nSpeed').textContent = last ? `↓ ${f1(last.down, 0)} · ↑ ${f1(last.up, 0)} Mbit/s` : '—';
+  $('nSpeedSub').textContent = last ? `${fmtDur(Date.now() / 1000 - last.ts)} ago · ${f1(last.latency, 0)} ms to ${last.colo}` : s.speed_running ? 'running…' : 'none yet';
+  const L = n.latest || {}; $('nTraffic').textContent = `↓ ${f1(L.net_rx)} · ↑ ${f1(L.net_tx)} Mbit/s`;
+  $('nIsp').textContent = (last && last.isp) || (s.geo && s.geo.isp) || '—';
+  $('nWx').textContent = s.weather ? `${f1(s.weather.temp)}°C, ${WX(s.weather.code)}` : '—';
+  $('nWxSub').textContent = s.weather ? `feels ${f1(s.weather.feels)}°C · humidity ${f1(s.weather.rh, 0)}%` : '';
+  $('spEvery').textContent = s.speedtest_min > 0 ? `every ${s.speedtest_min} min, about 35 MB each` : 'automatic tests are off';
+  $('spRows').innerHTML = s.speedtests.map(x => `<tr><td class="n">${dayTime(x.ts)}</td>${x.err ? `<td colspan="5" class="lvl-error" style="white-space:normal">failed: ${esc(x.err)}</td>` : `<td class="n">${f1(x.down, 0)} Mbit/s</td><td class="n">${f1(x.up, 0)} Mbit/s</td><td class="n">${f1(x.latency, 0)} ms</td><td class="n">${f1(x.jitter, 1)} ms</td><td>${esc(x.colo)}</td>`}</tr>`).join('');
+  $('spEmpty').hidden = s.speedtests.length > 0;
+  $('outRows').innerHTML = s.outages.map(o => `<tr><td class="n">${dayTime(o.start)}</td><td class="n">${fmtDur(o.end - o.start)}${o.ongoing ? ' · ongoing' : ''}</td></tr>`).join('');
+  $('outEmpty').hidden = s.outages.length > 0;
+  const g = s.geo;
+  if (g) {
+    $('geo').innerHTML = [['Coordinates', `${g.lat.toFixed(5)}, ${g.lon.toFixed(5)}`], ['Accuracy', g.source === 'windows' ? `about ±${Math.round(g.acc_m)} m (Windows Location)` : 'city level (from the internet address)'],
+      ['Area', [g.city, g.region, g.country].filter(Boolean).join(', ') || '—'], ['Located', dayTime(g.ts)]].map(([k, v]) => `<li><span>${k}</span><span>${esc(v)}</span></li>`).join('');
+    $('geoNote').textContent = g.source === 'windows' ? 'Stays on this PC. The weather lookup only gets the position rounded to about 10 km.'
+      : 'For a precise fix, turn on Settings › Privacy & security › Location › "Let desktop apps access your location", then press Locate again.';
+  }
+  if (full) {
+    const tl = await getJSON('/api/net/timeline?hours=24'), now = Date.now() / 1000, by = {};
+    for (const [k, tgt, avg, mx, loss] of tl.ping) (by[tgt] ||= []).push([k + tl.bucket / 2, avg, loss, k]);
+    const inet = by['1.1.1.1'] || [], router = by.router || [];
+    const vals = inet.map(x => x[1]).filter(v => v != null).sort((a, b) => a - b);
+    const top = Math.max(30, (vals[Math.floor(vals.length * 0.98)] || 30) * 1.3);
+    chart($('netPing'), { t0: now - 86400, t1: now, yMin: 0, yMax: top, unit: ' ms',
+      bars: inet.filter(x => x[2] > 0).map(x => ({ t: x[3], w: tl.bucket, v: Math.min(1, x[2]), color: 'rgba(236,106,98,.55)' })),
+      lines: [{ pts: router.map(x => [x[0], x[1]]), color: '#66727d', w: 1, label: 'router' }, { pts: inet.map(x => [x[0], x[1]]), color: '#7fd0de', label: 'internet' }] });
+    const sp = tl.speed, smax = Math.max(50, ...sp.map(x => Math.max(x[1] || 0, x[2] || 0))) * 1.15;
+    chart($('netSpeed'), { t0: now - 86400, t1: now, yMin: 0, yMax: smax, unit: '', gap: 1800,
+      lines: [{ pts: sp.map(x => [x[0], x[1]]), color: '#7fd0de', label: 'down Mbit/s' }, { pts: sp.map(x => [x[0], x[2]]), color: '#f0a646', label: 'up Mbit/s' }],
+      dots: [...sp.map(x => ({ t: x[0], v: x[1], color: '#7fd0de', r: 2.5 })), ...sp.map(x => ({ t: x[0], v: x[2], color: '#f0a646', r: 2.5 }))] });
+  }
+}
+$('btnSpeed').addEventListener('click', async () => {
+  const b = $('btnSpeed'); b.disabled = true; $('spNote').textContent = 'Testing… about 10 s';
+  try {
+    await fetch('/api/net/speedtest', { method: 'POST' });
+    for (let i = 0; i < 30; i++) { await new Promise(r => setTimeout(r, 2000)); const s = await getJSON('/api/net/summary'); if (!s.speed_running) break; }
+    const s = await getJSON('/api/net/summary'), x = s.speedtests[0];
+    $('spNote').textContent = x && !x.err ? `↓ ${f1(x.down, 0)} · ↑ ${f1(x.up, 0)} Mbit/s` : `Failed: ${x ? x.err : 'no result'}`;
+    loadNet(true);
+  } catch (e) { $('spNote').textContent = `Failed: ${e.message}`; }
+  b.disabled = false;
+});
+$('btnGeo').addEventListener('click', async () => {
+  $('geoNote').textContent = 'Locating… up to 30 s';
+  try { const r = await (await fetch('/api/net/geo', { method: 'POST' })).json(); if (r.error) throw new Error(r.error); loadNet(false); }
+  catch (e) { $('geoNote').textContent = `Could not locate: ${e.message}`; }
+});
+
 // ---- tabs
 let TAB = 'live';
 function showTab(t) {
   TAB = t;
   document.querySelectorAll('[role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
-  for (const id of ['live', 'gest', 'daily', 'scan']) $('tab-' + id).hidden = id !== t;
+  for (const id of ['live', 'gest', 'pc', 'power', 'net', 'daily', 'scan']) $('tab-' + id).hidden = id !== t;
+  loadSystemTab(true);
   try { localStorage.setItem('sonarTab', t); } catch (e) {}
   if (t === 'live') { if (!wf.ready || Math.abs(wf.cv.getBoundingClientRect().width - wf.w) > 1) setupWaterfall(); dirty = true; refreshDay().catch(() => {}); if (window._sum) drawHeat(window._sum); }
   if (t === 'gest') { drawRef(); if (shownGesture) showGesture(shownGesture); }
@@ -630,7 +952,14 @@ $('btnTheme').addEventListener('click', () => {
   applyTheme(t);
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); redrawAll(); });
+function loadSystemTab(full) {
+  const f = { pc: loadPC, power: loadPower, net: loadNet }[TAB];
+  const cv = { pc: 'pcTemp', power: 'pwChart', net: 'netPing' }[TAB];
+  if (cv && !$(cv).dataset.h) full = true;               // never shown yet: draw the charts now, not in a minute
+  if (f) f(full).catch(e => { const el = { pc: 'pcStamp', power: 'pwSplit', net: 'nInetSub' }[TAB]; $(el).textContent = `Could not load: ${e.message}`; });
+}
 function redrawAll() {
+  loadSystemTab(true);
   if (!META) return;
   if (TAB === 'live') { setupWaterfall(); if (window._sum) drawHeat(window._sum); refreshDay().catch(() => {}); }
   if (TAB === 'gest') { drawRef(); if (shownGesture) showGesture(shownGesture); }
@@ -759,6 +1088,8 @@ async function init() {
   refreshSlow(); refreshDay().catch(() => {}); setInterval(refreshSlow, 10000); setInterval(() => { if (TAB === 'live') refreshDay().catch(() => {}); }, 60000);
   setInterval(() => $('clock').textContent = new Date().toLocaleTimeString(), 1000);
   setInterval(() => { if (TAB === 'scan') loadScan().catch(() => {}); if (TAB === 'daily') loadDaily(); }, 30000);
+  let sysTick = 0;
+  setInterval(() => { if (!document.hidden) loadSystemTab(++sysTick % 6 === 0); }, 10000);   // numbers every 10 s, charts every minute
   requestAnimationFrame(frame);
   // mobile browsers fire resize when the URL bar slides; only re-layout when the width really changes
   let lastW = innerWidth;
