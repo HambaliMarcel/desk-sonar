@@ -685,6 +685,18 @@ class Handler(BaseHTTPRequestHandler):
         elif u.path == "/api/net/speedtest":
             threading.Thread(target=self.mon.run_speedtest, daemon=True).start()
             self._json({"started": True})
+        elif u.path == "/api/net/pin":                   # owner pins the PC's real location (or clears the pin)
+            try:
+                if qs.get("clear", ["0"])[0] == "1":
+                    self._json(self.mon.pin(None, None)); return
+                lat, lon = float(qs["lat"][0]), float(qs["lon"][0])
+                if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                    raise ValueError("coordinates out of range")
+                g = self.mon.pin(lat, lon, qs.get("label", [""])[0][:60] or None)
+                self.store.health("info", "location pinned by owner" + (f" ({g.get('area')})" if g.get("area") else ""))
+                self._json(g)
+            except (KeyError, ValueError) as e:
+                self.send_error(400, str(e))
         elif u.path == "/api/net/geo":
             try:
                 self._json(self.mon.refresh_geo())

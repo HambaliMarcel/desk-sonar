@@ -6,6 +6,8 @@
 <title>Uranium Bench</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
 /* A bench instrument: warm enclosure, physical soft keys, dark glass screens for the data.
@@ -60,9 +62,17 @@ body{margin:0;background:var(--body);color:var(--ink);font:15px/1.5 var(--ui);fo
 .key:active{transform:translateY(1px);box-shadow:0 0 1px rgba(0,0,0,.2)}
 .key[aria-selected="true"]::before,.key[aria-pressed="true"]::before{background:radial-gradient(circle at 40% 35%,#ffd2b8,var(--accent) 60%)}
 .key[disabled]{opacity:.55;cursor:progress}
+.key[hidden]{display:none}
 .key.plain::before{display:none}
 .key.plain{padding:8px 14px}
 
+/* map */
+.map-screen{padding:6px}
+#map{height:340px;border-radius:4px;background:var(--scr-2);z-index:0}
+#map.picking{cursor:crosshair} #map.picking .leaflet-grab{cursor:crosshair}
+.leaflet-container{font:12px var(--ui)}
+:root[data-theme="dark"] #map .leaflet-tile-pane{filter:brightness(.72) contrast(1.1) saturate(.8)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #map .leaflet-tile-pane{filter:brightness(.72) contrast(1.1) saturate(.8)}}
 /* page tabs: a navigation strip, not a row of buttons */
 .tabbar{display:flex;align-items:stretch;gap:2px;margin:0 0 22px;border-bottom:1px solid var(--edge);box-shadow:0 1px 0 var(--hi);
   overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
@@ -454,10 +464,24 @@ td.hot,dd.hot{color:var(--bad);font-weight:600}
       <div class="sh"><h2>Internet drop-outs</h2><p>both 1.1.1.1 and 8.8.8.8 silent for 15 s or more · 7 days</p></div>
       <div class="tbl"><table><thead><tr><th>Started</th><th>Lasted</th></tr></thead><tbody id="outRows"></tbody></table>
       <div class="empty" id="outEmpty">No drop-outs recorded.</div></div>
-      <div class="sh" style="margin-top:22px"><h2>Where this PC is</h2></div>
+    </section>
+  </div>
+  <div class="split">
+    <section>
+      <div class="sh"><h2>Where this PC is</h2><p>filled dot = position used · ring = its accuracy · hollow = where the ISP says you are</p></div>
+      <div class="screen map-screen"><div id="map" role="application" aria-label="Map of the PC's location"></div></div>
+      <div class="under">
+        <button class="key" id="btnPinMode" type="button" aria-pressed="false">Pin home on the map</button>
+        <button class="key plain" id="btnHere" type="button">Use this device's location</button>
+        <button class="key plain" id="btnGeo" type="button">Locate again</button>
+        <button class="key plain" id="btnUnpin" type="button" hidden>Remove my pin</button>
+      </div>
+      <p class="note" id="pinNote">Map tiles load from OpenStreetMap.</p>
+    </section>
+    <section>
+      <div class="sh"><h2>Position</h2></div>
       <ul class="facts" id="geo"></ul>
       <p class="note" id="geoNote"></p>
-      <button class="key plain mini" id="btnGeo" type="button">Locate again</button>
     </section>
   </div>
 </div>
@@ -979,12 +1003,7 @@ async function loadNet(full) {
   $('outRows').innerHTML = s.outages.map(o => `<tr><td class="n">${dayTime(o.start)}</td><td class="n">${fmtDur(o.end - o.start)}${o.ongoing ? ' · ongoing' : ''}</td></tr>`).join('');
   $('outEmpty').hidden = s.outages.length > 0;
   const g = s.geo;
-  if (g) {
-    $('geo').innerHTML = [['Coordinates', `${g.lat.toFixed(5)}, ${g.lon.toFixed(5)}`], ['Accuracy', g.source === 'windows' ? `about ±${Math.round(g.acc_m)} m (Windows Location)` : 'city level (from the internet address)'],
-      ['Area', [g.city, g.region, g.country].filter(Boolean).join(', ') || '—'], ['Located', dayTime(g.ts)]].map(([k, v]) => `<li><span>${k}</span><span>${esc(v)}</span></li>`).join('');
-    $('geoNote').textContent = g.source === 'windows' ? 'Stays on this PC. The weather lookup only gets the position rounded to about 10 km.'
-      : 'For a precise fix, turn on Settings › Privacy & security › Location › "Let desktop apps access your location", then press Locate again.';
-  }
+  if (g) showGeo(g);
   if (full) {
     const tl = await getJSON('/api/net/timeline?hours=24'), now = Date.now() / 1000, by = {};
     for (const [k, tgt, avg, mx, loss] of tl.ping) (by[tgt] ||= []).push([k + tl.bucket / 2, avg, loss, k]);
@@ -1010,6 +1029,77 @@ $('btnSpeed').addEventListener('click', async () => {
     loadNet(true);
   } catch (e) { $('spNote').textContent = `Failed: ${e.message}`; }
   b.disabled = false;
+});
+// ---- location: one map, three sources. Owner's pin > Windows Wi-Fi positioning > the ISP's registry guess.
+const SRC = { manual: 'your pin', windows: 'Windows Location (nearby Wi-Fi)', ip: "internet provider's guess" };
+const kmBetween = (a, b) => { const R = 6371, r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r;
+  const h = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+const geoMap = { map: null, layer: null, pinMode: false, lastKey: '' };
+function ensureMap() {
+  if (geoMap.map || !window.L) return geoMap.map;
+  const m = geoMap.map = L.map('map', { zoomControl: true, attributionControl: true });
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(m);
+  geoMap.layer = L.layerGroup().addTo(m);
+  m.on('click', e => { if (geoMap.pinMode) confirmPin(e.latlng.lat, e.latlng.lng, 'map'); });
+  // the map is created while its tab is still being laid out: re-measure whenever its box changes, then re-frame
+  new ResizeObserver(() => { if ($('map').offsetWidth) { m.invalidateSize(); if (geoMap.frame) geoMap.frame(); } }).observe($('map'));
+  return m;
+}
+function showGeo(g) {
+  const used = { lat: g.lat, lon: g.lon }, ispPt = g.isp_point, off = ispPt ? kmBetween(used, ispPt) : null;
+  const acc = g.source === 'manual' ? 'exact, placed by you' : g.source === 'windows' ? `about ±${Math.round(g.acc_m)} m` : 'tens of km (city level at best)';
+  const rows = [['Source', SRC[g.source] || g.source], ['Coordinates', `${g.lat.toFixed(5)}, ${g.lon.toFixed(5)}`], ['Accuracy', acc],
+    ['Area', g.area || '—']];
+  if (g.source === 'manual' && g.windows) rows.push(['Windows Location says', `${kmBetween(used, g.windows).toFixed(2)} km from your pin (±${Math.round(g.windows.acc_m)} m)`]);
+  if (ispPt && g.source !== 'ip') rows.push(["ISP's guess", `${[ispPt.city, ispPt.region].filter(Boolean).join(', ')} · ${off.toFixed(1)} km away`]);
+  rows.push(['Checked', dayTime(g.ts)]);
+  $('geo').innerHTML = rows.map(([k, v]) => `<li><span>${k}</span><span>${esc(v)}</span></li>`).join('');
+  $('geoNote').textContent = g.source === 'manual' ? 'Your pin wins over every automatic source until you remove it. Only a ~10 km-rounded position goes to the weather service, ~1 km-rounded to the area lookup.'
+    : g.source === 'windows' ? 'Windows works this out from the Wi-Fi networks it can hear, so it is usually right to a street or two. Pin your home for an exact spot.'
+    : 'This is only where your provider registers its addresses. Pin your home on the map, or open this page on your phone at home and press "Use this device\'s location".';
+  $('btnUnpin').hidden = g.source !== 'manual';
+  const m = ensureMap(); if (!m) { $('pinNote').textContent = 'The map library did not load (offline?). Position details are on the right.'; return; }
+  const key = `${g.lat},${g.lon},${g.acc_m},${g.source}`;
+  if (key === geoMap.lastKey) return;
+  geoMap.lastKey = key; geoMap.layer.clearLayers();
+  const accent = css('--accent') || '#d4541b';
+  if (g.acc_m) L.circle([g.lat, g.lon], { radius: g.acc_m, color: accent, weight: 1, fillOpacity: .12 }).addTo(geoMap.layer);
+  L.circleMarker([g.lat, g.lon], { radius: 7, color: '#fff', weight: 2, fillColor: accent, fillOpacity: 1 }).bindTooltip(`This PC · ${SRC[g.source]}`).addTo(geoMap.layer);
+  if (ispPt && g.source !== 'ip') L.circleMarker([ispPt.lat, ispPt.lon], { radius: 7, color: '#66727d', weight: 2, fill: false, dashArray: '3 3' })
+    .bindTooltip(`ISP's guess · ${off.toFixed(1)} km off`).addTo(geoMap.layer);
+  geoMap.frame = () => {
+    if (off && off > 0.5 && g.source !== 'ip') m.fitBounds([[g.lat, g.lon], [ispPt.lat, ispPt.lon]], { padding: [30, 30], maxZoom: 15 });
+    else m.setView([g.lat, g.lon], g.source === 'ip' ? 11 : 16);
+  };
+  geoMap.frame();
+}
+async function confirmPin(lat, lon, how) {
+  if (!confirm(`Pin this PC at ${lat.toFixed(5)}, ${lon.toFixed(5)}${how === 'device' ? ' (from this device)' : ''}?`)) return;
+  $('pinNote').textContent = 'Saving your pin…';
+  try {
+    const r = await fetch(`/api/net/pin?lat=${lat}&lon=${lon}`, { method: 'POST' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    showGeo(await r.json()); setPinMode(false); $('pinNote').textContent = 'Pinned. Weather and the area name now use your pin.';
+  } catch (e) { $('pinNote').textContent = `Could not save the pin: ${e.message}`; }
+}
+function setPinMode(on) {
+  geoMap.pinMode = on; $('btnPinMode').setAttribute('aria-pressed', on);
+  $('btnPinMode').textContent = on ? 'Tap your home on the map…' : 'Pin home on the map';
+  $('map').classList.toggle('picking', on);
+}
+$('btnPinMode').addEventListener('click', () => setPinMode(!geoMap.pinMode));
+$('btnHere').addEventListener('click', () => {
+  if (!navigator.geolocation) { $('pinNote').textContent = 'This browser cannot share its location.'; return; }
+  $('pinNote').textContent = 'Asking this device for its position… only useful if you are next to the PC.';
+  navigator.geolocation.getCurrentPosition(p => {
+    $('pinNote').textContent = `This device: ±${Math.round(p.coords.accuracy)} m.`;
+    confirmPin(p.coords.latitude, p.coords.longitude, 'device');
+  }, err => { $('pinNote').textContent = `No position from this device: ${err.message}`; }, { enableHighAccuracy: true, timeout: 20000 });
+});
+$('btnUnpin').addEventListener('click', async () => {
+  if (!confirm('Remove your pin and go back to the automatic position?')) return;
+  try { const r = await fetch('/api/net/pin?clear=1', { method: 'POST' }); if (!r.ok) throw new Error(`HTTP ${r.status}`); showGeo(await r.json()); $('pinNote').textContent = 'Pin removed.'; }
+  catch (e) { $('pinNote').textContent = `Could not remove the pin: ${e.message}`; }
 });
 $('btnGeo').addEventListener('click', async () => {
   $('geoNote').textContent = 'Locating… up to 30 s';

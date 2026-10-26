@@ -44,7 +44,7 @@ The same service also watches the PC itself; tabs **PC health**, **Power & cost*
 - Every 10 s: CPU/GPU temperature, load, watts, clocks, Vcore, fans, RAM, DIMM and SSD temperature, SSD throughput, board temperature, +3.3 V, network throughput (psutil). Top programs every 60 s.
 - Power: wall watts = (CPU package + GPU package + overhead) / PSU efficiency + extra devices. An estimate (±15–25%), not a meter. Tariff defaults to PLN R-1 900 VA RTM, Rp1.352/kWh; all of it is editable in the Power tab.
 - Network: ICMP ping every 5 s to the router, 1.1.1.1 and 8.8.8.8 (Windows ICMP API, no subprocess); drop-out = both public targets silent for 15 s+. Cloudflare speed test every 10 min (25 MB down + 10 MB up, about 5 GB a day; set `speedtest_min` to 0 to stop).
-- Location: Windows Location (±~160 m here) with IP fallback, refreshed every 6 h; outside weather from Open-Meteo every 30 min using the position rounded to 0.1° (~10 km).
+- Location: priority is your own pin (Network tab: tap the map, or "Use this device's location" from a phone next to the PC) > Windows Location (Wi-Fi positioning, about ±150–200 m here) > the ISP's registry point (here ~48 km off, in another city). The area name comes from OpenStreetMap reverse geocoding with ~1 km-rounded coordinates; weather gets ~10 km-rounded ones. Refreshed every 6 h; `POST /api/net/pin?lat=..&lon=..` / `?clear=1`.
 - Cost: the service plus LHM measured ~0.8% CPU and ~35 MB RAM together.
 
 ## Daily notes (Claude Haiku 5.5)

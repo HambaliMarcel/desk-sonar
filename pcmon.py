@@ -290,16 +290,44 @@ class PcMon:
             time.sleep(1800)
 
     def refresh_geo(self):
-        m = json.loads(_get("https://speed.cloudflare.com/meta").read())        # city/ISP names; IP-level position
-        g = {"lat": float(m["latitude"]), "lon": float(m["longitude"]), "acc_m": None, "source": "ip",
-             "city": m.get("city"), "region": m.get("region"), "country": m.get("country"), "isp": m.get("asOrganization")}
-        w = self._windows_location()                                              # precise, when Windows allows it
+        # Priority: a pin the owner placed > Windows Location (Wi-Fi positioning) > the ISP's guess.
+        # The ISP point only says where the provider registers the address block, often tens of km away.
+        m = json.loads(_get("https://speed.cloudflare.com/meta").read())
+        isp = {"lat": float(m["latitude"]), "lon": float(m["longitude"]), "city": m.get("city"), "region": m.get("region")}
+        g = {"lat": isp["lat"], "lon": isp["lon"], "acc_m": None, "source": "ip", "country": m.get("country"),
+             "isp": m.get("asOrganization"), "isp_point": isp}
+        w = self._windows_location()
         if w:
-            g.update(w)
+            g.update(w); g["windows"] = dict(w)
+        pin = json.loads(self.store.setting("geo_manual", "null") or "null")
+        if pin:
+            g.update(lat=pin["lat"], lon=pin["lon"], acc_m=None, source="manual", label=pin.get("label"), pinned_ts=pin.get("ts"))
+        g["area"] = self._area(g["lat"], g["lon"]) if g["source"] != "ip" else ", ".join(x for x in (isp["city"], isp["region"]) if x)
         g["ts"] = time.time()
         self.geo = g
         self.store.set_setting("geo", json.dumps(g))
         return g
+
+    def pin(self, lat, lon, label=None):
+        """Owner's own pin for the PC's location (None clears it)."""
+        if lat is None:
+            self.store.set_setting("geo_manual", "null")
+        else:
+            self.store.set_setting("geo_manual", json.dumps({"lat": lat, "lon": lon, "label": label, "ts": time.time()}))
+        g = self.refresh_geo()
+        self._weather()
+        return g
+
+    def _area(self, lat, lon):
+        """Neighbourhood name from OpenStreetMap; only ~1 km-rounded coordinates leave the PC."""
+        try:
+            u = ("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=id&lat=%.2f&lon=%.2f" % (lat, lon))
+            a = json.loads(urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "uranium-bench/1.0 (personal PC monitor)"}),
+                                                  timeout=15).read()).get("address", {})
+            parts = [a.get(k) for k in ("suburb", "village", "city_district", "town", "city", "county", "state")]
+            return ", ".join(dict.fromkeys(p for p in parts if p)) or None
+        except Exception:
+            return None
 
     def _windows_location(self):
         ps = ("Add-Type -AssemblyName System.Device; $w=New-Object System.Device.Location.GeoCoordinateWatcher('High');"
