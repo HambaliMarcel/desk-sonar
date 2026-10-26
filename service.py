@@ -2,7 +2,7 @@
 
 Runs one process with:
   * an audio engine (21.5 kHz carrier, Doppler detector, self-healing streams),
-  * a SQLite store (per-second samples, motion events, health log; pruned after 8 days),
+  * a SQLite store (per-second samples, motion events, health log; kept forever, see retention.py),
   * an HTTP server on 127.0.0.1:8740 (dashboard, JSON APIs, Server-Sent Events).
 
 Start in the background with:  pythonw service.py
@@ -26,6 +26,7 @@ import sounddevice as sd
 
 import analysis
 import pcmon
+import retention
 import sonar as cfg
 
 HERE = Path(__file__).parent
@@ -41,7 +42,6 @@ VIEW_HZ = 250                 # waterfall span either side of the carrier
 LEARN_S = 6.0
 ENTER_FRAMES, EXIT_FRAMES = 3, 12
 SESSION_GAP_S = 90            # events closer than this belong to one "presence session"
-KEEP_DAYS = 8
 CARRIER_DROP_DB = 15          # carrier this far below normal = speaker muted/unplugged
 GESTURE_MAX_S = 3.0           # longer events are activity, not gestures
 GLITCH_HOLD_S = (NFFT + cfg.AVG_FRAMES * HOP) / SR + 0.1    # ~0.6 s: FFT window + averaging after a dropout
@@ -161,14 +161,6 @@ class Store:
         with self.lock:
             self.db.execute("INSERT INTO health VALUES (?,?,?)", (time.time(), level, msg))
 
-    def prune(self):
-        cut = time.time() - KEEP_DAYS * 86400
-        with self.lock:
-            self.db.execute("DELETE FROM samples WHERE ts < ?", (int(cut),))
-            self.db.execute("DELETE FROM events WHERE start < ?", (cut,))
-            self.db.execute("DELETE FROM health WHERE ts < ?", (cut,))
-            self.db.execute("DELETE FROM audio WHERE ts < ?", (int(cut),))
-
     def q(self, sql, args=()):
         with self.lock:
             return self.db.execute(sql, args).fetchall()
@@ -261,7 +253,7 @@ class Engine(threading.Thread):
         mic = sd.InputStream(device=cfg.find("Microphone (KiiP M9)", "input"), samplerate=SR, channels=1,
                              callback=self._in, blocksize=1024, latency="high")
         self.store.health("info", "audio session started")
-        sec_bucket, last_flush, last_prune, frame_i = None, time.time(), 0, 0
+        sec_bucket, last_flush, frame_i = None, time.time(), 0
         with out, mic:
             while True:
                 time.sleep(HOP / SR)
@@ -294,8 +286,6 @@ class Engine(threading.Thread):
                 if sec != getattr(self, "_cpu_sec", None):        # whole-PC CPU %, once a second (one cheap syscall)
                     self._cpu_sec = sec
                     self.cpu_now = psutil.cpu_percent(None)
-                if now - last_prune > 3600:
-                    self.store.prune(); last_prune = now
 
     def _frame(self, el):
         with self.lock:
@@ -572,11 +562,27 @@ class Handler(BaseHTTPRequestHandler):
             elif u.path == "/stream":
                 self._sse()
             elif u.path == "/api/anomalies":
-                days = min(int(qs.get("days", ["7"])[0]), 8)
-                self._json({"anomalies": analysis.anomalies(self.store, time.time() - days * 86400)[::-1][:60]})
+                # whole history by default; the scope plots `days`, the log pages through everything in range
+                d = qs.get("days", ["all"])[0]
+                since = 0 if d == "all" else time.time() - float(d) * 86400
+                off, lim = int(qs.get("offset", ["0"])[0]), min(int(qs.get("limit", ["50"])[0]), 500)
+                allan = analysis.anomalies(self.store, since)[::-1]
+                first = self.store.q("SELECT MIN(start) FROM events WHERE sim=0 AND artifact IS NULL")[0][0]
+                self._json({"total": len(allan), "offset": off, "anomalies": allan[off:off + lim], "since": since, "first_event": first})
+            elif u.path == "/api/events":               # older motion events, page by page (newest first)
+                before = float(qs.get("before", [str(time.time())])[0])
+                lim = min(int(qs.get("limit", ["40"])[0]), 200)
+                rows = self.store.q("SELECT id,start,end,peak_db,max_speed,approach_s,recede_s,sim,gesture,sig IS NOT NULL FROM events "
+                                    "WHERE start<? AND artifact IS NULL ORDER BY start DESC LIMIT ?", (before, lim))
+                total = self.store.q("SELECT COUNT(*) FROM events WHERE artifact IS NULL")[0][0]
+                self._json({"total": total, "events": [{"id": i, "start": s, "end": e, "peak": p, "speed": v, "approach": a, "recede": r,
+                            "sim": bool(sm), "gesture": g, "has_sig": bool(hs)} for i, s, e, p, v, a, r, sm, g, hs in rows]})
             elif u.path == "/api/reports":
-                rows = self.store.q("SELECT day, created, model, input_tokens, output_tokens, cost_usd, body FROM reports ORDER BY day DESC LIMIT 14")
+                rows = self.store.q("SELECT day, created, model, input_tokens, output_tokens, cost_usd, body FROM reports ORDER BY created DESC LIMIT 120")
+                cleaned = self.store.q("SELECT MAX(ts) FROM health WHERE msg LIKE 'cleanup:%'")[0][0]
+                spent = self.store.q("SELECT COUNT(*), SUM(cost_usd) FROM reports")[0]
                 self._json({"has_key": bool(analysis.api_key()), "key_source": analysis.key_source(), "model": analysis.MODEL,
+                            "cleanup_ts": cleaned, "count_all": spent[0], "spent_usd_all": spent[1] or 0,
                             "reports": [{"day": d, "created": c, "model": m, "input_tokens": i, "output_tokens": o,
                                          "cost_usd": cu, "body": json.loads(b)} for d, c, m, i, o, cu, b in rows]})
             elif u.path == "/api/analyze":              # manual run for one day (default: yesterday)
@@ -737,6 +743,7 @@ def main():
     engine = Engine(store)
     mon = pcmon.PcMon(store)
     mon.start()
+    retention.Retention(store, pcmon.COLS, DB_PATH).start()
     Handler.store, Handler.engine, Handler.mon = store, engine, mon
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     srv.daemon_threads = True

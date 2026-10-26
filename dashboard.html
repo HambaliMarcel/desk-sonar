@@ -63,6 +63,27 @@ body{margin:0;background:var(--body);color:var(--ink);font:15px/1.5 var(--ui);fo
 .key.plain::before{display:none}
 .key.plain{padding:8px 14px}
 
+/* page tabs: a navigation strip, not a row of buttons */
+.tabbar{display:flex;align-items:stretch;gap:2px;margin:0 0 22px;border-bottom:1px solid var(--edge);box-shadow:0 1px 0 var(--hi);
+  overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
+.tabbar::-webkit-scrollbar{display:none}
+.tab-btn{appearance:none;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;cursor:pointer;flex:none;
+  display:inline-flex;align-items:center;gap:8px;padding:10px 14px 9px;font:600 14px var(--ui);font-stretch:90%;color:var(--ink-2);
+  border-radius:6px 6px 0 0;scroll-snap-align:start;transition:color .12s,background-color .12s,border-color .12s}
+.tab-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.tab-btn svg .fill{fill:currentColor;stroke:none}
+.tab-btn:hover{color:var(--ink);background:color-mix(in srgb,var(--body-2) 70%,transparent)}
+.tab-btn[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);background:color-mix(in srgb,var(--body-2) 55%,transparent)}
+.tab-btn[aria-selected="true"] svg{stroke:var(--accent-ink)}
+.tab-btn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.tab-sep{flex:none;width:1px;margin:9px 6px;background:var(--edge)}
+/* segmented control for ranges */
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:6px;overflow:hidden;background:var(--body-2)}
+.seg button{appearance:none;border:0;background:none;font:600 12.5px var(--ui);font-stretch:90%;color:var(--ink-2);padding:4px 11px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--edge)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--body)}
+.more{display:flex;align-items:center;gap:12px;margin-top:10px;font-size:13px;color:var(--ink-2)}
+
 /* layout */
 .tab{display:grid;gap:26px}
 .tab[hidden]{display:none}
@@ -149,6 +170,43 @@ footer{margin-top:34px;padding-top:10px;border-top:1px solid var(--edge);display
 .hl .lv-warn{font-weight:600}
 dl.areas{display:grid;grid-template-columns:76px 1fr;gap:6px 10px;margin:0;font-size:14px;max-width:80ch}
 dl.areas dt{color:var(--ink-2);font-weight:600;font-stretch:90%;font-size:12.5px;padding-top:2px} dl.areas dd{margin:0}
+/* daily note: the latest one opens up, older ones fold into rows */
+.note-card{display:grid;gap:16px;padding:18px 0 6px}
+.note-card header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:6px 16px;padding-bottom:10px;border-bottom:1px solid var(--edge)}
+.nc-date{font:700 24px/1.1 var(--ui);font-stretch:80%;letter-spacing:-.01em;margin:0}
+.nc-kind{font-size:13px;color:var(--ink-2)}
+.nc-meta{font-size:12px;color:var(--ink-2)}
+.nc-sum{font-size:18px;line-height:1.45;margin:0;max-width:62ch;text-wrap:pretty}
+.nc-areas{display:grid;gap:14px 22px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.nc-area{border-top:3px solid var(--edge);padding-top:9px}
+.nc-area h4{display:flex;align-items:center;gap:7px;margin:0 0 5px;font:650 14px var(--ui);font-stretch:88%}
+.nc-area h4 i{width:8px;height:8px;border-radius:50%;background:var(--edge)}
+.nc-area h4 em{margin-left:auto;font:normal 12px var(--ui);color:var(--ink-2)}
+.nc-area p{margin:0;font-size:14px;line-height:1.5}
+.nc-area.lv-good{border-top-color:var(--ok)} .nc-area.lv-good h4 i{background:var(--ok)}
+.nc-area.lv-info{border-top-color:var(--ink-2)} .nc-area.lv-info h4 i{background:var(--ink-2)}
+.nc-area.lv-watch{border-top-color:var(--warn)} .nc-area.lv-watch h4 i{background:var(--warn)}
+.nc-area.lv-warn{border-top-color:var(--bad)} .nc-area.lv-warn h4 i{background:var(--bad)} .nc-area.lv-warn em{color:var(--bad);font-weight:600}
+.nc-block h4{font:650 14px var(--ui);font-stretch:88%;margin:0 0 8px}
+.nc-tips{margin:0;padding-left:22px;display:grid;gap:4px;max-width:74ch;font-size:14px}
+.nc-tips li::marker{font:600 13px var(--num);color:var(--accent-ink)}
+.nc-dq{margin:0;font-size:13px;color:var(--ink-2);max-width:80ch;padding-top:10px;border-top:1px dashed var(--edge)}
+.nc-dq b{font-weight:600;color:var(--ink)}
+.stale{margin:0;font-size:13px;padding:7px 10px;border-radius:5px;background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--ink)}
+.nc-list{display:grid}
+.nc-row{border-bottom:1px solid var(--edge)}
+.nc-row>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:200px minmax(0,1fr) auto;gap:6px 16px;align-items:center;padding:11px 4px}
+.nc-row>summary::-webkit-details-marker{display:none}
+.nc-row>summary:hover{background:color-mix(in srgb,var(--body-2) 60%,transparent)}
+.nc-row[open]>summary{border-bottom:1px dashed var(--edge)}
+.nc-rdate{font:650 14px var(--ui);font-stretch:88%;display:grid}
+.nc-rdate small{font:12px var(--ui);color:var(--ink-2)}
+.nc-rsum{font-size:14px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.nc-dots{display:flex;gap:5px} .nc-dots small{font-size:12px;color:var(--ink-2)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--edge)}
+.dot.lv-good{background:var(--ok)} .dot.lv-info{background:var(--ink-2)} .dot.lv-watch{background:var(--warn)} .dot.lv-warn{background:var(--bad)}
+.nc-row .note-card,.nc-row .rep{padding:14px 4px 18px}
+@media (max-width:640px){.nc-row>summary{grid-template-columns:minmax(0,1fr) auto}.nc-rsum{grid-column:1/-1;grid-row:2}.nc-sum{font-size:16px}}
 .conf-high{color:var(--ok)} .conf-medium{color:var(--warn)} .conf-low{color:var(--ink-2)}
 .tag{display:inline-block;font-size:12px;border:1px solid var(--edge);border-radius:3px;padding:0 6px;margin:0 4px 2px 0;color:var(--ink-2)}
 
@@ -180,14 +238,16 @@ td.hot,dd.hot{color:var(--bad);font-weight:600}
   <span class="clock"><span id="since">—</span><span id="uptime" class="n">—</span><span id="clock" class="n">—</span></span>
 </div>
 
-<nav class="keys" role="tablist">
-  <button class="key" role="tab" data-tab="live" aria-selected="true">Sonar</button>
-  <button class="key" role="tab" data-tab="gest" aria-selected="false">Gestures</button>
-  <button class="key" role="tab" data-tab="pc" aria-selected="false">PC health</button>
-  <button class="key" role="tab" data-tab="power" aria-selected="false">Power &amp; cost</button>
-  <button class="key" role="tab" data-tab="net" aria-selected="false">Network</button>
-  <button class="key" role="tab" data-tab="daily" aria-selected="false">Daily notes</button>
-  <button class="key" role="tab" data-tab="scan" aria-selected="false">Odd motion</button>
+<nav class="tabbar" role="tablist" aria-label="Instrument pages">
+  <button class="tab-btn" role="tab" data-tab="live" aria-selected="true"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><path d="M8 6.5a5 5 0 0 1 0 7M11.5 4a8.5 8.5 0 0 1 0 12M15 1.8a11.6 11.6 0 0 1 0 16.4"/></svg>Sonar</button>
+  <button class="tab-btn" role="tab" data-tab="gest" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10c2-5 4-5 6 0s4 5 6 0 3-4 4-2"/></svg>Gestures</button>
+  <button class="tab-btn" role="tab" data-tab="scan" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><circle cx="10" cy="10" r="3.5"/><path d="M10 10 15.3 4.7"/><circle cx="14" cy="13" r="1" class="fill"/></svg>Odd motion</button>
+  <span class="tab-sep" aria-hidden="true"></span>
+  <button class="tab-btn" role="tab" data-tab="pc" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="1.5"/><rect x="8" y="8" width="4" height="4"/><path d="M8 2v3M12 2v3M8 15v3M12 15v3M2 8h3M2 12h3M15 8h3M15 12h3"/></svg>PC health</button>
+  <button class="tab-btn" role="tab" data-tab="power" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11.5 1.5 4.5 11h5l-1 7.5 7-9.5h-5z"/></svg>Power &amp; cost</button>
+  <button class="tab-btn" role="tab" data-tab="net" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17v-3M7.7 17v-6M12.3 17V8M17 17V4"/></svg>Network</button>
+  <span class="tab-sep" aria-hidden="true"></span>
+  <button class="tab-btn" role="tab" data-tab="daily" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="2.5" width="13" height="15" rx="1.5"/><path d="M6.5 7h7M6.5 10h7M6.5 13h4"/></svg>Daily notes</button>
 </nav>
 
 <!-- LIVE -->
@@ -246,6 +306,7 @@ td.hot,dd.hot{color:var(--bad);font-weight:600}
       <div class="sh"><h2>Motion events</h2><p id="evNote">latest 40 · fingerprint = the event's own echo spectrum</p></div>
       <div class="tbl"><table><thead><tr><th>Started</th><th>Fingerprint</th><th>Length</th><th>Speed</th><th>Shape</th></tr></thead><tbody id="ev"></tbody></table>
       <div class="empty" id="evEmpty">Nothing has moved yet.</div></div>
+      <div class="more"><button class="key plain mini" id="evMore" type="button">Show older</button><span id="evShown"></span></div>
     </section>
     <section>
       <div class="sh"><h2>Instrument log</h2></div>
@@ -419,27 +480,30 @@ td.hot,dd.hot{color:var(--bad);font-weight:600}
 <div class="tab" id="tab-scan" hidden>
   <div class="split">
     <section>
-      <div class="sh"><h2>Odd motion over 7 days</h2><p>angle = time of day · distance from centre = speed</p></div>
+      <div class="sh"><h2 id="anTitle">Odd motion over 7 days</h2>
+        <p><span class="seg" id="anRange"><button type="button" data-d="7" aria-pressed="true">7 days</button><button type="button" data-d="30" aria-pressed="false">30 days</button><button type="button" data-d="all" aria-pressed="false">All</button></span></p></div>
+      <p class="note" style="margin:-4px 0 8px">angle = time of day · distance from centre = speed · brighter = more recent</p>
       <div class="screen"><canvas id="scope" height="460"></canvas></div>
     </section>
     <section>
       <div class="sh"><h2>Reading it</h2></div>
       <p class="note" style="margin-top:0">These are movements that don't fit the room's usual rhythm: at night, alone with nothing around them, very brief, or without a clear direction. Sonar only sees moving matter, so each has a physical cause, and the likely ones are listed.</p>
       <dl class="ro" style="margin-top:12px">
-        <dt>Odd events, 7 days</dt><dd id="anCount">—</dd>
+        <dt id="anCountL">Odd events, 7 days</dt><dd id="anCount">—</dd>
         <dt>Most recent</dt><dd style="font-size:14px" id="anLast">—</dd>
         <dt>Echo left over now</dt><dd><span id="resid">—</span><small>dB</small></dd>
       </dl>
     </section>
   </div>
   <section>
-    <div class="sh"><h2>Log</h2><p>newest first</p></div>
-    <div class="tbl"><table><thead><tr><th>When</th><th>Why it stood out</th><th>Length</th><th>Speed</th><th>Likely causes</th></tr></thead><tbody id="anTable"></tbody></table>
+    <div class="sh"><h2>Log</h2><p id="anLogNote">newest first</p></div>
+    <div class="tbl" style="max-height:560px"><table><thead><tr><th>When</th><th>Why it stood out</th><th>Length</th><th>Speed</th><th>Likely causes</th></tr></thead><tbody id="anTable"></tbody></table>
     <div class="empty" id="anEmpty">Nothing odd yet.</div></div>
+    <div class="more"><button class="key plain mini" id="anMore" type="button" hidden>Show older</button><span id="anShown"></span></div>
   </section>
 </div>
 
-<footer><span id="store" class="n">—</span><span>Data stays on this PC. Kept 8 days.</span><span>5.9 Hz bins · 43 ms hop · 8-frame average</span>
+<footer><span id="store" class="n">—</span><span>Data stays on this PC. Kept for good: full detail 30 days, then per-minute history; weekly backup.</span><span>5.9 Hz bins · 43 ms hop · 8-frame average</span>
   <span><button class="key plain" id="btnTheme" type="button" style="padding:3px 10px;font-size:12px">Theme: auto</button></span></footer>
 </div>
 
@@ -594,10 +658,16 @@ function insights(s) {
 }
 
 const GNAME = { push: 'Push', pull: 'Pull', 'push-pull': 'Push, pull', 'pull-push': 'Pull, push', wave: 'Wave', flick: 'Flick' };
+// older events the viewer paged in; the 10 s refresh redraws the newest 40 and keeps these below them
+const EV_OLDER = []; let EV_TOTAL = null;
+const dateTime = t => new Date(t * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const evRow = e => `<tr class="${e.sim ? 'sim' : ''}"><td class="n">${dateTime(e.start)}${e.sim ? ' · test' : ''}</td><td>${e.has_sig ? `<canvas class="fp" data-id="${e.id}" width="48" height="42"></canvas>` : ''}</td><td class="n">${fmtDur(e.end - e.start)}</td><td class="n">${e.speed.toFixed(2)} m/s</td><td>${e.gesture ? GNAME[e.gesture] || esc(e.gesture) : e.approach > e.recede * 2 ? 'toward' : e.recede > e.approach * 2 ? 'away' : 'mixed'}</td></tr>`;
 function tables(s) {
-  $('ev').innerHTML = s.events.map(e => `<tr class="${e.sim ? 'sim' : ''}"><td class="n">${dayTime(e.start)}${e.sim ? ' · test' : ''}</td><td>${e.has_sig ? `<canvas class="fp" data-id="${e.id}" width="48" height="42"></canvas>` : ''}</td><td class="n">${fmtDur(e.end - e.start)}</td><td class="n">${e.speed.toFixed(2)} m/s</td><td>${e.gesture ? GNAME[e.gesture] || esc(e.gesture) : e.approach > e.recede * 2 ? 'toward' : e.recede > e.approach * 2 ? 'away' : 'mixed'}</td></tr>`).join('');
-  $('evEmpty').hidden = s.events.length > 0;
-  $('evNote').textContent = `latest 40 · fingerprint = the event's own echo spectrum` + (s.artifacts_7d ? ` · ${s.artifacts_7d} audio-dropout artifacts hidden (kept in the log, not counted)` : '');
+  const seen = new Set(s.events.map(e => e.id)), rows = [...s.events, ...EV_OLDER.filter(e => !seen.has(e.id))];
+  $('ev').innerHTML = rows.map(evRow).join('');
+  $('evEmpty').hidden = rows.length > 0;
+  $('evShown').textContent = EV_TOTAL != null ? `showing ${rows.length} of ${EV_TOTAL.toLocaleString()}` : '';
+  $('evNote').textContent = `newest first · fingerprint = the event's own echo spectrum` + (s.artifacts_7d ? ` · ${s.artifacts_7d} audio-dropout artifacts hidden this week (kept in the log, not counted)` : '');
   paintFingerprints($('ev'));
   $('hl').innerHTML = s.health_log.map(h => `<tr><td class="n">${dayTime(h.ts)}</td><td class="lvl-${h.level}" style="white-space:normal">${esc(h.msg)}</td></tr>`).join('');
   $('store').textContent = `${s.db_mb} MB · ${s.samples_total.toLocaleString()} s logged`;
@@ -611,6 +681,19 @@ function tables(s) {
   const g = s.gestures[0];
   $('lastG').textContent = g ? GNAME[g.gesture] || g.gesture : '—'; $('lastGSub').textContent = g ? `${fmtDur(s.now - g.t)} ago${g.sim ? ' · test' : ''}` : '';
 }
+
+$('evMore').addEventListener('click', async () => {
+  const b = $('evMore'), all = [...(window._sum?.events || []), ...EV_OLDER];
+  const before = all.length ? Math.min(...all.map(e => e.start)) : Date.now() / 1000;
+  b.disabled = true;
+  try {
+    const r = await getJSON(`/api/events?before=${before}&limit=60`);
+    EV_OLDER.push(...r.events); EV_TOTAL = r.total;
+    if (window._sum) tables(window._sum);
+    b.hidden = !r.events.length || all.length + r.events.length >= r.total;
+  } catch (e) { $('evShown').textContent = `Could not load older events: ${e.message}`; }
+  b.disabled = false;
+});
 
 // ---- fingerprints: each event's echo spectrum, fetched once and cached (they never change)
 const SIG = new Map();
@@ -938,7 +1021,8 @@ $('btnGeo').addEventListener('click', async () => {
 let TAB = 'live';
 function showTab(t) {
   TAB = t;
-  document.querySelectorAll('[role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+  document.querySelectorAll('[role=tab]').forEach(b => { const on = b.dataset.tab === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
+    if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
   for (const id of ['live', 'gest', 'pc', 'power', 'net', 'daily', 'scan']) $('tab-' + id).hidden = id !== t;
   loadSystemTab(true);
   try { localStorage.setItem('sonarTab', t); } catch (e) {}
@@ -948,6 +1032,12 @@ function showTab(t) {
   if (t === 'scan') loadScan().catch(() => {});
 }
 document.querySelectorAll('[role=tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+document.querySelector('.tabbar').addEventListener('keydown', e => {      // arrow keys move between pages, as tab strips do
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const tabs = [...document.querySelectorAll('[role=tab]')], i = tabs.findIndex(b => b.dataset.tab === TAB);
+  const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+  showTab(next.dataset.tab); next.focus(); e.preventDefault();
+});
 
 // ---- theme: auto -> light -> dark
 const THEMES = ['auto', 'light', 'dark'];
@@ -979,8 +1069,7 @@ async function loadDaily(rethrow) {
   let r;
   try { r = await getJSON('/api/reports'); }
   catch (e) { $('dailyStatus').textContent = `Could not load notes: ${e.message}`; if (rethrow) throw e; return; }
-  const total = r.reports.reduce((a, x) => a + (x.cost_usd || 0), 0);
-  $('dailyCost').textContent = `${r.reports.length} notes · about Rp${Math.round(total * 16500).toLocaleString()} spent so far`;
+  $('dailyCost').textContent = `${r.count_all} notes · about Rp${Math.round(r.spent_usd_all * 16500).toLocaleString('id-ID')} spent so far`;
   if (!r.reports.length) {
     $('dailyStatus').textContent = r.has_key
       ? 'No note yet. Press "Re-analyze last 24 h" for one now, or wait for the automatic run after 06:00.'
@@ -988,29 +1077,50 @@ async function loadDaily(rethrow) {
     $('dailyBody').innerHTML = ''; return;
   }
   $('dailyStatus').textContent = '';
-  $('dailyBody').innerHTML = r.reports.map(rep => {
+  const AREA = { room: 'Room', pc: 'PC', power: 'Power', network: 'Network' };
+  const RANK = { warn: 3, watch: 2, info: 1, good: 0 };
+  const LVL_TXT = { warn: 'needs a look', watch: 'keep an eye on', info: 'normal', good: 'good' };
+  // "live 2026-10-26 13:21" = on-demand note over the last 24 h; "2026-10-25" = the automatic full-day note
+  const title = rep => {
+    const live = rep.day.startsWith('live '), d = new Date((live ? rep.day.slice(5) : rep.day + ' 12:00').replace(' ', 'T'));
+    const date = isNaN(d) ? rep.day : d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+    return { date, kind: live ? `last 24 h, written ${new Date(rep.created * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'whole day, automatic' };
+  };
+  const stale = rep => r.cleanup_ts && rep.created < r.cleanup_ts
+    ? `<p class="stale">Written before the false-motion cleanup (${dayTime(r.cleanup_ts)}): its room and motion numbers include audio-dropout artifacts.</p>` : '';
+  const levelOf = (b, k) => (b.highlights || []).filter(h => h.area === k).reduce((a, h) => RANK[h.level] > RANK[a] ? h.level : a, 'good');
+  const card = rep => {
+    const b = rep.body, m = b._meta || {}, t = title(rep);
+    return `<article class="note-card">
+      <header><div><h3 class="nc-date">${esc(t.date)}</h3><span class="nc-kind">${esc(t.kind)}</span></div>
+        <span class="nc-meta n">${esc(m.window || '')} · ${(m.input_tokens ?? rep.input_tokens).toLocaleString()} in / ${(m.output_tokens ?? rep.output_tokens).toLocaleString()} out · Rp${m.cost_idr ?? '—'}</span></header>
+      ${stale(rep)}
+      <p class="nc-sum">${esc(b.summary)}</p>
+      <div class="nc-areas">${Object.keys(AREA).map(k => { const lv = levelOf(b, k); return `<section class="nc-area lv-${lv}"><h4><i></i>${AREA[k]}<em>${LVL_TXT[lv]}</em></h4><p>${esc(b[k])}</p></section>`; }).join('')}</div>
+      ${(b.highlights || []).length ? `<div class="nc-block"><h4>Flagged</h4><ul class="hl">${b.highlights.slice().sort((x, y) => RANK[y.level] - RANK[x.level]).map(h => `<li class="lv-${esc(h.level)}"><span>${AREA[h.area] || esc(h.area)}</span>${esc(h.text)}</li>`).join('')}</ul></div>` : ''}
+      ${(b.tips || []).length ? `<div class="nc-block"><h4>Worth doing</h4><ol class="nc-tips">${b.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>` : ''}
+      <p class="nc-dq"><b>How much to trust this:</b> ${esc(b.data_quality)}</p></article>`;
+  };
+  const [latest, ...older] = r.reports;
+  const dots = b => Object.keys(AREA).map(k => `<i class="dot lv-${levelOf(b, k)}" title="${AREA[k]}: ${LVL_TXT[levelOf(b, k)]}"></i>`).join('');
+  const oldCard = rep => {               // first-generation notes (Sonnet, longer schema), kept as they were written
     const b = rep.body, m = b._meta || {};
-    if (b.highlights) {                            // compact notes (Haiku): one line per area plus flagged items
-      const AREA = { room: 'Room', pc: 'PC', power: 'Power', network: 'Network' };
-      return `<article class="rep">
-      <div class="sh" style="margin:0"><span class="day">${esc(rep.day)}</span><p>${esc(m.window || '')} · ${m.input_tokens ?? rep.input_tokens} in / ${m.output_tokens ?? rep.output_tokens} out tokens · about Rp${m.cost_idr ?? '—'}</p></div>
-      <p style="font-size:16px;margin:0;max-width:74ch">${esc(b.summary)}</p>
-      ${b.highlights.length ? `<ul class="hl">${b.highlights.map(h => `<li class="lv-${esc(h.level)}"><span>${AREA[h.area] || esc(h.area)}</span>${esc(h.text)}</li>`).join('')}</ul>` : ''}
-      <dl class="areas">${['room', 'pc', 'power', 'network'].map(k => `<dt>${AREA[k]}</dt><dd>${esc(b[k])}</dd>`).join('')}</dl>
-      ${(b.tips || []).length ? `<div><h3>Worth doing</h3><ul>${b.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
-      <p class="note" style="margin:0">${esc(b.data_quality)}</p></article>`;
-    }
     const g = arr => (arr || []).map(x => `<div class="guess"><span class="w">${esc(x.when)}</span><span class="conf-${esc(x.confidence)}">${esc(x.confidence)}</span><span>${esc(x.guess)}</span><span class="e">${esc(x.evidence)}</span></div>`).join('') || '<div class="empty">—</div>';
     const li = arr => (arr || []).length ? `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<div class="empty">—</div>';
-    return `<article class="rep">
-      <div class="sh" style="margin:0"><span class="day">${esc(rep.day)}</span><p>${esc(m.window || '')} · ${m.logged_minutes ?? '—'} min logged · ${m.events ?? 0} events · ${rep.input_tokens} in / ${rep.output_tokens} out tokens · about Rp${m.cost_idr ?? '—'}</p></div>
+    return `<article class="rep">${stale(rep)}
+      <p class="note" style="margin:0">${esc(m.window || '')} · ${m.logged_minutes ?? '—'} min logged · ${m.events ?? 0} events · ${rep.input_tokens} in / ${rep.output_tokens} out tokens · about Rp${m.cost_idr ?? '—'}</p>
       <div><h3>In short</h3><p>${esc(b.summary)}</p></div>
       <div><h3>The room</h3><p>${esc(b.room_condition)}</p></div>
       <div><h3>What was probably happening</h3>${g(b.activity_guesses)}</div>
       <div><h3>What it probably sounded like</h3>${g(b.sound_guesses)}</div>
       <div class="halves"><div><h3>Worth noting</h3>${li(b.notable_events)}</div><div><h3>Odd motion, explained</h3>${li(b.anomalies_explained)}</div></div>
       <div><h3>How much to trust this</h3><p>${esc(b.data_quality)}</p></div></article>`;
-  }).join('');
+  };
+  const body = rep => rep.body.highlights ? card(rep) : oldCard(rep);
+  const row = rep => { const t = title(rep), b = rep.body;
+    return `<details class="nc-row"><summary><span class="nc-rdate">${esc(t.date)}<small>${esc(t.kind)}</small></span><span class="nc-rsum">${esc(b.summary || '')}</span><span class="nc-dots">${b.highlights ? dots(b) : '<small>older format</small>'}</span></summary>${body(rep)}</details>`; };
+  $('dailyBody').innerHTML = body(latest)
+    + (older.length ? `<div class="sh" style="margin-top:28px"><h2>Earlier notes</h2><p>${older.length} · tap one to open</p></div><div class="nc-list">${older.map(row).join('')}</div>` : '');
 }
 
 // fetch JSON and fail loudly (non-2xx or network) so nothing reports success it didn't have
@@ -1051,17 +1161,46 @@ $('btnAnalyze').addEventListener('click', async () => {
 });
 
 // ---- odd motion scope
-let AN = [];
+// The scope plots up to 500 of the chosen range; the log below pages through all of it, 50 at a time.
+let AN = [], AN_RANGE = '7', AN_LOG = [], AN_TOTAL = 0, AN_SPAN = 7 * 86400;
+try { AN_RANGE = localStorage.getItem('sonarAnRange') || '7'; } catch (e) {}
+const RANGE_TXT = { 7: '7 days', 30: '30 days', all: 'all time' };
+const anRow = a => `<tr><td class="n">${dateTime(a.start)}</td><td>${a.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</td><td class="n">${fmtDur(a.duration_s)}</td><td class="n">${a.speed_ms.toFixed(2)} m/s</td><td style="white-space:normal">${a.likely_causes.map(esc).join(' · ')}</td></tr>`;
 async function loadScan() {
-  AN = (await getJSON('/api/anomalies?days=7')).anomalies;
-  $('anCount').textContent = AN.length;
-  $('anLast').textContent = AN.length ? dayTime(AN[0].start) : 'none in 7 days';
-  $('anTable').innerHTML = AN.map(a => `<tr><td class="n">${dayTime(a.start)}</td><td>${a.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</td><td class="n">${fmtDur(a.duration_s)}</td><td class="n">${a.speed_ms.toFixed(2)} m/s</td><td style="white-space:normal">${a.likely_causes.map(esc).join(' · ')}</td></tr>`).join('');
-  $('anEmpty').hidden = AN.length > 0;
+  const r = await getJSON(`/api/anomalies?days=${AN_RANGE}&limit=500`);
+  AN = r.anomalies; AN_TOTAL = r.total;
+  AN_SPAN = AN_RANGE === 'all' ? Math.max(86400, Date.now() / 1000 - (r.first_event || Date.now() / 1000)) : +AN_RANGE * 86400;
+  document.querySelectorAll('#anRange button').forEach(b => b.setAttribute('aria-pressed', b.dataset.d === AN_RANGE));
+  $('anTitle').textContent = `Odd motion over ${RANGE_TXT[AN_RANGE]}`; $('anCountL').textContent = `Odd events, ${RANGE_TXT[AN_RANGE]}`;
+  $('anCount').textContent = AN_TOTAL.toLocaleString();
+  $('anLast').textContent = AN.length ? dayTime(AN[0].start) : `none in ${RANGE_TXT[AN_RANGE]}`;
+  // keep however many rows the viewer already opened, refreshed from the newest
+  const want = Math.max(50, AN_LOG.length);
+  AN_LOG = AN.slice(0, want);
+  if (want > AN.length && AN_TOTAL > AN.length) AN_LOG = AN_LOG.concat((await getJSON(`/api/anomalies?days=${AN_RANGE}&offset=${AN.length}&limit=${want - AN.length}`)).anomalies);
+  drawAnLog();
 }
+function drawAnLog() {
+  $('anTable').innerHTML = AN_LOG.map(anRow).join('');
+  $('anEmpty').hidden = AN_LOG.length > 0;
+  $('anMore').hidden = AN_LOG.length >= AN_TOTAL;
+  $('anShown').textContent = AN_TOTAL ? `showing ${AN_LOG.length.toLocaleString()} of ${AN_TOTAL.toLocaleString()}` : '';
+  $('anLogNote').textContent = `newest first · ${RANGE_TXT[AN_RANGE]}`;
+}
+$('anMore').addEventListener('click', async () => {
+  const b = $('anMore'); b.disabled = true;
+  try { AN_LOG = AN_LOG.concat((await getJSON(`/api/anomalies?days=${AN_RANGE}&offset=${AN_LOG.length}&limit=50`)).anomalies); drawAnLog(); }
+  catch (e) { $('anShown').textContent = `Could not load more: ${e.message}`; }
+  b.disabled = false;
+});
+document.querySelectorAll('#anRange button').forEach(b => b.addEventListener('click', () => {
+  AN_RANGE = b.dataset.d; AN_LOG = []; try { localStorage.setItem('sonarAnRange', AN_RANGE); } catch (e) {}
+  loadScan().catch(e => { $('anShown').textContent = `Could not load: ${e.message}`; });
+}));
 function drawScope() {
   const cv = $('scope'); if (!cv.width || cv._w !== cv.getBoundingClientRect().width || cv._theme !== C.scr) { cv._ctx = fit(cv).ctx; cv._w = cv.getBoundingClientRect().width; cv._theme = C.scr; }
   const ctx = cv._ctx, w = cv._w, h = +cv.dataset.h, cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 26;
+  if (!(R > 20)) { cv.width = 0; return; }          // not laid out yet (tab just opened): refit next frame
   ctx.clearRect(0, 0, w, h);
   ctx.font = `10.5px ${C.num}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const f of [0.25, 0.5, 0.75, 1]) { ctx.strokeStyle = f === 1 ? 'rgba(179,190,199,.35)' : 'rgba(179,190,199,.12)'; ctx.beginPath(); ctx.arc(cx, cy, R * f, 0, 7); ctx.stroke(); ctx.fillStyle = C['scr-dim']; ctx.fillText(`${(f * 1.2).toFixed(1)} m/s`, cx + 4, cy - R * f + 9); }
@@ -1074,10 +1213,10 @@ function drawScope() {
   const nowS = Date.now() / 1000;
   for (const a of AN) {
     const lt = new Date(a.start * 1000), ang = (lt.getHours() * 3600 + lt.getMinutes() * 60 + lt.getSeconds()) / 86400 * 2 * Math.PI - Math.PI / 2;
-    const r = Math.min(1, a.speed_ms / 1.2) * R * 0.92 + R * 0.04, age = (nowS - a.start) / (7 * 86400);
+    const r = Math.min(1, a.speed_ms / 1.2) * R * 0.92 + R * 0.04, age = Math.min(1, (nowS - a.start) / AN_SPAN);
     const x = cx + Math.cos(ang) * r, y = cy + Math.sin(ang) * r, alpha = 0.25 + 0.75 * (1 - age);
     ctx.fillStyle = `rgba(240,166,70,${alpha})`; ctx.beginPath(); ctx.arc(x, y, 3 + Math.min(4, a.duration_s), 0, 7); ctx.fill();
-    if (age < 1 / 7) { ctx.strokeStyle = `rgba(240,166,70,${0.5 * (1 - wob)})`; ctx.beginPath(); ctx.arc(x, y, 6 + wob * 12, 0, 7); ctx.stroke(); }
+    if (nowS - a.start < 86400) /* last 24 h pulses */ { ctx.strokeStyle = `rgba(240,166,70,${0.5 * (1 - wob)})`; ctx.beginPath(); ctx.arc(x, y, 6 + wob * 12, 0, 7); ctx.stroke(); }
   }
   if (last && last.motion) { const r = Math.min(1, Math.abs(last.speed) / 1.2) * R; ctx.fillStyle = C.trace; ctx.beginPath(); ctx.arc(cx + Math.cos(sweep) * r, cy + Math.sin(sweep) * r, 4, 0, 7); ctx.fill(); }
   ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
@@ -1085,10 +1224,12 @@ function drawScope() {
 
 let dirty = false;
 function frame() {
+  requestAnimationFrame(frame);                    // schedule first: one bad draw must never stop the instrument
   const nowMs = performance.now();
-  if (TAB === 'live' && META && (dirty || nowMs - (frame.last || 0) > 1000)) { drawWaterfall(); drawTrace(); dirty = false; frame.last = nowMs; }
-  if (TAB === 'scan') drawScope();
-  requestAnimationFrame(frame);
+  try {
+    if (TAB === 'live' && META && (dirty || nowMs - (frame.last || 0) > 1000)) { drawWaterfall(); drawTrace(); dirty = false; frame.last = nowMs; }
+    if (TAB === 'scan') drawScope();
+  } catch (e) { if (nowMs - (frame.errAt || 0) > 10000) { frame.errAt = nowMs; console.error('draw failed:', e); } }
 }
 
 async function init() {

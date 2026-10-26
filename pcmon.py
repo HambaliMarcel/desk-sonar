@@ -25,7 +25,6 @@ import psutil
 
 LHM_URL = "http://127.0.0.1:8085/data.json"
 SENSOR_S, PING_S, PROC_S = 10, 5, 60
-KEEP_DAYS = 8
 UA = {"User-Agent": "Mozilla/5.0 (uranium-bench)", "Referer": "https://speed.cloudflare.com/"}
 DOWN_BYTES, UP_BYTES = 25_000_000, 10_000_000
 
@@ -155,7 +154,7 @@ class PcMon:
     # sensors + ping + processes ---------------------------------------
     def _fast_loop(self):
         pinger = Pinger()
-        nxt = {"s": 0, "p": 0, "prune": time.time() + 600}
+        nxt = {"s": 0, "p": 0}
         rows = []
         while True:
             now = time.time()
@@ -172,12 +171,6 @@ class PcMon:
                     with self.store.lock:
                         self.store.db.executemany("INSERT INTO ping VALUES (?,?,?)", rows)
                     rows = []
-                if now >= nxt["prune"]:
-                    nxt["prune"] = now + 3600
-                    cut = now - KEEP_DAYS * 86400
-                    with self.store.lock:
-                        for t in ("pc", "ping", "speed", "procs", "weather"):
-                            self.store.db.execute(f"DELETE FROM {t} WHERE ts < ?", (cut,))
             except Exception as e:
                 self.store.health("warn", f"pc monitor: {e!r}")
                 time.sleep(5)
