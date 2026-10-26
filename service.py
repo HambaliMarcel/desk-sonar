@@ -25,6 +25,7 @@ import psutil
 import sounddevice as sd
 
 import analysis
+import homeintel
 import pcmon
 import retention
 import sonar as cfg
@@ -532,7 +533,7 @@ _last_manual = 0.0      # rate limit for manual analysis (protects the API budge
 
 
 class Handler(BaseHTTPRequestHandler):
-    store = engine = mon = None
+    store = engine = mon = intel = None
 
     def log_message(self, *a):
         pass
@@ -551,7 +552,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
             elif u.path == "/api/summary":
-                self._json(api_summary(self.store, self.engine))
+                s = api_summary(self.store, self.engine)
+                s["presence"] = {k: self.intel.presence.get(k) for k in ("state", "device", "since", "asleep", "seen")}
+                self._json(s)
             elif u.path == "/api/timeline":
                 self._json(api_timeline(self.store, int(qs.get("hours", ["24"])[0])))
             elif u.path == "/api/waterfall":
@@ -614,6 +617,20 @@ class Handler(BaseHTTPRequestHandler):
                 rows = self.store.q("SELECT ts/60, AVG(low), AVG(mid), AVG(high), MAX(mid_peak) FROM audio WHERE ts>=? GROUP BY ts/60 ORDER BY ts/60",
                                     (int(time.time()) - mins * 60,))
                 self._json({"minutes": [{"m": m * 60, "low": l, "mid": mi, "high": h, "mid_peak": p} for m, l, mi, h, p in rows]})
+            elif u.path == "/api/intel":                # presence, map layers and alert settings
+                hi = self.intel
+                quakes = self.store.q("SELECT ts, mag, depth_km, lat, lon, place, felt, km_home FROM quakes WHERE ts>? ORDER BY ts DESC LIMIT 60",
+                                      (time.time() - 30 * 86400,))
+                self._json({
+                    "presence": hi.presence,
+                    "presence_log": [{"ts": t, "device": d, "state": s} for t, d, s in
+                                     self.store.q("SELECT ts, device, state FROM presence ORDER BY ts DESC LIMIT 30")],
+                    "quakes": [dict(zip(("ts", "mag", "depth_km", "lat", "lon", "place", "felt", "km_home"), q)) for q in quakes],
+                    "airq": hi.airq, "path": hi.path, "ntfy_topic": self.store.setting("ntfy_topic"),
+                    "rules": [{"key": k, "desc": d, "on": self.store.setting("alert_" + k, dv) == "on"} for k, (dv, d) in homeintel.ALERT_RULES.items()],
+                    "alerts": [dict(zip(("ts", "rule", "title", "body", "sent", "err"), a)) for a in
+                               self.store.q("SELECT ts, rule, title, body, sent, err FROM alerts ORDER BY ts DESC LIMIT 30")],
+                })
             elif u.path == "/api/pc/now":
                 self._json(pcmon.pc_now(self.store, self.mon))
             elif u.path == "/api/pc/power":
@@ -684,6 +701,24 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"saved": changed})
         elif u.path == "/api/net/speedtest":
             threading.Thread(target=self.mon.run_speedtest, daemon=True).start()
+            self._json({"started": True})
+        elif u.path == "/api/intel/settings":
+            changed = {}
+            if "presence_device" in qs:
+                self.store.set_setting("presence_device", qs["presence_device"][0][:80]); changed["presence_device"] = qs["presence_device"][0][:80]
+            for k in homeintel.ALERT_RULES:
+                v = qs.get("alert_" + k, [None])[0]
+                if v in ("on", "off"):
+                    self.store.set_setting("alert_" + k, v); changed[k] = v
+            if changed:
+                self.store.health("info", f"alert/presence settings changed: {changed}")
+            threading.Thread(target=self.intel.check_presence, daemon=True).start()
+            self._json({"saved": changed})
+        elif u.path == "/api/intel/test":
+            ok = self.intel.notify("test", "Uranium: test alert", "If this reached your phone, alerts work. Sent from the dashboard.", "default", "bell", force=True)
+            self._json({"sent": ok})
+        elif u.path == "/api/intel/trace":
+            threading.Thread(target=self.intel.trace_path, daemon=True).start()
             self._json({"started": True})
         elif u.path == "/api/net/pin":                   # owner pins the PC's real location (or clears the pin)
             try:
@@ -756,7 +791,9 @@ def main():
     mon = pcmon.PcMon(store)
     mon.start()
     retention.Retention(store, pcmon.COLS, DB_PATH).start()
-    Handler.store, Handler.engine, Handler.mon = store, engine, mon
+    intel = homeintel.HomeIntel(store, engine, mon)
+    intel.start()
+    Handler.store, Handler.engine, Handler.mon, Handler.intel = store, engine, mon, intel
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()

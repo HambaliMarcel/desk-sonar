@@ -121,6 +121,10 @@ def _r(x, d=1):
     return None if x is None else round(x, d)
 
 
+def _has(store, table):
+    return bool(store.q("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)))
+
+
 def pc_features(store, t0, t1):
     """Hourly PC health, power and network numbers for the same window (empty when pcmon has no data yet)."""
     import pcmon
@@ -157,6 +161,8 @@ def pc_features(store, t0, t1):
         "speedtests": {"n": len(sp), "failed": sp_fail, "down_mbps_median": _r(med([x[0] for x in sp]), 0),
                        "down_mbps_min": _r(min((x[0] for x in sp), default=None), 0), "up_mbps_median": _r(med([x[1] for x in sp]), 0),
                        "latency_ms_median": _r(med([x[2] for x in sp]))},
+        "owner_phone_presence": [{"time": time.strftime("%H:%M", time.localtime(t)), "state": s} for t, s in store.q(
+            "SELECT ts, state FROM presence WHERE ts>=? AND ts<? ORDER BY ts", (t0, t1))] if _has(store, "presence") else None,
         "outside_weather": None if wx[0] is None else {"temp_avg": _r(wx[0]), "temp_min": _r(wx[1]), "temp_max": _r(wx[2]), "rh_avg": _r(wx[3], 0)},
     }
 
@@ -167,7 +173,8 @@ Write casual Indonesian (gw/lu ok), plain, honest and SHORT: every text field is
 at most 4 highlights, at most 3 tips of at most 15 words each. Numbers over adjectives.
 Only claim what the numbers show; when you guess, say so and name the number behind it. Power is an estimate, not a meter.
 The sonar cannot see through walls or identify people, and nothing is paranormal: explain odd motion with physical causes.
-Flag what deserves attention (heat near limits, RAM pressure, internet drops, high cost, unusual night activity); skip what is normal.
+owner_phone_presence says when the owner's phone was on the home Wi-Fi (home), elsewhere (away) or offline (unknown);
+motion while the owner is away was someone or something else. Flag what deserves attention (heat near limits, RAM pressure, internet drops, high cost, unusual night activity); skip what is normal.
 If a part has no data (null) or coverage is thin, say so in data_quality instead of guessing.
 health_warnings are raw log lines and many were fixed right after they appeared: use them only to judge how far to trust
 the data (e.g. audio dropouts while the CPU was busy can fake sonar motion), never turn them into tips.

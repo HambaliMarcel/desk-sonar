@@ -67,8 +67,24 @@ body{margin:0;background:var(--body);color:var(--ink);font:15px/1.5 var(--ui);fo
 .key.plain{padding:8px 14px}
 
 /* map */
+.layers{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0}
+.layers label{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--ink-2);cursor:pointer}
+.layers input{accent-color:var(--accent)}
+.find{display:grid;gap:6px}
+.find label{font-size:13px;color:var(--ink-2)}
+.find>div{display:flex;gap:6px}
+.find input{flex:1;min-width:0;font:14px var(--ui);color:var(--ink);background:var(--body-2);border:1px solid var(--edge);border-radius:5px;padding:7px 9px;caret-color:var(--accent)}
+.find-res{list-style:none;margin:0;padding:0;display:grid;gap:2px;max-height:220px;overflow:auto}
+.find-hit{all:unset;cursor:pointer;display:block;font-size:13px;padding:6px 8px;border-radius:4px;line-height:1.35}
+.find-hit:hover,.find-hit:focus-visible{background:var(--body-2)}
+.steps{margin:0 0 10px;padding-left:20px;display:grid;gap:8px;font-size:14px}
+.topic{display:flex;align-items:center;gap:8px;margin-top:6px}
+.topic code{font-size:14px;padding:5px 9px;border-radius:4px;background:var(--scr);color:#e6edf2;user-select:all;word-break:break-all}
+.pick{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink-2);margin:12px 0 6px}
+.pick select{font:14px var(--ui);color:var(--ink);background:var(--body-2);border:1px solid var(--edge);border-radius:5px;padding:5px 8px}
+#rules .switch{padding:8px 0;border-bottom:1px solid var(--edge);font-size:14px;align-items:center}
 .map-screen{padding:6px}
-#map{height:340px;border-radius:4px;background:var(--scr-2);z-index:0}
+#map{height:480px;border-radius:4px;background:var(--scr-2);z-index:0}
 #map.picking{cursor:crosshair} #map.picking .leaflet-grab{cursor:crosshair}
 .leaflet-container{font:12px var(--ui)}
 :root[data-theme="dark"] #map .leaflet-tile-pane{filter:brightness(.72) contrast(1.1) saturate(.8)}
@@ -257,6 +273,8 @@ td.hot,dd.hot{color:var(--bad);font-weight:600}
   <button class="tab-btn" role="tab" data-tab="power" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11.5 1.5 4.5 11h5l-1 7.5 7-9.5h-5z"/></svg>Power &amp; cost</button>
   <button class="tab-btn" role="tab" data-tab="net" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17v-3M7.7 17v-6M12.3 17V8M17 17V4"/></svg>Network</button>
   <span class="tab-sep" aria-hidden="true"></span>
+  <button class="tab-btn" role="tab" data-tab="map" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s-5.5-5.2-5.5-9.3a5.5 5.5 0 0 1 11 0C15.5 12.8 10 18 10 18z"/><circle cx="10" cy="8.5" r="2"/></svg>Map</button>
+  <button class="tab-btn" role="tab" data-tab="alerts" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 2h-13zM8.5 18h3"/></svg>Alerts</button>
   <button class="tab-btn" role="tab" data-tab="daily" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="2.5" width="13" height="15" rx="1.5"/><path d="M6.5 7h7M6.5 10h7M6.5 13h4"/></svg>Daily notes</button>
 </nav>
 
@@ -280,6 +298,7 @@ td.hot,dd.hot{color:var(--bad);font-weight:600}
         <dt>Carrier</dt><dd><span id="snr">—</span><small>dB</small><span class="sub" id="health">vs calibration</span></dd>
         <dt>At the desk</dt><dd style="font-size:15px"><span id="desk">—</span><span class="sub" id="deskSub"></span></dd>
         <dt>Last gesture</dt><dd style="font-size:15px"><span id="lastG">—</span><span class="sub" id="lastGSub"></span></dd>
+        <dt>You</dt><dd style="font-size:15px"><span id="youNow">—</span><span class="sub" id="youSub">from your phone on Tailscale</span></dd>
         <dt>Room sound</dt><dd style="font-size:12px"><span class="sub" style="margin:0">levels only, nothing recorded</span></dd>
         <dd class="wide">
           <div class="lv"><span>low</span><div class="meter"><i id="aLow"></i></div><em id="aLowV">—</em></div>
@@ -466,22 +485,82 @@ td.hot,dd.hot{color:var(--bad);font-weight:600}
       <div class="empty" id="outEmpty">No drop-outs recorded.</div></div>
     </section>
   </div>
+</div>
+
+<!-- MAP -->
+<div class="tab" id="tab-map" hidden>
   <div class="split">
     <section>
-      <div class="sh"><h2>Where this PC is</h2><p>filled dot = position used · ring = its accuracy · hollow = where the ISP says you are</p></div>
-      <div class="screen map-screen"><div id="map" role="application" aria-label="Map of the PC's location"></div></div>
+      <div class="sh"><h2>Around the house</h2>
+        <p class="layers" id="layers">
+          <label><input type="checkbox" data-layer="rain" checked> rain radar</label>
+          <label><input type="checkbox" data-layer="quakes" checked> earthquakes</label>
+          <label><input type="checkbox" data-layer="path" checked> internet path</label>
+          <label><input type="checkbox" data-layer="isp" checked> ISP's guess</label></p></div>
+      <div class="screen map-screen"><div id="map" role="application" aria-label="Map around the PC"></div></div>
       <div class="under">
         <button class="key" id="btnPinMode" type="button" aria-pressed="false">Pin home on the map</button>
         <button class="key plain" id="btnHere" type="button">Use this device's location</button>
         <button class="key plain" id="btnGeo" type="button">Locate again</button>
         <button class="key plain" id="btnUnpin" type="button" hidden>Remove my pin</button>
       </div>
-      <p class="note" id="pinNote">Map tiles load from OpenStreetMap.</p>
+      <p class="note" id="pinNote">Filled dot = position used · ring = accuracy · dashed = ISP's guess · circles = earthquakes (size = magnitude) · line = route your internet traffic takes. Tiles: OpenStreetMap, rain: RainViewer, quakes: BMKG.</p>
     </section>
     <section>
-      <div class="sh"><h2>Position</h2></div>
+      <div class="sh"><h2>Set the exact spot</h2></div>
+      <form class="find" id="findForm">
+        <label for="findQ">Search an address, or paste coordinates / a Google Maps link</label>
+        <div><input id="findQ" autocomplete="off" placeholder="Jl. Merdeka 1, Jakarta  ·  -6.17, 106.82  ·  maps.app.goo.gl/…"><button class="key plain" type="submit">Find</button></div>
+        <ul class="find-res" id="findRes"></ul>
+      </form>
+      <div class="sh" style="margin-top:18px"><h2>Position</h2></div>
       <ul class="facts" id="geo"></ul>
       <p class="note" id="geoNote"></p>
+      <div class="sh" style="margin-top:18px"><h2>Air outside</h2><p id="aqWhen"></p></div>
+      <dl class="ro" id="aq"></dl>
+    </section>
+  </div>
+  <div class="halves">
+    <section>
+      <div class="sh"><h2>Earthquakes, last 30 days</h2><p>BMKG · magnitude 5+ and felt quakes · distance from the position used</p></div>
+      <div class="tbl"><table><thead><tr><th>When</th><th>Mag</th><th>Depth</th><th>Away</th><th>Where</th></tr></thead><tbody id="qRows"></tbody></table>
+      <div class="empty" id="qEmpty">No quakes loaded yet.</div></div>
+    </section>
+    <section>
+      <div class="sh"><h2>Internet path to 1.1.1.1</h2><p id="pathWhen">traceroute every 6 h</p></div>
+      <div class="tbl"><table><thead><tr><th>Hop</th><th>Router</th><th>ms</th><th>Where</th></tr></thead><tbody id="pathRows"></tbody></table></div>
+      <div class="more"><button class="key plain mini" id="btnTrace" type="button">Trace now</button><span id="traceNote"></span></div>
+    </section>
+  </div>
+</div>
+
+<!-- ALERTS -->
+<div class="tab" id="tab-alerts" hidden>
+  <div class="halves">
+    <section>
+      <div class="sh"><h2>Alerts on your phone</h2><p>through ntfy, free, no account</p></div>
+      <ol class="steps">
+        <li>Install <b>ntfy</b> from the App Store or Play Store.</li>
+        <li>Tap <b>+</b>, keep the server <span class="n">ntfy.sh</span>, and subscribe to this topic:
+          <div class="topic"><code class="n" id="topic">—</code><button class="key plain mini" id="btnCopyTopic" type="button">Copy</button></div></li>
+        <li>Press <b>Send a test</b> below. It should arrive within seconds.</li>
+      </ol>
+      <p class="note">The topic name is the only key: anyone who knows it can read these alerts, so keep it to yourself. Alerts never contain audio, coordinates or passwords.</p>
+      <div class="under"><button class="key" id="btnTestAlert" type="button">Send a test</button><span id="testNote"></span></div>
+      <div class="sh" style="margin-top:22px"><h2>What to alert on</h2><p>each has a cooldown · at most 40 a day</p></div>
+      <div id="rules"></div>
+    </section>
+    <section>
+      <div class="sh"><h2>Who's home</h2><p>your phone on Tailscale, checked every minute</p></div>
+      <dl class="ro">
+        <dt>Right now</dt><dd style="font-size:17px"><span id="presNow">—</span><span class="sub" id="presSince"></span></dd>
+      </dl>
+      <label class="pick">Phone to follow <select id="presDev"></select></label>
+      <p class="note">Home = the phone is on this house's Wi-Fi (Tailscale sees it on the same network as the PC). Away = online somewhere else. Phone offline = Tailscale can't see it, e.g. the app is closed.</p>
+      <div class="tbl" style="max-height:220px"><table><thead><tr><th>Changed</th><th>Phone</th><th>State</th></tr></thead><tbody id="presRows"></tbody></table></div>
+      <div class="sh" style="margin-top:22px"><h2>Sent recently</h2></div>
+      <div class="tbl" style="max-height:300px"><table><thead><tr><th>When</th><th>Alert</th><th></th></tr></thead><tbody id="alertRows"></tbody></table>
+      <div class="empty" id="alertEmpty">Nothing sent yet.</div></div>
     </section>
   </div>
 </div>
@@ -677,6 +756,12 @@ function insights(s) {
     ['Logging since', s.logged_since ? dayTime(s.logged_since) : '—'],
   ];
   $('ins').innerHTML = items.map(([k, v]) => `<li><span>${k}</span><span>${v}</span></li>`).join('');
+  if (s.presence) {
+    const P = { home: 'at home', away: 'away', unknown: 'phone offline' };
+    $('youNow').textContent = P[s.presence.state] || '—';
+    $('youSub').textContent = `${s.presence.device || 'no phone chosen'} · for ${fmtDur(s.now - s.presence.since)}`
+      + (s.presence.asleep ? ` · phone idle, last seen ${fmtDur(s.now - s.presence.seen)} ago` : '');
+  }
   if (s.at_desk_since) { $('desk').textContent = `since ${hhmm(s.at_desk_since)}`; $('deskSub').textContent = `${fmtDur(s.now - s.at_desk_since)} this sitting`; }
   else { $('desk').textContent = 'away'; $('deskSub').textContent = s.last_motion ? `last seen ${fmtDur(s.now - s.last_motion)} ago` : 'nobody seen yet'; }
 }
@@ -1002,8 +1087,6 @@ async function loadNet(full) {
   $('spEmpty').hidden = s.speedtests.length > 0;
   $('outRows').innerHTML = s.outages.map(o => `<tr><td class="n">${dayTime(o.start)}</td><td class="n">${fmtDur(o.end - o.start)}${o.ongoing ? ' · ongoing' : ''}</td></tr>`).join('');
   $('outEmpty').hidden = s.outages.length > 0;
-  const g = s.geo;
-  if (g) showGeo(g);
   if (full) {
     const tl = await getJSON('/api/net/timeline?hours=24'), now = Date.now() / 1000, by = {};
     for (const [k, tgt, avg, mx, loss] of tl.ping) (by[tgt] ||= []).push([k + tl.bucket / 2, avg, loss, k]);
@@ -1040,14 +1123,23 @@ function ensureMap() {
   const m = geoMap.map = L.map('map', { zoomControl: true, attributionControl: true });
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(m);
   geoMap.layer = L.layerGroup().addTo(m);
+  geoMap.over = { isp: L.layerGroup(), quakes: L.layerGroup(), path: L.layerGroup(), rain: L.layerGroup() };
+  document.querySelectorAll('#layers input').forEach(cb => {
+    let saved = null; try { saved = localStorage.getItem('sonarLayer_' + cb.dataset.layer); } catch (e) {}
+    if (saved) cb.checked = saved === 'on';
+    const apply = () => { const g = geoMap.over[cb.dataset.layer]; cb.checked ? g.addTo(m) : g.remove(); };
+    cb.addEventListener('change', () => { apply(); try { localStorage.setItem('sonarLayer_' + cb.dataset.layer, cb.checked ? 'on' : 'off'); } catch (e) {} });
+    apply();
+  });
   m.on('click', e => { if (geoMap.pinMode) confirmPin(e.latlng.lat, e.latlng.lng, 'map'); });
   // the map is created while its tab is still being laid out: re-measure whenever its box changes, then re-frame
-  new ResizeObserver(() => { if ($('map').offsetWidth) { m.invalidateSize(); if (geoMap.frame) geoMap.frame(); } }).observe($('map'));
+  // frame the view only the first time the box has a real size; later resizes keep whatever the viewer is looking at
+  new ResizeObserver(() => { if (!$('map').offsetWidth) return; m.invalidateSize(); if (geoMap.frame && !geoMap.framed) { geoMap.framed = true; geoMap.frame(); } }).observe($('map'));
   return m;
 }
 function showGeo(g) {
   const used = { lat: g.lat, lon: g.lon }, ispPt = g.isp_point, off = ispPt ? kmBetween(used, ispPt) : null;
-  const acc = g.source === 'manual' ? 'exact, placed by you' : g.source === 'windows' ? `about ±${Math.round(g.acc_m)} m` : 'tens of km (city level at best)';
+  const acc = g.source === 'manual' ? 'exact, placed by you' : g.source === 'windows' ? `Windows claims ±${Math.round(g.acc_m)} m (not verified)` : 'tens of km (city level at best)';
   const rows = [['Source', SRC[g.source] || g.source], ['Coordinates', `${g.lat.toFixed(5)}, ${g.lon.toFixed(5)}`], ['Accuracy', acc],
     ['Area', g.area || '—']];
   if (g.source === 'manual' && g.windows) rows.push(['Windows Location says', `${kmBetween(used, g.windows).toFixed(2)} km from your pin (±${Math.round(g.windows.acc_m)} m)`]);
@@ -1055,23 +1147,23 @@ function showGeo(g) {
   rows.push(['Checked', dayTime(g.ts)]);
   $('geo').innerHTML = rows.map(([k, v]) => `<li><span>${k}</span><span>${esc(v)}</span></li>`).join('');
   $('geoNote').textContent = g.source === 'manual' ? 'Your pin wins over every automatic source until you remove it. Only a ~10 km-rounded position goes to the weather service, ~1 km-rounded to the area lookup.'
-    : g.source === 'windows' ? 'Windows works this out from the Wi-Fi networks it can hear, so it is usually right to a street or two. Pin your home for an exact spot.'
+    : g.source === 'windows' ? 'Windows guesses from the Wi-Fi networks it can hear, matched against a database that is often stale, so it can be kilometres off even when it claims ±150 m. Only a pin is exact: search your address or paste a Google Maps link on the right.'
     : 'This is only where your provider registers its addresses. Pin your home on the map, or open this page on your phone at home and press "Use this device\'s location".';
   $('btnUnpin').hidden = g.source !== 'manual';
   const m = ensureMap(); if (!m) { $('pinNote').textContent = 'The map library did not load (offline?). Position details are on the right.'; return; }
   const key = `${g.lat},${g.lon},${g.acc_m},${g.source}`;
   if (key === geoMap.lastKey) return;
-  geoMap.lastKey = key; geoMap.layer.clearLayers();
+  geoMap.lastKey = key; geoMap.layer.clearLayers(); geoMap.over.isp.clearLayers();
   const accent = css('--accent') || '#d4541b';
   if (g.acc_m) L.circle([g.lat, g.lon], { radius: g.acc_m, color: accent, weight: 1, fillOpacity: .12 }).addTo(geoMap.layer);
   L.circleMarker([g.lat, g.lon], { radius: 7, color: '#fff', weight: 2, fillColor: accent, fillOpacity: 1 }).bindTooltip(`This PC · ${SRC[g.source]}`).addTo(geoMap.layer);
   if (ispPt && g.source !== 'ip') L.circleMarker([ispPt.lat, ispPt.lon], { radius: 7, color: '#66727d', weight: 2, fill: false, dashArray: '3 3' })
-    .bindTooltip(`ISP's guess · ${off.toFixed(1)} km off`).addTo(geoMap.layer);
+    .bindTooltip(`ISP's guess · ${off.toFixed(1)} km off`).addTo(geoMap.over.isp);
   geoMap.frame = () => {
     if (off && off > 0.5 && g.source !== 'ip') m.fitBounds([[g.lat, g.lon], [ispPt.lat, ispPt.lon]], { padding: [30, 30], maxZoom: 15 });
     else m.setView([g.lat, g.lon], g.source === 'ip' ? 11 : 16);
   };
-  geoMap.frame();
+  if ($('map').offsetWidth) { geoMap.framed = true; geoMap.frame(); } else geoMap.framed = false;
 }
 async function confirmPin(lat, lon, how) {
   if (!confirm(`Pin this PC at ${lat.toFixed(5)}, ${lon.toFixed(5)}${how === 'device' ? ' (from this device)' : ''}?`)) return;
@@ -1107,13 +1199,109 @@ $('btnGeo').addEventListener('click', async () => {
   catch (e) { $('geoNote').textContent = `Could not locate: ${e.message}`; }
 });
 
+// ---- map tab: position, find/paste a spot, and the layers around the house
+const RISK = a => a == null ? '' : a <= 50 ? 'good' : a <= 100 ? 'moderate' : a <= 150 ? 'unhealthy for sensitive groups' : a <= 200 ? 'unhealthy' : a <= 300 ? 'very unhealthy' : 'hazardous';
+let RAIN_URL = null;
+async function loadMap(full) {
+  const [s, i] = await Promise.all([getJSON('/api/net/summary'), getJSON('/api/intel')]);
+  if (s.geo) showGeo(s.geo);
+  const m = geoMap.map;
+  const a = i.airq;
+  $('aq').innerHTML = a ? `<dt>PM2.5</dt><dd>${f1(a.pm25, 0)}<small>µg/m³</small></dd><dt>US AQI</dt><dd>${f1(a.aqi, 0)}<span class="sub">${RISK(a.aqi)}</span></dd>
+    <dt>PM10</dt><dd>${f1(a.pm10, 0)}<small>µg/m³</small></dd><dt>NO₂ · O₃</dt><dd>${f1(a.no2, 0)} · ${f1(a.o3, 0)}<small>µg/m³</small></dd>` : '<dt>—</dt><dd>loading</dd>';
+  $('aqWhen').textContent = a ? `Open-Meteo model · ${hhmm(a.ts)}` : '';
+  $('qRows').innerHTML = i.quakes.map(q => `<tr><td class="n">${dateTime(q.ts)}</td><td class="n${q.mag >= 6 ? ' hot' : ''}">${f1(q.mag)}</td><td class="n">${f1(q.depth_km, 0)} km</td><td class="n">${q.km_home != null ? Math.round(q.km_home) + ' km' : '—'}</td><td style="white-space:normal">${esc(q.place)}${q.felt ? `<br><small class="note">felt: ${esc(q.felt)}</small>` : ''}</td></tr>`).join('');
+  $('qEmpty').hidden = i.quakes.length > 0;
+  const p = i.path;
+  $('pathWhen').textContent = p ? `traced ${dayTime(p.ts)} · ${p.hops.length} hops` : 'first trace runs shortly after start';
+  $('pathRows').innerHTML = p ? p.hops.map(h => `<tr><td class="n">${h.n}</td><td class="n">${esc(h.ip)}</td><td class="n">${h.ms ?? '—'}</td><td style="white-space:normal">${h.private ? 'inside your network' : esc([h.city, h.org].filter(Boolean).join(' · ') || '—')}</td></tr>`).join('') : '';
+  if (!m || !full) return;
+  // earthquakes: radius by magnitude, colour by depth (shallow = more felt)
+  geoMap.over.quakes.clearLayers();
+  for (const q of i.quakes) L.circleMarker([q.lat, q.lon], { radius: 3 + (q.mag - 2) * 2.4, weight: 1, color: q.depth_km < 70 ? '#e8686c' : q.depth_km < 300 ? '#e0b54e' : '#7fd0de', fillOpacity: .35 })
+    .bindPopup(`<b>M${f1(q.mag)}</b> · ${f1(q.depth_km, 0)} km deep<br>${esc(q.place)}<br>${dateTime(q.ts)}${q.km_home != null ? `<br>${Math.round(q.km_home)} km from the PC` : ''}`).addTo(geoMap.over.quakes);
+  // internet path: home -> each public hop that has a location -> 1.1.1.1
+  geoMap.over.path.clearLayers();
+  if (p && s.geo) {
+    const pts = [[s.geo.lat, s.geo.lon], ...p.hops.filter(h => h.lat != null).map(h => [h.lat, h.lon])];
+    L.polyline(pts, { color: '#7fd0de', weight: 2, dashArray: '4 4' }).addTo(geoMap.over.path);
+    p.hops.filter(h => h.lat != null).forEach(h => L.circleMarker([h.lat, h.lon], { radius: 4, color: '#7fd0de', weight: 1, fillOpacity: .9 })
+      .bindTooltip(`hop ${h.n} · ${h.ip} · ${h.ms ?? '?'} ms · ${esc(h.city || '')}`).addTo(geoMap.over.path));
+  }
+  // rain radar: latest RainViewer frame
+  try {
+    const rv = await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json(), fr = rv.radar.past.at(-1);
+    const url = `${rv.host}${fr.path}/256/{z}/{x}/{y}/2/1_1.png`;
+    if (url !== RAIN_URL) { RAIN_URL = url; geoMap.over.rain.clearLayers(); L.tileLayer(url, { opacity: .55, maxNativeZoom: 7, maxZoom: 19, attribution: 'RainViewer' }).addTo(geoMap.over.rain); }
+  } catch (e) { /* radar is optional */ }
+}
+// find: a pasted "lat, lon", a Google Maps link with @lat,lon or ?q=lat,lon, or an address (OpenStreetMap search)
+function coordsFrom(text) {
+  const m = text.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || text.match(/[?&](?:q|query|ll)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/) || text.match(/^\s*(-?\d+\.\d+)\s*[, ]\s*(-?\d+\.\d+)\s*$/);
+  return m ? [+m[1], +m[2]] : null;
+}
+$('findForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('findQ').value.trim(); if (!q) return;
+  const c = coordsFrom(q);
+  if (c) { geoMap.map && geoMap.map.setView(c, 18); confirmPin(c[0], c[1], 'paste'); return; }
+  if (/goo\.gl|maps\.app/.test(q)) { $('findRes').innerHTML = '<li class="note">Short links hide the coordinates. Open it, tap the pin, and copy the numbers shown (like -6.40, 106.81), or use "Share › Copy link" from the full map.</li>'; return; }
+  $('findRes').innerHTML = '<li class="note">Searching…</li>';
+  try {
+    const r = await (await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=id&q=${encodeURIComponent(q)}`)).json();
+    $('findRes').innerHTML = r.length ? r.map(x => `<li><button type="button" class="find-hit" data-lat="${x.lat}" data-lon="${x.lon}">${esc(x.display_name)}</button></li>`).join('') : '<li class="note">No match. Try the street and kelurahan, or paste coordinates.</li>';
+    document.querySelectorAll('.find-hit').forEach(b => b.addEventListener('click', () => {
+      geoMap.map && geoMap.map.setView([+b.dataset.lat, +b.dataset.lon], 18);
+      $('findRes').innerHTML = '<li class="note">Zoomed in. Press "Pin home on the map" and tap your exact roof.</li>'; setPinMode(true);
+    }));
+  } catch (err) { $('findRes').innerHTML = `<li class="note">Search failed: ${esc(err.message)}</li>`; }
+});
+$('btnTrace').addEventListener('click', async () => {
+  $('traceNote').textContent = 'Tracing… about a minute';
+  try { await fetch('/api/intel/trace', { method: 'POST' }); setTimeout(() => { loadMap(true); $('traceNote').textContent = ''; }, 60000); }
+  catch (e) { $('traceNote').textContent = `Failed: ${e.message}`; }
+});
+
+// ---- alerts tab
+async function loadAlerts() {
+  const i = await getJSON('/api/intel');
+  $('topic').textContent = i.ntfy_topic;
+  $('rules').innerHTML = i.rules.map(r => `<label class="switch"><input type="checkbox" data-rule="${r.key}"${r.on ? ' checked' : ''}><span>${esc(r.desc)}</span></label>`).join('');
+  document.querySelectorAll('#rules input').forEach(cb => cb.addEventListener('change', async () => {
+    try { const res = await fetch(`/api/intel/settings?alert_${cb.dataset.rule}=${cb.checked ? 'on' : 'off'}`, { method: 'POST' }); if (!res.ok) throw new Error(res.status); }
+    catch (e) { cb.checked = !cb.checked; $('testNote').textContent = `Could not save: ${e.message}`; }
+  }));
+  const P = { home: 'At home', away: 'Away', unknown: 'Phone offline' }, pr = i.presence;
+  $('presNow').textContent = P[pr.state]; $('presSince').textContent = `since ${dayTime(pr.since)}` + (pr.asleep ? ` · phone idle, last seen ${dayTime(pr.seen)}` : '');
+  const sel = $('presDev');
+  if (document.activeElement !== sel) sel.innerHTML = pr.peers.map(p => `<option value="${esc(p.name)}"${p.name === pr.device ? ' selected' : ''}>${esc(p.name)} (${esc(p.os)}${p.online ? ', online' : ''})</option>`).join('') || '<option>no Tailscale devices</option>';
+  $('presRows').innerHTML = i.presence_log.map(x => `<tr><td class="n">${dayTime(x.ts)}</td><td>${esc(x.device || '—')}</td><td>${P[x.state] || x.state}</td></tr>`).join('');
+  $('alertRows').innerHTML = i.alerts.map(a => `<tr><td class="n">${dayTime(a.ts)}</td><td style="white-space:normal"><b>${esc(a.title)}</b><br><small class="note">${esc(a.body)}</small></td><td class="${a.sent ? '' : 'lvl-error'}">${a.sent ? 'sent' : 'failed'}</td></tr>`).join('');
+  $('alertEmpty').hidden = i.alerts.length > 0;
+}
+$('presDev').addEventListener('change', async e => {
+  await fetch(`/api/intel/settings?presence_device=${encodeURIComponent(e.target.value)}`, { method: 'POST' });
+  setTimeout(() => loadAlerts().catch(() => {}), 3000);
+});
+$('btnCopyTopic').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('topic').textContent); $('btnCopyTopic').textContent = 'Copied'; }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('topic')); getSelection().removeAllRanges(); getSelection().addRange(r); $('btnCopyTopic').textContent = 'Selected, copy it'; }
+  setTimeout(() => $('btnCopyTopic').textContent = 'Copy', 2500);
+});
+$('btnTestAlert').addEventListener('click', async () => {
+  const b = $('btnTestAlert'); b.disabled = true; $('testNote').textContent = 'Sending…';
+  try { const r = await (await fetch('/api/intel/test', { method: 'POST' })).json(); $('testNote').textContent = r.sent ? 'Sent. Check your phone.' : 'Could not reach ntfy.sh from the PC.'; loadAlerts(); }
+  catch (e) { $('testNote').textContent = `Failed: ${e.message}`; }
+  b.disabled = false;
+});
+
 // ---- tabs
 let TAB = 'live';
 function showTab(t) {
   TAB = t;
   document.querySelectorAll('[role=tab]').forEach(b => { const on = b.dataset.tab === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
     if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
-  for (const id of ['live', 'gest', 'pc', 'power', 'net', 'daily', 'scan']) $('tab-' + id).hidden = id !== t;
+  for (const id of ['live', 'gest', 'pc', 'power', 'net', 'map', 'alerts', 'daily', 'scan']) $('tab-' + id).hidden = id !== t;
   loadSystemTab(true);
   try { localStorage.setItem('sonarTab', t); } catch (e) {}
   if (t === 'live') { if (!wf.ready || Math.abs(wf.cv.getBoundingClientRect().width - wf.w) > 1) setupWaterfall(); dirty = true; refreshDay().catch(() => {}); if (window._sum) drawHeat(window._sum); }
@@ -1142,10 +1330,10 @@ $('btnTheme').addEventListener('click', () => {
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); redrawAll(); });
 function loadSystemTab(full) {
-  const f = { pc: loadPC, power: loadPower, net: loadNet }[TAB];
+  const f = { pc: loadPC, power: loadPower, net: loadNet, map: loadMap, alerts: loadAlerts }[TAB];
   const cv = { pc: 'pcTemp', power: 'pwChart', net: 'netPing' }[TAB];
   if (cv && !$(cv).dataset.h) full = true;               // never shown yet: draw the charts now, not in a minute
-  if (f) f(full).catch(e => { const el = { pc: 'pcStamp', power: 'pwSplit', net: 'nInetSub' }[TAB]; $(el).textContent = `Could not load: ${e.message}`; });
+  if (f) f(full).catch(e => { const el = { pc: 'pcStamp', power: 'pwSplit', net: 'nInetSub', map: 'pinNote', alerts: 'testNote' }[TAB]; $(el).textContent = `Could not load: ${e.message}`; });
 }
 function redrawAll() {
   loadSystemTab(true);
