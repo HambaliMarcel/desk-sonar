@@ -243,7 +243,7 @@ td.hot,dd.hot{color:var(--bad);font-weight:600}
 
   <div class="halves">
     <section>
-      <div class="sh"><h2>Motion events</h2><p>latest 40 · fingerprint = the event's own echo spectrum</p></div>
+      <div class="sh"><h2>Motion events</h2><p id="evNote">latest 40 · fingerprint = the event's own echo spectrum</p></div>
       <div class="tbl"><table><thead><tr><th>Started</th><th>Fingerprint</th><th>Length</th><th>Speed</th><th>Shape</th></tr></thead><tbody id="ev"></tbody></table>
       <div class="empty" id="evEmpty">Nothing has moved yet.</div></div>
     </section>
@@ -597,6 +597,7 @@ const GNAME = { push: 'Push', pull: 'Pull', 'push-pull': 'Push, pull', 'pull-pus
 function tables(s) {
   $('ev').innerHTML = s.events.map(e => `<tr class="${e.sim ? 'sim' : ''}"><td class="n">${dayTime(e.start)}${e.sim ? ' · test' : ''}</td><td>${e.has_sig ? `<canvas class="fp" data-id="${e.id}" width="48" height="42"></canvas>` : ''}</td><td class="n">${fmtDur(e.end - e.start)}</td><td class="n">${e.speed.toFixed(2)} m/s</td><td>${e.gesture ? GNAME[e.gesture] || esc(e.gesture) : e.approach > e.recede * 2 ? 'toward' : e.recede > e.approach * 2 ? 'away' : 'mixed'}</td></tr>`).join('');
   $('evEmpty').hidden = s.events.length > 0;
+  $('evNote').textContent = `latest 40 · fingerprint = the event's own echo spectrum` + (s.artifacts_7d ? ` · ${s.artifacts_7d} audio-dropout artifacts hidden (kept in the log, not counted)` : '');
   paintFingerprints($('ev'));
   $('hl').innerHTML = s.health_log.map(h => `<tr><td class="n">${dayTime(h.ts)}</td><td class="lvl-${h.level}" style="white-space:normal">${esc(h.msg)}</td></tr>`).join('');
   $('store').textContent = `${s.db_mb} MB · ${s.samples_total.toLocaleString()} s logged`;

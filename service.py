@@ -21,6 +21,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import numpy as np
+import psutil
 import sounddevice as sd
 
 import analysis
@@ -44,6 +45,8 @@ KEEP_DAYS = 8
 CARRIER_DROP_DB = 15          # carrier this far below normal = speaker muted/unplugged
 GESTURE_MAX_S = 3.0           # longer events are activity, not gestures
 GLITCH_HOLD_S = (NFFT + cfg.AVG_FRAMES * HOP) / SR + 0.1    # ~0.6 s: FFT window + averaging after a dropout
+FAR_JUMP_DB = 6               # broadband rise that marks a click/dropout
+SPIKE_MAX_S, BUSY_CPU = 1.0, 70   # a lone spike this short while the CPU is this busy is filed as an artifact
 SIG_COLS = 48                 # stored Doppler fingerprint: 48 time steps x ~42 frequency cells, 1 byte each
 VK_MEDIA_PLAY_PAUSE = 0xB3
 
@@ -115,7 +118,7 @@ class Store:
                 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
                 CREATE INDEX IF NOT EXISTS ev_start ON events(start);
             """)
-            for col in ("gesture TEXT", "sig BLOB"):          # added after the first release
+            for col in ("gesture TEXT", "sig BLOB", "artifact TEXT"):    # added after the first release
                 try:
                     self.db.execute(f"ALTER TABLE events ADD COLUMN {col}")
                 except sqlite3.OperationalError:
@@ -149,8 +152,8 @@ class Store:
 
     def event(self, ev):
         with self.lock:
-            cur = self.db.execute("INSERT INTO events(start,end,peak_db,max_speed,approach_s,recede_s,sim,gesture,sig) "
-                                  "VALUES (?,?,?,?,?,?,?,?,?)", ev)
+            cur = self.db.execute("INSERT INTO events(start,end,peak_db,max_speed,approach_s,recede_s,sim,gesture,sig,artifact) "
+                                  "VALUES (?,?,?,?,?,?,?,?,?,?)", ev)
             return cur.lastrowid
 
     def health(self, level, msg):
@@ -183,6 +186,9 @@ class Engine(threading.Thread):
         self.side_off = off[self.side]
         self.view = np.abs(off) <= VIEW_HZ
         self.view_off = off[self.view]
+        # 600-2000 Hz from the carrier: no echo can be shifted this far (2 m/s = 250 Hz), so energy here
+        # is broadband - the click of an audio dropout - and must never count as motion
+        self.far = (np.abs(off) >= 600) & (np.abs(off) <= 2000)
         # audible loudness bands (levels only - no audio is ever stored)
         self.bands = {"low": (freqs >= 60) & (freqs < 300), "mid": (freqs >= 300) & (freqs < 3000),
                       "high": (freqs >= 3000) & (freqs < 10000)}
@@ -211,6 +217,8 @@ class Engine(threading.Thread):
         self.ev = None
         self.pre_rows = deque(maxlen=ENTER_FRAMES + 3)      # frames just before motion is confirmed
         self.last_glitch, self.glitches, self.low_since = 0.0, 0, None
+        self.far_hist, self.far_lim = deque(maxlen=600), None
+        self.cpu_now = 0.0
         self.t0 = time.time()
 
     # audio callbacks ---------------------------------------------------
@@ -283,6 +291,9 @@ class Engine(threading.Thread):
                     self._broadcast(r)
                 if now - last_flush > 5:
                     self.store.flush(); last_flush = now
+                if sec != getattr(self, "_cpu_sec", None):        # whole-PC CPU %, once a second (one cheap syscall)
+                    self._cpu_sec = sec
+                    self.cpu_now = psutil.cpu_percent(None)
                 if now - last_prune > 3600:
                     self.store.prune(); last_prune = now
 
@@ -307,6 +318,15 @@ class Engine(threading.Thread):
                 self.last_glitch = time.time()
         else:
             self.low_since = None
+        # broadband click: energy far outside any possible Doppler shift jumps above its usual level
+        far_db = 10 * math.log10(float(spec[self.far].mean()) / carrier + 1e-20)
+        if self.far_lim is not None and far_db > self.far_lim:
+            self.last_glitch = time.time()
+        elif time.time() - self.last_glitch > GLITCH_HOLD_S:
+            self.far_hist.append(far_db)
+            if len(self.far_hist) >= 100 and (self.far_lim is None or len(self.far_hist) % 50 == 0):
+                h = np.array(self.far_hist); med = float(np.median(h))
+                self.far_lim = med + max(FAR_JUMP_DB, 5 * 1.4826 * float(np.median(np.abs(h - med))))
         # an audio dropout (PC under heavy load) splashes energy across every bin and looks like motion;
         # sit out (and don't calibrate) until the glitched samples have left the FFT window and the average
         if time.time() - self.last_glitch < GLITCH_HOLD_S:
@@ -361,9 +381,11 @@ class Engine(threading.Thread):
         gesture = None
         if self.motion and not was:
             self.ev = {"start": now, "peak": score, "speeds": [], "app": 0.0, "rec": 0.0,
-                       "sim": int(time.time() < self.sim_until + 1), "rows": list(self.pre_rows), "shifts": []}
+                       "sim": int(time.time() < self.sim_until + 1), "rows": list(self.pre_rows), "shifts": [],
+                       "cpu": self.cpu_now}
         if self.motion and self.ev:
             dt = HOP / SR
+            self.ev["cpu"] = max(self.ev["cpu"], self.cpu_now)
             self.ev["peak"] = max(self.ev["peak"], score)
             if shift:
                 self.ev["speeds"].append(abs(speed))
@@ -380,9 +402,12 @@ class Engine(threading.Thread):
             spd = float(np.median(e["speeds"])) if e["speeds"] else 0.0
             # the last EXIT_FRAMES frames are the quiet tail that ended the event
             active = e["shifts"][:-EXIT_FRAMES] or e["shifts"]
-            gesture = classify_gesture(active, len(active) * HOP / SR)
+            # a lone minimum-length spike while the CPU is pinned is almost always an audio dropout:
+            # keep the row (and its fingerprint) but file it as an artifact so it never counts as activity
+            artifact = "cpu-spike" if not e["sim"] and now - e["start"] <= SPIKE_MAX_S and e["cpu"] >= BUSY_CPU else None
+            gesture = None if artifact else classify_gesture(active, len(active) * HOP / SR)
             eid = self.store.event((e["start"], now, e["peak"], spd, e["app"], e["rec"], e["sim"], gesture,
-                                    fingerprint(e["rows"]) if e["rows"] else None))
+                                    fingerprint(e["rows"]) if e["rows"] else None, artifact))
             if gesture:
                 self.last_gesture = {"id": eid, "t": now, "gesture": gesture, "sim": bool(e["sim"])}
                 self._gesture_action(gesture, e["sim"])
@@ -445,8 +470,10 @@ class Engine(threading.Thread):
 def api_summary(store, engine):
     now = time.time()
     day0 = time.mktime(time.localtime(now)[:3] + (0, 0, 0, 0, 0, -1))
+    # artifacts (audio dropouts under CPU load) stay in the table for audit but never count as activity
     all_ev = store.q("SELECT start,end,peak_db,max_speed,approach_s,recede_s,sim,id,gesture,sig IS NOT NULL FROM events "
-                     "WHERE start>? ORDER BY start", (now - 7 * 86400,))
+                     "WHERE start>? AND artifact IS NULL ORDER BY start", (now - 7 * 86400,))
+    artifacts = store.q("SELECT COUNT(*) FROM events WHERE start>? AND artifact IS NOT NULL", (now - 7 * 86400,))[0][0]
     listing = all_ev[-40:][::-1]
     ev = [e[:6] for e in all_ev if not e[6]]            # simulated checks never count as real activity
     gestures = [{"id": e[7], "t": e[1], "gesture": e[8], "sim": bool(e[6])} for e in all_ev if e[8]][-12:][::-1]
@@ -485,7 +512,7 @@ def api_summary(store, engine):
         "last_report": (store.q("SELECT day, created FROM reports ORDER BY created DESC LIMIT 1") or [[None, None]])[0],
         "events": [{"id": i, "start": s, "end": e, "peak": p, "speed": v, "approach": a, "recede": r, "sim": bool(sm),
                     "gesture": g, "has_sig": bool(hs)} for s, e, p, v, a, r, sm, i, g, hs in listing],
-        "gestures": gestures, "wave_action": store.setting("wave_action", "off"),
+        "gestures": gestures, "wave_action": store.setting("wave_action", "off"), "artifacts_7d": artifacts,
         "desk_24h": [[s, e] for s, e in sessions if e >= now - 86400], "day0": day0,
         "at_desk_since": sessions[-1][0] if sessions and now - sessions[-1][1] <= SESSION_GAP_S else None,
         "health_log": [{"ts": t, "level": l, "msg": m} for t, l, m in health],
@@ -497,7 +524,13 @@ def api_timeline(store, hours):
     now = int(time.time())
     start = now - hours * 3600
     rows = store.q("SELECT ts/60 AS m, MAX(peak), SUM(motion), COUNT(*), AVG(carrier_db) FROM samples WHERE ts>=? GROUP BY m ORDER BY m", (start,))
-    return {"start": start, "minutes": [{"m": m * 60, "peak": p, "motion_s": ms, "n": n, "carrier": c} for m, p, ms, n, c in rows]}
+    # motion seconds that belong to test echoes or artifacts are not activity
+    skip = {}
+    for (ts,) in store.q("SELECT s.ts FROM samples s JOIN events e ON s.ts BETWEEN CAST(e.start AS INTEGER) - 1 AND CAST(e.end AS INTEGER) + 1 "
+                         "WHERE s.ts>=? AND s.motion=1 AND (e.sim=1 OR e.artifact IS NOT NULL) AND e.end>=? GROUP BY s.ts", (start, start)):
+        skip[ts // 60] = skip.get(ts // 60, 0) + 1
+    return {"start": start, "minutes": [{"m": m * 60, "peak": p, "motion_s": max(0, (ms or 0) - skip.get(m, 0)), "n": n, "carrier": c}
+                                        for m, p, ms, n, c in rows]}
 
 
 def api_waterfall(store, minutes):

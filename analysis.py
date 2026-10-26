@@ -62,7 +62,7 @@ def classify(ev, all_starts):
 
 
 def anomalies(store, since):
-    ev = store.q("SELECT start,end,peak_db,max_speed,approach_s,recede_s FROM events WHERE start>? AND sim=0 ORDER BY start", (since,))
+    ev = store.q("SELECT start,end,peak_db,max_speed,approach_s,recede_s FROM events WHERE start>? AND sim=0 AND artifact IS NULL ORDER BY start", (since,))
     starts = [e[0] for e in ev]
     return [c for c in (classify(e, starts) for e in ev) if c["anomaly"]]
 
@@ -75,10 +75,11 @@ def features(store, day):
 
 def features_range(store, t0, t1, label):
     """Same summary for any window: hourly buckets from t0 (up to 24)."""
-    ev = store.q("SELECT start,end,peak_db,max_speed,approach_s,recede_s FROM events WHERE start>=? AND start<? AND sim=0 ORDER BY start", (t0, t1))
+    ev = store.q("SELECT start,end,peak_db,max_speed,approach_s,recede_s FROM events WHERE start>=? AND start<? AND sim=0 "
+                 "AND artifact IS NULL ORDER BY start", (t0, t1))
     starts = [e[0] for e in ev]
-    # seconds that belong to simulated test echoes must not count as room activity
-    sims = store.q("SELECT start, end FROM events WHERE sim=1 AND end>=? AND start<?", (t0, t1))
+    # seconds that belong to simulated test echoes or dropout artifacts must not count as room activity
+    sims = store.q("SELECT start, end FROM events WHERE (sim=1 OR artifact IS NOT NULL) AND end>=? AND start<?", (t0, t1))
     def sim_secs(a, b):
         return sum(store.q("SELECT COUNT(*) FROM samples WHERE motion=1 AND ts>=? AND ts<? AND ts>=? AND ts<=?",
                            (int(a), int(b), int(s) - 1, int(e) + 1))[0][0] for s, e in sims)

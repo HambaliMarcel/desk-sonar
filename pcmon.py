@@ -186,20 +186,21 @@ class PcMon:
     def _sample(self, now):
         vals = dict.fromkeys(COLS)
         try:
-            with urllib.request.urlopen(LHM_URL, timeout=3) as r:
+            with urllib.request.urlopen(LHM_URL, timeout=8) as r:      # LHM answers slowly when the CPU is pinned
                 flat = flatten(json.loads(r.read()))
             if self.lhm_ok is False:
                 self.store.health("info", "hardware sensors back (LibreHardwareMonitor)")
-            self.lhm_ok = True
+            self.lhm_ok, self.lhm_fails = True, 0
             self.sensors = flat
             for col, rx in MAP.items():
                 for s in flat:
                     if re.match(rx, s["id"]):
                         vals[col] = parse_value(s["value"]); break
         except Exception as e:
-            if self.lhm_ok is not False:
-                self.store.health("warn", f"hardware sensors unavailable ({e!r}); is the UraniumSensors task running?")
-            self.lhm_ok = False
+            self.lhm_fails = getattr(self, "lhm_fails", 0) + 1
+            if self.lhm_fails == 3:                                       # one slow answer under load is not an outage
+                self.store.health("warn", f"hardware sensors unavailable for 30 s ({e!r}); is the UraniumSensors task running?")
+                self.lhm_ok = False
         io = psutil.net_io_counters()
         if self._net:
             dt = now - self._net[0]
