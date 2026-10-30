@@ -25,6 +25,7 @@ import psutil
 import sounddevice as sd
 
 import analysis
+import echo
 import homeintel
 import pcmon
 import retention
@@ -117,9 +118,10 @@ class Store:
                 CREATE TABLE IF NOT EXISTS reports(day TEXT PRIMARY KEY, created REAL, model TEXT,
                     input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL, body TEXT);
                 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
+                CREATE TABLE IF NOT EXISTS echo(ts REAL PRIMARY KEY, bin_m REAL, prof BLOB);
                 CREATE INDEX IF NOT EXISTS ev_start ON events(start);
             """)
-            for col in ("gesture TEXT", "sig BLOB", "artifact TEXT"):    # added after the first release
+            for col in ("gesture TEXT", "sig BLOB", "artifact TEXT", "range_m REAL"):    # added after the first release
                 try:
                     self.db.execute(f"ALTER TABLE events ADD COLUMN {col}")
                 except sqlite3.OperationalError:
@@ -153,9 +155,13 @@ class Store:
 
     def event(self, ev):
         with self.lock:
-            cur = self.db.execute("INSERT INTO events(start,end,peak_db,max_speed,approach_s,recede_s,sim,gesture,sig,artifact) "
-                                  "VALUES (?,?,?,?,?,?,?,?,?,?)", ev)
+            cur = self.db.execute("INSERT INTO events(start,end,peak_db,max_speed,approach_s,recede_s,sim,gesture,sig,artifact,range_m) "
+                                  "VALUES (?,?,?,?,?,?,?,?,?,?,?)", ev)
             return cur.lastrowid
+
+    def echo(self, row):
+        with self.lock:
+            self.db.execute("INSERT OR REPLACE INTO echo VALUES (?,?,?)", row)
 
     def health(self, level, msg):
         log.log(logging.WARNING if level != "info" else logging.INFO, msg)
@@ -179,9 +185,10 @@ class Engine(threading.Thread):
         self.side_off = off[self.side]
         self.view = np.abs(off) <= VIEW_HZ
         self.view_off = off[self.view]
-        # 600-2000 Hz from the carrier: no echo can be shifted this far (2 m/s = 250 Hz), so energy here
-        # is broadband - the click of an audio dropout - and must never count as motion
-        self.far = (np.abs(off) >= 600) & (np.abs(off) <= 2000)
+        # 600-2000 Hz below the carrier: no echo can be shifted this far (2 m/s = 250 Hz), so energy here
+        # is broadband - the click of an audio dropout - and must never count as motion. Only the low side:
+        # the echo-ranging chirp (echo.py) lives 600-2000 Hz above the carrier.
+        self.far = (off <= -600) & (off >= -2000)
         # audible loudness bands (levels only - no audio is ever stored)
         self.bands = {"low": (freqs >= 60) & (freqs < 300), "mid": (freqs >= 300) & (freqs < 3000),
                       "high": (freqs >= 3000) & (freqs < 10000)}
@@ -193,6 +200,7 @@ class Engine(threading.Thread):
         self.last_gesture = None
         self.status = {"state": "starting", "since": time.time()}
         self.started = time.time()
+        self.echo = None                     # echo.Echo, attached in main()
         self._reset()
 
     def _reset(self):
@@ -227,6 +235,8 @@ class Engine(threading.Thread):
             if self.sim_pattern == "wave":            # flip direction every 0.4 s, like a hand waving
                 shift *= 1 if int(time.time() / 0.4) % 2 else -1
             x = x + 0.08 * AMP * np.sin(2 * np.pi * (CARRIER + shift) * n)
+        if self.echo:
+            x = x + ramp * self.echo.out(frames)
         x = x.astype(np.float32)
         self.phase = (self.phase + frames) % SR      # whole cycles of 21.5 kHz fit in 1 s
         outdata[:] = x[:, None]
@@ -236,6 +246,8 @@ class Engine(threading.Thread):
             self.last_glitch = time.time()
         with self.lock:
             self.ring.extend(indata[:, 0])
+        if self.echo:
+            self.echo.feed(indata[:, 0])
 
     # loop --------------------------------------------------------------
     def run(self):
@@ -373,7 +385,7 @@ class Engine(threading.Thread):
         if self.motion and not was:
             self.ev = {"start": now, "peak": score, "speeds": [], "app": 0.0, "rec": 0.0,
                        "sim": int(time.time() < self.sim_until + 1), "rows": list(self.pre_rows), "shifts": [],
-                       "cpu": self.cpu_now}
+                       "cpu": self.cpu_now, "ranges": {}}
         if self.motion and self.ev:
             dt = HOP / SR
             self.ev["cpu"] = max(self.ev["cpu"], self.cpu_now)
@@ -383,6 +395,8 @@ class Engine(threading.Thread):
             if shift > 3: self.ev["app"] += dt
             elif shift < -3: self.ev["rec"] += dt
             self.ev["shifts"].append(shift)
+            if self.echo and self.echo.mover_m is not None and now - self.echo.mover_t < 3:
+                self.ev["ranges"][self.echo.mover_t] = self.echo.mover_m      # one per echo update
             if len(self.ev["rows"]) < 2000:                # ~90 s; a fingerprint needs only the shape
                 self.ev["rows"].append(row)
         else:
@@ -398,7 +412,8 @@ class Engine(threading.Thread):
             artifact = "cpu-spike" if not e["sim"] and now - e["start"] <= SPIKE_MAX_S and e["cpu"] >= BUSY_CPU else None
             gesture = None if artifact else classify_gesture(active, len(active) * HOP / SR)
             eid = self.store.event((e["start"], now, e["peak"], spd, e["app"], e["rec"], e["sim"], gesture,
-                                    fingerprint(e["rows"]) if e["rows"] else None, artifact))
+                                    fingerprint(e["rows"]) if e["rows"] else None, artifact,
+                                    float(np.median(list(e["ranges"].values()))) if e["ranges"] else None))
             if gesture:
                 self.last_gesture = {"id": eid, "t": now, "gesture": gesture, "sim": bool(e["sim"])}
                 self._gesture_action(gesture, e["sim"])
@@ -462,7 +477,7 @@ def api_summary(store, engine):
     now = time.time()
     day0 = time.mktime(time.localtime(now)[:3] + (0, 0, 0, 0, 0, -1))
     # artifacts (audio dropouts under CPU load) stay in the table for audit but never count as activity
-    all_ev = store.q("SELECT start,end,peak_db,max_speed,approach_s,recede_s,sim,id,gesture,sig IS NOT NULL FROM events "
+    all_ev = store.q("SELECT start,end,peak_db,max_speed,approach_s,recede_s,sim,id,gesture,sig IS NOT NULL,range_m FROM events "
                      "WHERE start>? AND artifact IS NULL ORDER BY start", (now - 7 * 86400,))
     artifacts = store.q("SELECT COUNT(*) FROM events WHERE start>? AND artifact IS NOT NULL", (now - 7 * 86400,))[0][0]
     listing = all_ev[-40:][::-1]
@@ -502,7 +517,7 @@ def api_summary(store, engine):
         "last_sample": store.q("SELECT MAX(ts) FROM samples")[0][0],
         "last_report": (store.q("SELECT day, created FROM reports ORDER BY created DESC LIMIT 1") or [[None, None]])[0],
         "events": [{"id": i, "start": s, "end": e, "peak": p, "speed": v, "approach": a, "recede": r, "sim": bool(sm),
-                    "gesture": g, "has_sig": bool(hs)} for s, e, p, v, a, r, sm, i, g, hs in listing],
+                    "gesture": g, "has_sig": bool(hs), "range_m": rm} for s, e, p, v, a, r, sm, i, g, hs, rm in listing],
         "gestures": gestures, "wave_action": store.setting("wave_action", "off"), "artifacts_7d": artifacts,
         "desk_24h": [[s, e] for s, e in sessions if e >= now - 86400], "day0": day0,
         "at_desk_since": sessions[-1][0] if sessions and now - sessions[-1][1] <= SESSION_GAP_S else None,
@@ -575,11 +590,11 @@ class Handler(BaseHTTPRequestHandler):
             elif u.path == "/api/events":               # older motion events, page by page (newest first)
                 before = float(qs.get("before", [str(time.time())])[0])
                 lim = min(int(qs.get("limit", ["40"])[0]), 200)
-                rows = self.store.q("SELECT id,start,end,peak_db,max_speed,approach_s,recede_s,sim,gesture,sig IS NOT NULL FROM events "
+                rows = self.store.q("SELECT id,start,end,peak_db,max_speed,approach_s,recede_s,sim,gesture,sig IS NOT NULL,range_m FROM events "
                                     "WHERE start<? AND artifact IS NULL ORDER BY start DESC LIMIT ?", (before, lim))
                 total = self.store.q("SELECT COUNT(*) FROM events WHERE artifact IS NULL")[0][0]
                 self._json({"total": total, "events": [{"id": i, "start": s, "end": e, "peak": p, "speed": v, "approach": a, "recede": r,
-                            "sim": bool(sm), "gesture": g, "has_sig": bool(hs)} for i, s, e, p, v, a, r, sm, g, hs in rows]})
+                            "sim": bool(sm), "gesture": g, "has_sig": bool(hs), "range_m": rm} for i, s, e, p, v, a, r, sm, g, hs, rm in rows]})
             elif u.path == "/api/reports":
                 rows = self.store.q("SELECT day, created, model, input_tokens, output_tokens, cost_usd, body FROM reports ORDER BY created DESC LIMIT 120")
                 cleaned = self.store.q("SELECT MAX(ts) FROM health WHERE msg LIKE 'cleanup:%'")[0][0]
@@ -663,6 +678,14 @@ class Handler(BaseHTTPRequestHandler):
                 b = r[0][0]
                 self._json({"cols": SIG_COLS, "bins": len(b) // SIG_COLS, "data": list(b), "start": r[0][1],
                             "end": r[0][2], "gesture": r[0][3], "view_hz": VIEW_HZ})
+            elif u.path == "/api/echo":                 # room echo profile (distance only, see echo.py)
+                snap = self.engine.echo.snapshot()
+                old = (self.store.q("SELECT ts, prof FROM echo WHERE ts<=? ORDER BY ts DESC LIMIT 1", (time.time() - 86400,))
+                       or self.store.q("SELECT ts, prof FROM echo ORDER BY ts LIMIT 1"))
+                if old:                                 # yesterday's (or the first) baseline, to spot what changed
+                    v = np.frombuffer(old[0][1], np.uint8) / 255 * -echo.FLOOR_DB + echo.FLOOR_DB
+                    snap["then"] = {"ts": old[0][0], "static": [round(float(x), 1) for x in v]}
+                self._json(snap)
             elif u.path == "/debug/simulate":           # localhost-only server, so no remote trigger
                 secs = min(float(qs.get("seconds", ["5"])[0]), 15)
                 self.engine.sim_pattern = qs.get("pattern", ["steady"])[0]
@@ -684,6 +707,13 @@ class Handler(BaseHTTPRequestHandler):
             self.store.set_setting("wave_action", v)
             self.store.health("info", f"wave action set to {v}")
             self._json({"wave_action": v})
+        elif u.path == "/api/echo/settings":
+            v = qs.get("on", [""])[0]
+            if v not in ("0", "1"):
+                self.send_error(400); return
+            self.engine.echo.set_on(v == "1")
+            self.store.health("info", f"echo ranging {'on' if v == '1' else 'off'}")
+            self._json({"on": v == "1"})
         elif u.path == "/api/pc/settings":
             changed = {}
             for k in pcmon.DEFAULTS:
@@ -791,6 +821,8 @@ def main():
     mon = pcmon.PcMon(store)
     mon.start()
     retention.Retention(store, pcmon.COLS, DB_PATH).start()
+    engine.echo = echo.Echo(store, engine)
+    engine.echo.start()
     intel = homeintel.HomeIntel(store, engine, mon)
     intel.start()
     Handler.store, Handler.engine, Handler.mon, Handler.intel = store, engine, mon, intel

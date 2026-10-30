@@ -63,6 +63,12 @@ Motion that does not fit an ordinary pattern (night, isolated, very brief, no cl
 4. Each bin is compared with its own quiet level learned in the first 4 s, averaged over 8 frames; the score is the rise of the strongest bins.
 5. Motion = score above `median + max(3 dB, 5 × MAD)` of the quiet score for 3 frames in a row.
 
+## Room echo (`echo.py`)
+
+The other half of a bat's toolkit. On top of the carrier the speaker plays a 20 ms rising chirp (22.1 → 23.5 kHz) every 80 ms. Every 2 s the last 2 s of mic audio go through a matched filter, so each echo becomes a peak whose delay is its distance (~12 cm resolution, shown up to 5.5 m). Speaker and mic run on separate clocks, so every chirp is aligned on the direct speaker→mic sound and the ~25 chirps are added coherently (~14 dB gain). A slow baseline (~2 min, frozen while something moves) is the room; the live profile minus the baseline, against each distance's usual wobble, marks how far away a mover is, and motion events get `range_m`. The baseline resets itself if the profile changes a lot for 10 s (speaker or mic moved). Static baselines are saved every 5 min in the `echo` table.
+
+Measured 2026-10-30: the chirp adds <0.1 dB to the Doppler bands, the audible bands and the 19.5–20.9 kHz click detector (which now watches only the side below the carrier); Doppler noise score 3.70 dB vs 3.72 dB the day before; simulated wave still detected. Two runs of the same room correlate 0.96. Service CPU ~3.6% of one core with the chirp. One speaker + one mic gives distance only, no direction; the first 30 cm is hidden by the direct sound. Off switch on the dashboard (`settings.echo`).
+
 ## Results (2026-10-26, nobody in the room)
 
 - Self-test: simulated echoes detected in 196/211 frames (93%), 0/317 false alarms while quiet, including a weaker echo shifted the other way.

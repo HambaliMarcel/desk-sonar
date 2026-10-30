@@ -149,6 +149,10 @@ dl.ro dd.wide{grid-column:1/-1;text-align:left;padding-top:0}
 
 /* lists and tables */
 .facts{margin:0;padding:0;list-style:none}
+.under .sw{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.under .sw.dash{background:repeating-linear-gradient(90deg,var(--ink-2) 0 4px,transparent 4px 7px)}
+.echo-how{margin:12px 0 0;font-size:13px;line-height:1.5;color:var(--ink-2);max-width:62ch}
+#echoList li.mover span:last-child{color:var(--accent-ink)}
 .facts li{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--edge);font-size:14px}
 .facts li span:first-child{color:var(--ink-2)}
 .facts li span:last-child{font:14px var(--num);text-align:right}
@@ -318,6 +322,25 @@ td.hot,dd.hot{color:var(--bad);font-weight:600}
     <div class="sh"><h2>Last 24 hours</h2><p id="cov">—</p></div>
     <div class="screen"><canvas id="day" height="110"></canvas></div>
   </section>
+
+  <div class="halves">
+    <section>
+      <div class="sh"><h2>Room echo</h2><p>chirp 22.1–23.5 kHz · distance from the PC, no direction</p></div>
+      <div class="screen"><canvas id="echo" height="190"></canvas></div>
+      <div class="under">
+        <span><i class="sw" style="background:var(--scr-ink)"></i>room now (2 min average)</span>
+        <span><i class="sw" style="background:var(--trace)"></i>last 2 s</span>
+        <span><i class="sw dash"></i><span id="echoThenLbl">24 h ago</span></span>
+        <span><i class="sw" style="background:var(--accent)"></i>something moving</span>
+      </div>
+    </section>
+    <section>
+      <div class="sh"><h2>What bounces back</h2><p>strongest echoes, nearest first</p></div>
+      <ul class="facts" id="echoList"></ul>
+      <p class="echo-how">The speaker adds a short rising chirp every 80 ms. An echo comes back later the further away the thing that reflected it is (sound covers 34 cm per ms, there and back halves that), so the delay gives the distance. One speaker and one mic hear distance only: walls, desk and you all fall onto one line. The first 30 cm is hidden by the speaker's own sound.</p>
+      <div class="more"><button class="key plain mini" id="echoToggle" type="button" aria-pressed="true">Chirp on</button><span id="echoStatus"></span></div>
+    </section>
+  </div>
 
   <div class="halves">
     <section>
@@ -770,7 +793,7 @@ const GNAME = { push: 'Push', pull: 'Pull', 'push-pull': 'Push, pull', 'pull-pus
 // older events the viewer paged in; the 10 s refresh redraws the newest 40 and keeps these below them
 const EV_OLDER = []; let EV_TOTAL = null;
 const dateTime = t => new Date(t * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-const evRow = e => `<tr class="${e.sim ? 'sim' : ''}"><td class="n">${dateTime(e.start)}${e.sim ? ' · test' : ''}</td><td>${e.has_sig ? `<canvas class="fp" data-id="${e.id}" width="48" height="42"></canvas>` : ''}</td><td class="n">${fmtDur(e.end - e.start)}</td><td class="n">${e.speed.toFixed(2)} m/s</td><td>${e.gesture ? GNAME[e.gesture] || esc(e.gesture) : e.approach > e.recede * 2 ? 'toward' : e.recede > e.approach * 2 ? 'away' : 'mixed'}</td></tr>`;
+const evRow = e => `<tr class="${e.sim ? 'sim' : ''}"><td class="n">${dateTime(e.start)}${e.sim ? ' · test' : ''}</td><td>${e.has_sig ? `<canvas class="fp" data-id="${e.id}" width="48" height="42"></canvas>` : ''}</td><td class="n">${fmtDur(e.end - e.start)}</td><td class="n">${e.speed.toFixed(2)} m/s</td><td>${e.gesture ? GNAME[e.gesture] || esc(e.gesture) : e.approach > e.recede * 2 ? 'toward' : e.recede > e.approach * 2 ? 'away' : 'mixed'}${e.range_m != null ? ` <span class="n" style="color:var(--ink-2)">· ~${e.range_m.toFixed(1)} m</span>` : ''}</td></tr>`;
 function tables(s) {
   const seen = new Set(s.events.map(e => e.id)), rows = [...s.events, ...EV_OLDER.filter(e => !seen.has(e.id))];
   $('ev').innerHTML = rows.map(evRow).join('');
@@ -1338,7 +1361,7 @@ function loadSystemTab(full) {
 function redrawAll() {
   loadSystemTab(true);
   if (!META) return;
-  if (TAB === 'live') { setupWaterfall(); if (window._sum) drawHeat(window._sum); refreshDay().catch(() => {}); }
+  if (TAB === 'live') { setupWaterfall(); if (window._sum) drawHeat(window._sum); refreshDay().catch(() => {}); drawEcho(); }
   if (TAB === 'gest') { drawRef(); if (shownGesture) showGesture(shownGesture); }
 }
 
@@ -1500,6 +1523,46 @@ function drawScope() {
   ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
 }
 
+// ---- room echo (chirp ranging, see echo.py)
+let ECHO = null;
+async function loadEcho() {
+  ECHO = await getJSON('/api/echo');
+  drawEcho();
+  const e = ECHO, list = [];
+  if (e.mover_m != null) list.push(`<li class="mover"><span>Moving right now</span><span>~${e.mover_m.toFixed(1)} m</span></li>`);
+  for (const r of e.reflectors) list.push(`<li><span>Echo at</span><span>${r.m.toFixed(2)} m · +${r.above_floor.toFixed(0)} dB</span></li>`);
+  $('echoList').innerHTML = list.join('') || `<li><span>${e.on ? 'Listening for echoes' : 'Chirp is off'}</span><span>—</span></li>`;
+  $('echoToggle').setAttribute('aria-pressed', e.on); $('echoToggle').textContent = e.on ? 'Chirp on' : 'Chirp off';
+  $('echoStatus').textContent = e.on ? (e.status === 'ok' ? `updated ${hhmmss(e.updated)} · ${Math.round(e.res_m * 100)} cm resolution` : e.status) : 'motion detection keeps running without it';
+  if (e.then) $('echoThenLbl').textContent = Date.now() / 1000 - e.then.ts > 80000 ? '24 h ago' : 'first profile';
+}
+function drawEcho() {
+  const cv = $('echo'); if (!ECHO || !ECHO.static || cv.getBoundingClientRect().width < 50) return;
+  const { ctx, w, h } = fit(cv), e = ECHO, R = e.r, maxM = R[R.length - 1] + e.bin_m / 2;
+  const top = 0, bot = -48, pw = w - 44, ph = h - 18;
+  const X = m => m / maxM * pw, Y = v => (top - Math.max(bot, Math.min(top, v))) / (top - bot) * ph;
+  ctx.clearRect(0, 0, w, h); ctx.font = `10.5px ${C.num}`;
+  ctx.strokeStyle = C['scr-grid']; ctx.fillStyle = C['scr-dim'];
+  for (let v = 0; v >= bot; v -= 12) { ctx.beginPath(); ctx.moveTo(0, Y(v)); ctx.lineTo(pw, Y(v)); ctx.stroke(); ctx.fillText(`${v} dB`, pw + 6, Math.max(10, Y(v) + 4)); }
+  for (let m = 1; m < maxM; m++) { ctx.beginPath(); ctx.moveTo(X(m), 0); ctx.lineTo(X(m), ph); ctx.stroke(); ctx.fillText(`${m} m`, X(m) - 8, h - 3); }
+  ctx.fillStyle = 'rgba(179,190,199,.06)'; ctx.fillRect(0, 0, X(e.near_m), ph);           // hidden by the direct sound
+  const line = (arr, color, width, dash) => { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.beginPath(); arr.forEach((v, i) => { const x = X(R[i]), y = Y(v); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1; };
+  ctx.beginPath(); ctx.moveTo(X(R[0]), ph); e.static.forEach((v, i) => ctx.lineTo(X(R[i]), Y(v))); ctx.lineTo(X(R[R.length - 1]), ph); ctx.closePath();
+  ctx.fillStyle = 'rgba(179,190,199,.16)'; ctx.fill();                                         // the room as a silhouette
+  if (e.then) line(e.then.static, 'rgba(179,190,199,.45)', 1, [4, 3]);
+  line(e.static, C['scr-ink'], 1.2);
+  if (e.live) line(e.live, C.trace, 1.4);
+  ctx.textAlign = 'center';
+  for (const r of e.reflectors) { ctx.fillStyle = C['scr-ink']; ctx.fillText(r.m.toFixed(1), X(r.m), Math.max(10, Y(r.db) - 6)); }
+  if (e.mover_m != null) { const x = X(e.mover_m); ctx.strokeStyle = C.accent; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ph); ctx.stroke(); ctx.lineWidth = 1; ctx.fillStyle = C.accent; ctx.fillText('moving', x, ph - 4); }
+  ctx.textAlign = 'start';
+}
+$('echoToggle').addEventListener('click', async () => {
+  const on = $('echoToggle').getAttribute('aria-pressed') !== 'true';
+  await fetch(`/api/echo/settings?on=${on ? 1 : 0}`, { method: 'POST' });
+  loadEcho().catch(() => {});
+});
+
 let dirty = false;
 function frame() {
   requestAnimationFrame(frame);                    // schedule first: one bad draw must never stop the instrument
@@ -1524,6 +1587,7 @@ async function init() {
   // phones pause background tabs; refill the gap when the page becomes visible again
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { backfill(2).catch(() => {}); refreshSlow(); if (TAB === 'scan') loadScan().catch(() => {}); } });
   refreshSlow(); refreshDay().catch(() => {}); setInterval(refreshSlow, 10000); setInterval(() => { if (TAB === 'live') refreshDay().catch(() => {}); }, 60000);
+  loadEcho().catch(() => {}); setInterval(() => { if (TAB === 'live' && !document.hidden) loadEcho().catch(() => {}); }, 2000);
   setInterval(() => $('clock').textContent = new Date().toLocaleTimeString(), 1000);
   setInterval(() => { if (TAB === 'scan') loadScan().catch(() => {}); if (TAB === 'daily') loadDaily(); }, 30000);
   let sysTick = 0;
