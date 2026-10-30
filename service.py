@@ -25,9 +25,12 @@ import psutil
 import sounddevice as sd
 
 import analysis
+import diagnose
 import echo
 import homeintel
+import patterns
 import pcmon
+import pulse
 import retention
 import sonar as cfg
 
@@ -121,7 +124,7 @@ class Store:
                 CREATE TABLE IF NOT EXISTS echo(ts REAL PRIMARY KEY, bin_m REAL, prof BLOB);
                 CREATE INDEX IF NOT EXISTS ev_start ON events(start);
             """)
-            for col in ("gesture TEXT", "sig BLOB", "artifact TEXT", "range_m REAL"):    # added after the first release
+            for col in ("gesture TEXT", "sig BLOB", "artifact TEXT", "range_m REAL", "kind TEXT", "kind_conf REAL", "kind_why TEXT", "idle_s REAL"):    # added after the first release
                 try:
                     self.db.execute(f"ALTER TABLE events ADD COLUMN {col}")
                 except sqlite3.OperationalError:
@@ -158,6 +161,11 @@ class Store:
             cur = self.db.execute("INSERT INTO events(start,end,peak_db,max_speed,approach_s,recede_s,sim,gesture,sig,artifact,range_m) "
                                   "VALUES (?,?,?,?,?,?,?,?,?,?,?)", ev)
             return cur.lastrowid
+
+    def set_kind(self, eid, kind, conf, why, idle, artifact=None):
+        with self.lock:
+            self.db.execute("UPDATE events SET kind=?, kind_conf=?, kind_why=?, idle_s=COALESCE(?, idle_s), artifact=COALESCE(artifact, ?) WHERE id=?",
+                            (kind, conf, why, idle, artifact, eid))
 
     def echo(self, row):
         with self.lock:
@@ -411,9 +419,13 @@ class Engine(threading.Thread):
             # keep the row (and its fingerprint) but file it as an artifact so it never counts as activity
             artifact = "cpu-spike" if not e["sim"] and now - e["start"] <= SPIKE_MAX_S and e["cpu"] >= BUSY_CPU else None
             gesture = None if artifact else classify_gesture(active, len(active) * HOP / SR)
-            eid = self.store.event((e["start"], now, e["peak"], spd, e["app"], e["rec"], e["sim"], gesture,
-                                    fingerprint(e["rows"]) if e["rows"] else None, artifact,
-                                    float(np.median(list(e["ranges"].values()))) if e["ranges"] else None))
+            sig = fingerprint(e["rows"]) if e["rows"] else None
+            rng = float(np.median(list(e["ranges"].values()))) if e["ranges"] else None
+            eid = self.store.event((e["start"], now, e["peak"], spd, e["app"], e["rec"], e["sim"], gesture, sig, artifact, rng))
+            if not e["sim"]:                       # what caused it: fingerprint + context, off the audio thread
+                ev = {"start": e["start"], "end": now, "speed": spd, "approach": e["app"], "recede": e["rec"],
+                      "range_m": rng, "artifact": artifact}
+                threading.Thread(target=self._diagnose, args=(eid, ev, sig, diagnose.input_idle_s()), daemon=True).start()
             if gesture:
                 self.last_gesture = {"id": eid, "t": now, "gesture": gesture, "sim": bool(e["sim"])}
                 self._gesture_action(gesture, e["sim"])
@@ -434,6 +446,16 @@ class Engine(threading.Thread):
         return {"t": now, "score": score, "peak": peak, "limit": self.limit, "carrier_db": carrier_db,
                 "snr_db": carrier_db - self.carrier_norm, "motion": self.motion, "shift": shift, "speed": speed,
                 "audio": audio, "row": row, "gesture": self.last_gesture if gesture else None}
+
+    def _diagnose(self, eid, ev, sig, idle):
+        try:
+            time.sleep(2)                          # let the audio/pc rows for this second land first
+            f = diagnose.sig_features(sig) if sig else None
+            kind, conf, why = diagnose.diagnose(ev, f, diagnose.context(self.store, ev, idle))
+            # a one-minute machine timer is never activity: file it like the CPU spikes (kept, not counted)
+            self.store.set_kind(eid, kind, conf, why, idle, "periodic" if kind == "machine-timer" else None)
+        except Exception as e:
+            self.store.health("warn", f"diagnosis failed for event {eid}: {e!r}")
 
     def _gesture_action(self, gesture, sim):
         """Optional: a wave toggles media play/pause. Off unless switched on in the dashboard."""
@@ -477,7 +499,7 @@ def api_summary(store, engine):
     now = time.time()
     day0 = time.mktime(time.localtime(now)[:3] + (0, 0, 0, 0, 0, -1))
     # artifacts (audio dropouts under CPU load) stay in the table for audit but never count as activity
-    all_ev = store.q("SELECT start,end,peak_db,max_speed,approach_s,recede_s,sim,id,gesture,sig IS NOT NULL,range_m FROM events "
+    all_ev = store.q("SELECT start,end,peak_db,max_speed,approach_s,recede_s,sim,id,gesture,sig IS NOT NULL,range_m,kind,kind_why FROM events "
                      "WHERE start>? AND artifact IS NULL ORDER BY start", (now - 7 * 86400,))
     artifacts = store.q("SELECT COUNT(*) FROM events WHERE start>? AND artifact IS NOT NULL", (now - 7 * 86400,))[0][0]
     listing = all_ev[-40:][::-1]
@@ -517,7 +539,8 @@ def api_summary(store, engine):
         "last_sample": store.q("SELECT MAX(ts) FROM samples")[0][0],
         "last_report": (store.q("SELECT day, created FROM reports ORDER BY created DESC LIMIT 1") or [[None, None]])[0],
         "events": [{"id": i, "start": s, "end": e, "peak": p, "speed": v, "approach": a, "recede": r, "sim": bool(sm),
-                    "gesture": g, "has_sig": bool(hs), "range_m": rm} for s, e, p, v, a, r, sm, i, g, hs, rm in listing],
+                    "gesture": g, "has_sig": bool(hs), "range_m": rm, "kind": k, "why": kw}
+                   for s, e, p, v, a, r, sm, i, g, hs, rm, k, kw in listing],
         "gestures": gestures, "wave_action": store.setting("wave_action", "off"), "artifacts_7d": artifacts,
         "desk_24h": [[s, e] for s, e in sessions if e >= now - 86400], "day0": day0,
         "at_desk_since": sessions[-1][0] if sessions and now - sessions[-1][1] <= SESSION_GAP_S else None,
@@ -560,6 +583,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
 
     def do_GET(self):
+        global _last_manual
         u = urlparse(self.path); qs = parse_qs(u.query)
         try:
             if u.path == "/":
@@ -590,11 +614,12 @@ class Handler(BaseHTTPRequestHandler):
             elif u.path == "/api/events":               # older motion events, page by page (newest first)
                 before = float(qs.get("before", [str(time.time())])[0])
                 lim = min(int(qs.get("limit", ["40"])[0]), 200)
-                rows = self.store.q("SELECT id,start,end,peak_db,max_speed,approach_s,recede_s,sim,gesture,sig IS NOT NULL,range_m FROM events "
+                rows = self.store.q("SELECT id,start,end,peak_db,max_speed,approach_s,recede_s,sim,gesture,sig IS NOT NULL,range_m,kind,kind_why FROM events "
                                     "WHERE start<? AND artifact IS NULL ORDER BY start DESC LIMIT ?", (before, lim))
                 total = self.store.q("SELECT COUNT(*) FROM events WHERE artifact IS NULL")[0][0]
                 self._json({"total": total, "events": [{"id": i, "start": s, "end": e, "peak": p, "speed": v, "approach": a, "recede": r,
-                            "sim": bool(sm), "gesture": g, "has_sig": bool(hs), "range_m": rm} for i, s, e, p, v, a, r, sm, g, hs, rm in rows]})
+                            "sim": bool(sm), "gesture": g, "has_sig": bool(hs), "range_m": rm, "kind": k, "why": kw}
+                            for i, s, e, p, v, a, r, sm, g, hs, rm, k, kw in rows]})
             elif u.path == "/api/reports":
                 rows = self.store.q("SELECT day, created, model, input_tokens, output_tokens, cost_usd, body FROM reports ORDER BY created DESC LIMIT 120")
                 cleaned = self.store.q("SELECT MAX(ts) FROM health WHERE msg LIKE 'cleanup:%'")[0][0]
@@ -610,8 +635,31 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as e:
                     self.store.health("error", f"analysis {day} failed: {e!r}")
                     self._json({"error": repr(e)})
+            elif u.path == "/api/pulse":                # the 10-minute live notes
+                self._json(self.pulse.feed(min(int(qs.get("limit", ["40"])[0]), 200), float(qs.get("before", ["0"])[0]) or None))
+            elif u.path in ("/api/pulse/run", "/api/notes/run"):     # "write one now" buttons, one per minute at most
+                wait = 60 - (time.time() - _last_manual)
+                if wait > 0:
+                    self._json({"skipped": f"just ran one; try again in {int(wait)} s"}); return
+                _last_manual = time.time()
+                try:
+                    if u.path == "/api/pulse/run":
+                        now = time.time()
+                        r = self.pulse.tick(now - pulse.WINDOW_S, now, force=True)
+                    else:
+                        scope = qs.get("scope", ["day"])[0]
+                        if scope not in ("day", "month", "all"):
+                            self.send_error(400); return
+                        key = qs.get("key", [None])[0] or (time.strftime("%Y-%m-%d") if scope == "day" else None)
+                        r = patterns.write_note(self.store, scope, key)
+                    m = r.get("_meta", {})
+                    if m:
+                        self.store.health("info", f"manual {u.path.split('/')[2]}: {m.get('input_tokens')} in / {m.get('output_tokens')} out, ~Rp{m.get('cost_idr')}")
+                    self._json(r)
+                except Exception as e:
+                    self.store.health("error", f"{u.path} failed: {e!r}")
+                    self._json({"error": repr(e)})
             elif u.path == "/api/analyze_now":           # dashboard "Re-analyze now" button
-                global _last_manual
                 wait = 120 - (time.time() - _last_manual)
                 if wait > 0:
                     self._json({"skipped": f"just ran one; try again in {int(wait)} s"})
@@ -707,6 +755,20 @@ class Handler(BaseHTTPRequestHandler):
             self.store.set_setting("wave_action", v)
             self.store.health("info", f"wave action set to {v}")
             self._json({"wave_action": v})
+        elif u.path == "/api/pulse/settings":
+            changed = {}
+            if qs.get("on", [""])[0] in ("0", "1"):
+                self.store.set_setting("pulse", "on" if qs["on"][0] == "1" else "off"); changed["on"] = qs["on"][0] == "1"
+            if "cap" in qs:
+                try:
+                    cap = float(qs["cap"][0])
+                except ValueError:
+                    self.send_error(400); return
+                if not 0 <= cap <= 20000:
+                    self.send_error(400); return
+                self.store.set_setting("pulse_cap_idr", str(cap)); changed["cap_idr"] = cap
+            self.store.health("info", f"pulse settings: {changed}")
+            self._json(changed)
         elif u.path == "/api/echo/settings":
             v = qs.get("on", [""])[0]
             if v not in ("0", "1"):
@@ -825,11 +887,13 @@ def main():
     engine.echo.start()
     intel = homeintel.HomeIntel(store, engine, mon)
     intel.start()
-    Handler.store, Handler.engine, Handler.mon, Handler.intel = store, engine, mon, intel
+    pl = pulse.Pulse(store, engine, intel)
+    pl.start()
+    Handler.store, Handler.engine, Handler.mon, Handler.intel, Handler.pulse = store, engine, mon, intel, pl
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    threading.Thread(target=daily_reports, args=(store,), daemon=True).start()
+    threading.Thread(target=patterns.scheduler, args=(store,), daemon=True).start()   # day / month / all-time notes
     log.info("dashboard on http://%s:%d", HOST, PORT)
     engine.run()      # WASAPI streams fail to start from a worker thread here, so audio owns the main thread
 

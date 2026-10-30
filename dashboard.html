@@ -238,6 +238,28 @@ dl.areas dt{color:var(--ink-2);font-weight:600;font-stretch:90%;font-size:12.5px
 .nc-row .note-card,.nc-row .rep{padding:14px 4px 18px}
 @media (max-width:640px){.nc-row>summary{grid-template-columns:minmax(0,1fr) auto}.nc-rsum{grid-column:1/-1;grid-row:2}.nc-sum{font-size:16px}}
 .conf-high{color:var(--ok)} .conf-medium{color:var(--warn)} .conf-low{color:var(--ink-2)}
+.notes-seg{margin-top:2px;flex-wrap:wrap}
+.pulse-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:13px;color:var(--ink-2)}
+.pulse-cap input{width:82px;font:13px var(--num);color:var(--ink);background:var(--body-2);border:1px solid var(--edge);border-radius:5px;padding:4px 6px}
+.pl{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--edge)}
+.pl time{font:600 15px var(--num);padding-top:2px}
+.pl time small{display:block;font:11.5px var(--num);color:var(--ink-2);font-weight:400}
+.pl h3{margin:0;font:650 16px/1.35 var(--ui);font-stretch:90%;display:flex;align-items:baseline;gap:8px}
+.pl h3 i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ink-2);transform:translateY(-1px)}
+.pl.mood-calm h3 i{background:var(--ok)} .pl.mood-busy h3 i{background:var(--accent)} .pl.mood-attention h3 i{background:var(--bad)}
+.pl p{margin:4px 0 0;font-size:14px;line-height:1.5;color:var(--ink-2);max-width:80ch}
+.pl .hl{margin-top:8px}
+.pl .meta{font-size:12px;color:var(--ink-2);margin-top:6px}
+.hl .lv-wow span::before{background:var(--accent)} .hl .lv-wow{color:var(--accent-ink)}
+.nc-story{margin:0;font-size:15px;line-height:1.55;max-width:74ch;color:var(--ink)}
+.nc-pat{display:grid;gap:12px 22px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.nc-pat div{border-top:2px solid var(--edge);padding-top:8px}
+.nc-pat b{display:block;font:650 14px var(--ui);font-stretch:88%;margin-bottom:3px}
+.nc-pat p{margin:0;font-size:14px;line-height:1.5}
+.nc-ev{display:block;margin-top:4px;font:12px/1.45 var(--num);color:var(--ink-2)}
+table.diag td{vertical-align:top;white-space:normal}
+table.diag td:first-child{font-weight:600;white-space:nowrap}
+@media (max-width:640px){.pl{grid-template-columns:1fr}}
 .tag{display:inline-block;font-size:12px;border:1px solid var(--edge);border-radius:3px;padding:0 6px;margin:0 4px 2px 0;color:var(--ink-2)}
 
 /* PC / power / network */
@@ -279,7 +301,7 @@ td.hot,dd.hot{color:var(--bad);font-weight:600}
   <span class="tab-sep" aria-hidden="true"></span>
   <button class="tab-btn" role="tab" data-tab="map" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s-5.5-5.2-5.5-9.3a5.5 5.5 0 0 1 11 0C15.5 12.8 10 18 10 18z"/><circle cx="10" cy="8.5" r="2"/></svg>Map</button>
   <button class="tab-btn" role="tab" data-tab="alerts" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 2h-13zM8.5 18h3"/></svg>Alerts</button>
-  <button class="tab-btn" role="tab" data-tab="daily" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="2.5" width="13" height="15" rx="1.5"/><path d="M6.5 7h7M6.5 10h7M6.5 13h4"/></svg>Daily notes</button>
+  <button class="tab-btn" role="tab" data-tab="daily" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="2.5" width="13" height="15" rx="1.5"/><path d="M6.5 7h7M6.5 10h7M6.5 13h4"/></svg>AI notes</button>
 </nav>
 
 <!-- LIVE -->
@@ -591,7 +613,32 @@ td.hot,dd.hot{color:var(--bad);font-weight:600}
 <!-- DAILY -->
 <div class="tab" id="tab-daily" hidden>
   <section>
-    <div class="sh"><h2>Daily notes from Claude Haiku 5.5</h2><p id="dailyCost">—</p></div>
+    <div class="sh"><h2>Notes from Claude Haiku 5.5</h2><p id="notesCost">—</p></div>
+    <div class="seg notes-seg" id="noteScope" role="group" aria-label="Which notes">
+      <button type="button" data-s="pulse" aria-pressed="true">Live · every 10 min</button><button type="button" data-s="day" aria-pressed="false">Daily</button><button type="button" data-s="month" aria-pressed="false">Monthly</button><button type="button" data-s="all" aria-pressed="false">All time</button><button type="button" data-s="legacy" aria-pressed="false">Earlier format</button>
+    </div>
+  </section>
+
+  <section id="pane-pulse">
+    <div class="pulse-bar">
+      <span id="pulseStat" class="n">—</span>
+      <button class="key plain mini" id="btnPulse" type="button">Read the last 10 min now</button>
+      <button class="key plain mini" id="pulseToggle" type="button" aria-pressed="true">Live notes on</button>
+      <label class="pulse-cap">Daily cap Rp <input id="pulseCap" type="number" min="0" max="20000" step="100" inputmode="numeric"></label>
+    </div>
+    <p class="note" id="pulseNote">Every 10 minutes the PC hands Claude everything it logged in that window (sonar events with their diagnosed cause, room loudness, echo, PC sensors, power, network, phone presence, weather) next to what is usual for that hour. Windows where nothing changed are skipped without a call; a quiet day still gets a heartbeat note every 3 hours.</p>
+    <div id="pulseFeed"><div class="empty">Loading…</div></div>
+    <div class="more"><button class="key plain mini" id="pulseMore" type="button">Show older</button><span id="pulseShown"></span></div>
+  </section>
+
+  <section id="pane-deep" hidden>
+    <div class="keys" style="margin:0 0 6px"><button class="key plain" id="btnDeep" type="button">Write it now</button></div>
+    <p class="note" id="deepNote">—</p>
+    <div id="deepBody"></div>
+  </section>
+
+  <section id="pane-legacy" hidden>
+    <div class="sh"><h2>Earlier daily notes</h2><p id="dailyCost">—</p></div>
     <div class="keys" style="margin:4px 0 6px">
       <button class="key plain" id="btnSync" type="button">Sync now</button>
       <button class="key plain" id="btnAnalyze" type="button">Re-analyze last 24 h</button>
@@ -793,7 +840,10 @@ const GNAME = { push: 'Push', pull: 'Pull', 'push-pull': 'Push, pull', 'pull-pus
 // older events the viewer paged in; the 10 s refresh redraws the newest 40 and keeps these below them
 const EV_OLDER = []; let EV_TOTAL = null;
 const dateTime = t => new Date(t * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-const evRow = e => `<tr class="${e.sim ? 'sim' : ''}"><td class="n">${dateTime(e.start)}${e.sim ? ' · test' : ''}</td><td>${e.has_sig ? `<canvas class="fp" data-id="${e.id}" width="48" height="42"></canvas>` : ''}</td><td class="n">${fmtDur(e.end - e.start)}</td><td class="n">${e.speed.toFixed(2)} m/s</td><td>${e.gesture ? GNAME[e.gesture] || esc(e.gesture) : e.approach > e.recede * 2 ? 'toward' : e.recede > e.approach * 2 ? 'away' : 'mixed'}${e.range_m != null ? ` <span class="n" style="color:var(--ink-2)">· ~${e.range_m.toFixed(1)} m</span>` : ''}</td></tr>`;
+const CAUSE = { 'person-desk': 'person at desk', typing: 'typing', 'person-room': 'person in room', 'someone-away': 'someone (you away)',
+  'pet-or-small': 'pet?', faint: 'faint mover', flutter: 'airflow/vibration', insect: 'insect?', sound: 'sharp sound',
+  'machine-timer': 'machine timer', glitch: 'glitch', unexplained: 'unexplained' };
+const evRow = e => `<tr class="${e.sim ? 'sim' : ''}"${e.why ? ` title="${esc(e.why)}"` : ''}><td class="n">${dateTime(e.start)}${e.sim ? ' · test' : ''}</td><td>${e.has_sig ? `<canvas class="fp" data-id="${e.id}" width="48" height="42"></canvas>` : ''}</td><td class="n">${fmtDur(e.end - e.start)}</td><td class="n">${e.speed.toFixed(2)} m/s</td><td>${e.gesture ? GNAME[e.gesture] || esc(e.gesture) : e.approach > e.recede * 2 ? 'toward' : e.recede > e.approach * 2 ? 'away' : 'mixed'}${e.range_m != null ? ` <span class="n" style="color:var(--ink-2)">· ~${e.range_m.toFixed(1)} m</span>` : ''}${e.kind ? `<br><small style="color:var(--ink-2)">${esc(CAUSE[e.kind] || e.kind)}</small>` : ''}</td></tr>`;
 function tables(s) {
   const seen = new Set(s.events.map(e => e.id)), rows = [...s.events, ...EV_OLDER.filter(e => !seen.has(e.id))];
   $('ev').innerHTML = rows.map(evRow).join('');
@@ -1329,7 +1379,7 @@ function showTab(t) {
   try { localStorage.setItem('sonarTab', t); } catch (e) {}
   if (t === 'live') { if (!wf.ready || Math.abs(wf.cv.getBoundingClientRect().width - wf.w) > 1) setupWaterfall(); dirty = true; refreshDay().catch(() => {}); if (window._sum) drawHeat(window._sum); }
   if (t === 'gest') { drawRef(); if (shownGesture) showGesture(shownGesture); }
-  if (t === 'daily') loadDaily();
+  if (t === 'daily') loadNotes();
   if (t === 'scan') loadScan().catch(() => {});
 }
 document.querySelectorAll('[role=tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -1368,7 +1418,7 @@ function redrawAll() {
 // ---- daily notes
 async function loadDaily(rethrow) {
   let r;
-  try { r = await getJSON('/api/reports'); }
+  try { r = await getJSON('/api/reports'); r.reports = r.reports.filter(x => !x.day.includes(':')); }
   catch (e) { $('dailyStatus').textContent = `Could not load notes: ${e.message}`; if (rethrow) throw e; return; }
   $('dailyCost').textContent = `${r.count_all} notes · about Rp${Math.round(r.spent_usd_all * 16500).toLocaleString('id-ID')} spent so far`;
   if (!r.reports.length) {
@@ -1459,6 +1509,103 @@ $('btnAnalyze').addEventListener('click', async () => {
     $('actNote').textContent = r.skipped ? `Not run: ${r.skipped}` : r.error ? `Failed: ${r.error}` : `Done in ${Math.round((Date.now() - t0) / 1000)} s, about Rp${r._meta.cost_idr}.`;
   } catch (e) { $('actNote').textContent = `Failed: ${e.message}`; }
   clearInterval(tick); b.disabled = false; loadDaily();
+});
+
+// ---- notes: live pulse, daily / monthly / all-time deep notes, earlier format
+let NOTE_SCOPE = 'pulse', PULSE = [], PULSE_ALL = false;
+try { NOTE_SCOPE = localStorage.getItem('sonarNoteScope') || 'pulse'; } catch (e) {}
+const AREA2 = { room: 'Room', echo: 'Echo', you: 'You', pc: 'PC', power: 'Power', network: 'Network', outside: 'Outside' };
+const LV_RANK = { warn: 4, wow: 3, watch: 2, info: 1, good: 0 };
+const rp1 = x => x == null ? '—' : `Rp${Number(x).toLocaleString('id-ID', { maximumFractionDigits: 1 })}`;
+function loadNotes() {
+  document.querySelectorAll('#noteScope button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === NOTE_SCOPE));
+  $('pane-pulse').hidden = NOTE_SCOPE !== 'pulse'; $('pane-deep').hidden = !['day', 'month', 'all'].includes(NOTE_SCOPE); $('pane-legacy').hidden = NOTE_SCOPE !== 'legacy';
+  if (NOTE_SCOPE === 'pulse') return loadPulse().catch(e => $('pulseFeed').innerHTML = `<div class="empty">Could not load: ${esc(e.message)}</div>`);
+  if (NOTE_SCOPE === 'legacy') return loadDaily();
+  return loadDeep().catch(e => $('deepBody').innerHTML = `<div class="empty">Could not load: ${esc(e.message)}</div>`);
+}
+document.querySelectorAll('#noteScope button').forEach(b => b.addEventListener('click', () => {
+  NOTE_SCOPE = b.dataset.s; try { localStorage.setItem('sonarNoteScope', NOTE_SCOPE); } catch (e) {} loadNotes();
+}));
+const pulseItem = n => {
+  const m = n._meta || {}, ins = (n.insights || []).slice().sort((a, b) => LV_RANK[b.level] - LV_RANK[a.level]);
+  return `<article class="pl mood-${esc(n.mood)}"><time>${hhmm(n.ts)}<small>${esc(m.window || '')}</small></time><div>
+    <h3><i title="${esc(n.mood)}"></i>${esc(n.headline)}</h3>${n.summary ? `<p>${esc(n.summary)}</p>` : ''}
+    ${ins.length ? `<ul class="hl">${ins.map(i => `<li class="lv-${esc(i.level)}"><span>${AREA2[i.area] || esc(i.area)}</span>${esc(i.text)}</li>`).join('')}</ul>` : ''}
+    <div class="meta">${esc((m.why || []).join(' · '))} · ${(m.input_tokens || 0).toLocaleString()} in / ${(m.output_tokens || 0).toLocaleString()} out · ${rp1(m.cost_idr)}</div></div></article>`;
+};
+async function loadPulse() {
+  const r = await getJSON(`/api/pulse?limit=${PULSE_ALL ? 200 : 30}`);
+  PULSE = r.notes;
+  const st = r.status || {};
+  const stTxt = st.state === 'skipped' ? `last window skipped (${st.why})` : st.state === 'error' ? `last try failed: ${st.why}` : st.state === 'off' ? 'live notes are off' : '';
+  $('pulseStat').textContent = `today ${r.today.calls} notes · ${r.today.skipped} quiet windows skipped · ${rp1(r.today.spent_idr)} of ${rp1(r.cap_idr)}` + (stTxt ? ` · ${stTxt}` : '');
+  $('notesCost').textContent = `live notes so far: ${r.all_time.calls} · ${rp1(r.all_time.spent_idr)}`;
+  $('pulseToggle').setAttribute('aria-pressed', r.on); $('pulseToggle').textContent = r.on ? 'Live notes on' : 'Live notes off';
+  if (document.activeElement !== $('pulseCap')) $('pulseCap').value = r.cap_idr;
+  $('pulseFeed').innerHTML = PULSE.length ? PULSE.map(pulseItem).join('') : '<div class="empty">No live note yet. The first one comes at the next 10-minute mark when something changed, or press "Read the last 10 min now".</div>';
+  $('pulseMore').hidden = PULSE_ALL || PULSE.length < 30; $('pulseShown').textContent = PULSE.length ? `${PULSE.length} shown` : '';
+}
+$('pulseMore').addEventListener('click', () => { PULSE_ALL = true; loadPulse(); });
+$('btnPulse').addEventListener('click', async () => {
+  const b = $('btnPulse'); b.disabled = true; const t0 = Date.now();
+  const tick = setInterval(() => $('pulseNote').textContent = `Claude is reading the last 10 minutes… ${Math.round((Date.now() - t0) / 1000)} s`, 500);
+  try { const r = await getJSON('/api/pulse/run'); $('pulseNote').textContent = r.skipped ? `Not run: ${r.skipped}` : r.error ? `Failed: ${r.error}` : `Done in ${Math.round((Date.now() - t0) / 1000)} s, ${rp1(r._meta && r._meta.cost_idr)}.`; }
+  catch (e) { $('pulseNote').textContent = `Failed: ${e.message}`; }
+  clearInterval(tick); b.disabled = false; loadPulse();
+});
+$('pulseToggle').addEventListener('click', async () => {
+  const on = $('pulseToggle').getAttribute('aria-pressed') !== 'true';
+  await fetch(`/api/pulse/settings?on=${on ? 1 : 0}`, { method: 'POST' }); loadPulse();
+});
+$('pulseCap').addEventListener('change', async () => {
+  const v = Math.max(0, Math.min(20000, Math.round(+$('pulseCap').value || 0)));
+  await fetch(`/api/pulse/settings?cap=${v}`, { method: 'POST' }); $('pulseCap').blur(); loadPulse();
+});
+
+const SCOPE_TXT = { day: ['Daily', 'hour by hour against the same hours of the last 7 days', 'Write today so far'],
+  month: ['Monthly', 'day by day, weekdays against weekends, against last month', 'Update this month'],
+  all: ['All time', 'month by month, the room\'s rhythm by hour, records', 'Update all time'] };
+const deepTitle = rep => {
+  const [scope, key] = rep.day.split(':');
+  if (scope === 'day') { const d = new Date(key + 'T12:00'); return d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); }
+  if (scope === 'month') { const d = new Date(key + '-15T12:00'); return d.toLocaleDateString([], { month: 'long', year: 'numeric' }); }
+  return `Everything up to ${new Date(rep.created * 1000).toLocaleDateString([], { day: 'numeric', month: 'long' })}`;
+};
+const deepCard = rep => {
+  const b = rep.body, m = b._meta || {};
+  if (b.error) return `<article class="note-card"><header><div><h3 class="nc-date">${esc(deepTitle(rep))}</h3></div></header><p class="stale">${esc(b.headline)} (${esc(b.error)}). Press the button above for a new one.</p></article>`;
+  const box = (t, x) => x ? `<section class="nc-area lv-info"><h4><i></i>${t}</h4><p>${esc(x)}</p></section>` : '';
+  return `<article class="note-card">
+    <header><div><h3 class="nc-date">${esc(deepTitle(rep))}</h3><span class="nc-kind">${esc(b.headline)}</span></div>
+      <span class="nc-meta n">written ${new Date(rep.created * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${(m.input_tokens ?? rep.input_tokens).toLocaleString()} in / ${(m.output_tokens ?? rep.output_tokens).toLocaleString()} out · ${rp1(m.cost_idr)}</span></header>
+    <p class="nc-sum">${esc(b.summary)}</p>
+    <div class="nc-block"><h4>The room</h4><p class="nc-story">${esc(b.room_story)}</p></div>
+    ${(b.patterns || []).length ? `<div class="nc-block"><h4>Patterns</h4><div class="nc-pat">${b.patterns.map(x => `<div><b>${esc(x.title)}</b><p>${esc(x.text)}</p><span class="nc-ev">${esc(x.evidence)}</span></div>`).join('')}</div></div>` : ''}
+    ${(b.diagnosis || []).length ? `<div class="nc-block"><h4>What moved the sonar</h4><div class="tbl" style="max-height:none"><table class="diag"><thead><tr><th>Cause</th><th>Events</th><th>Sure?</th><th>Verdict</th></tr></thead><tbody>${b.diagnosis.map(x => `<tr><td>${esc(CAUSE[x.cause] || x.cause)}</td><td class="n">${x.count}</td><td class="conf-${esc(x.confidence)}">${esc(x.confidence)}</td><td>${esc(x.verdict)}<span class="nc-ev">${esc(x.evidence)}</span></td></tr>`).join('')}</tbody></table></div></div>` : ''}
+    ${(b.anomalies || []).length ? `<div class="nc-block"><h4>Odd moments, explained</h4>${b.anomalies.map(x => `<div class="guess"><span class="w">${esc(x.when)}</span><span class="conf-${esc(x.confidence)}">${esc(x.confidence)}</span><span><b style="font-weight:600">${esc(x.what)}</b> ${esc(x.likely)}</span><span class="e">${esc(x.evidence)}</span></div>`).join('')}</div>` : ''}
+    <div class="nc-areas">${box('PC', b.pc)}${box('Power', b.power)}${box('Network', b.network)}${box('Compared', b.compare)}</div>
+    ${(b.tips || []).length ? `<div class="nc-block"><h4>Worth doing</h4><ol class="nc-tips">${b.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>` : ''}
+    <p class="nc-dq"><b>How much to trust this:</b> ${esc(b.data_quality)}</p></article>`;
+};
+async function loadDeep() {
+  const [name, about, btn] = SCOPE_TXT[NOTE_SCOPE];
+  $('btnDeep').textContent = btn;
+  const r = await getJSON('/api/reports');
+  const reps = r.reports.filter(x => x.day.startsWith(NOTE_SCOPE + ':'));
+  const spent = reps.reduce((a, x) => a + (x.cost_usd || 0), 0) * 16500;
+  $('notesCost').textContent = `${name.toLowerCase()} notes: ${reps.length} · ${rp1(Math.round(spent))}`;
+  if (!$('btnDeep').disabled) $('deepNote').textContent = `${name}: ${about}. Written automatically after 06:00 (daily: yesterday; monthly: once a day; all time: weekly), about Rp30–60 each.`;
+  if (!reps.length) { $('deepBody').innerHTML = `<div class="empty">No ${name.toLowerCase()} note yet. Press "${btn}".</div>`; return; }
+  const [latest, ...older] = reps;
+  $('deepBody').innerHTML = deepCard(latest) + (older.length ? `<div class="sh" style="margin-top:28px"><h2>Earlier</h2><p>${older.length} · tap one to open</p></div><div class="nc-list">${older.map(x => `<details class="nc-row"><summary><span class="nc-rdate">${esc(deepTitle(x))}<small>${esc(x.body._meta ? rp1(x.body._meta.cost_idr) : '')}</small></span><span class="nc-rsum">${esc(x.body.headline || '')}</span><span></span></summary>${deepCard(x)}</details>`).join('')}</div>` : '');
+}
+$('btnDeep').addEventListener('click', async () => {
+  const b = $('btnDeep'); b.disabled = true; const t0 = Date.now(), scope = NOTE_SCOPE;
+  const tick = setInterval(() => $('deepNote').textContent = `Claude is reading the ${scope === 'day' ? 'day' : scope === 'month' ? 'month' : 'whole history'}… ${Math.round((Date.now() - t0) / 1000)} s`, 500);
+  try { const r = await getJSON(`/api/notes/run?scope=${scope}`); $('deepNote').textContent = r.skipped ? `Not run: ${r.skipped}` : r.error ? `Failed: ${r.error}` : `Done in ${Math.round((Date.now() - t0) / 1000)} s, ${rp1(r._meta && r._meta.cost_idr)}.`; }
+  catch (e) { $('deepNote').textContent = `Failed: ${e.message}`; }
+  clearInterval(tick); b.disabled = false; if (NOTE_SCOPE === scope) loadDeep();
 });
 
 // ---- odd motion scope
@@ -1589,7 +1736,7 @@ async function init() {
   refreshSlow(); refreshDay().catch(() => {}); setInterval(refreshSlow, 10000); setInterval(() => { if (TAB === 'live') refreshDay().catch(() => {}); }, 60000);
   loadEcho().catch(() => {}); setInterval(() => { if (TAB === 'live' && !document.hidden) loadEcho().catch(() => {}); }, 2000);
   setInterval(() => $('clock').textContent = new Date().toLocaleTimeString(), 1000);
-  setInterval(() => { if (TAB === 'scan') loadScan().catch(() => {}); if (TAB === 'daily') loadDaily(); }, 30000);
+  setInterval(() => { if (TAB === 'scan') loadScan().catch(() => {}); if (TAB === 'daily') loadNotes(); }, 30000);
   let sysTick = 0;
   setInterval(() => { if (!document.hidden) loadSystemTab(++sysTick % 6 === 0); }, 10000);   // numbers every 10 s, charts every minute
   requestAnimationFrame(frame);

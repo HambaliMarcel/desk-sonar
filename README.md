@@ -69,6 +69,18 @@ The other half of a bat's toolkit. On top of the carrier the speaker plays a 20 
 
 Measured 2026-10-30: the chirp adds <0.1 dB to the Doppler bands, the audible bands and the 19.5–20.9 kHz click detector (which now watches only the side below the carrier); Doppler noise score 3.70 dB vs 3.72 dB the day before; simulated wave still detected. Two runs of the same room correlate 0.96. Service CPU ~3.6% of one core with the chirp. One speaker + one mic gives distance only, no direction; the first 30 cm is hidden by the direct sound. Off switch on the dashboard (`settings.echo`).
 
+## What moved the sonar (`diagnose.py`)
+
+Every motion event gets a cause with its evidence (`events.kind`, `kind_conf`, `kind_why`). The fingerprint separates three physical kinds of echo change: a one-sided Doppler shift per frame (a reflector really moving; simulated movement measures ~0.3 on the mirror scale), a mirrored narrow wobble (echo strength modulated but nothing travels: fan/AC airflow, vibration, insect wings) and a broadband splash (an impulsive sound or dropout). Context narrows it: seconds since the last keyboard/mouse input (`GetLastInputInfo`, stored as `idle_s`), the room-loudness jump at that second, phone presence, CPU load, time of day, echo range, and whether events repeat on the same second every minute.
+
+Causes: person-desk, typing, person-room, someone-away, pet-or-small, faint (weak and brief: something small up close or someone far off), flutter, insect, sound, machine-timer, glitch, unexplained. Machine-timer events are filed as `artifact='periodic'` (kept, not counted). History was diagnosed with `diagnose_history.py --apply --redo` (backup `data/sonar-before-diagnose-*.db` first). On 2026-10-30 this found 154 machine-timer events (e.g. 17:22–18:40 a 0.7 s "motion" at :22 of almost every minute, gone after a service restart; source not identified) and showed most "motion" is mirrored flutter (495 of 1063), not movement.
+
+## AI notes (`pulse.py`, `patterns.py`)
+
+* **Live, every 10 min** (`pulse.py`): one compact digest of the window (events with causes, loudness, echo, PC sensors, power, top programs, ping/speed, presence, alerts, weather/air/quakes) next to the usual for that hour over 7 days, plus its own last 3 notes. Windows where nothing changed are skipped without a call (heartbeat every 3 h). Haiku 5.5, thinking off, effort low, instructions cached for 1 h. ~Rp7–12 per note, daily cap `pulse_cap_idr` (default Rp1.500). Table `pulses`.
+* **Daily / Monthly / All time** (`patterns.py`): Python counts first (hour by hour vs the same hours of the last 7 days; day by day with weekday vs weekend and last month; month by month with the room's rhythm per cause by hour and records), then Haiku writes a diagnostic note: room story, patterns, a verdict per cause, odd moments explained, PC/power/network, tips, trust. Auto after 06:00: yesterday's day note, the month-to-date once a day, all time weekly. ~Rp30–50 each. Stored in `reports` as `day:`, `month:`, `all:`.
+* The first-generation daily notes stay under "Earlier format".
+
 ## Results (2026-10-26, nobody in the room)
 
 - Self-test: simulated echoes detected in 196/211 frames (93%), 0/317 false alarms while quiet, including a weaker echo shifted the other way.
