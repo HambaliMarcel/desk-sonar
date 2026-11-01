@@ -114,6 +114,10 @@ textarea,input[type=text],input[type=search],input[type=date],select{width:100%;
 .msg.owner{align-self:flex-end;background:var(--bub-owner);color:var(--bub-owner-ink);border-top-right-radius:4px}
 .msg.follow-up{align-self:flex-end;background:transparent;border:1px dashed var(--edge);border-top-right-radius:4px}
 .msg.ignored{align-self:flex-start;background:transparent;border:1px dashed var(--bad);border-top-left-radius:4px;opacity:.75}
+/* one admin reply goes out as several WhatsApp bubbles: show them the same way, tucked together */
+.msg.cont{margin-top:-7px}
+.msg.admin.cont,.msg.follow-up.cont{border-top-right-radius:12px}
+.msg.prospect.cont,.msg.ignored.cont{border-top-left-radius:12px}
 .note-line{align-self:center;font-size:12px;color:var(--ink-2);text-align:center;max-width:80%}
 .compose{border-top:1px solid var(--edge);padding:10px 12px;flex:none;display:grid;gap:6px}
 .compose .row{display:flex;gap:8px;align-items:flex-end}
@@ -251,8 +255,10 @@ async function api(path, body) {
   return r.json();
 }
 
+let REV = null, LISTSIG = '', CHATSIG = '';
 async function load() {
   DATA = await api('/api/sewa');
+  REV = DATA.rev;
   const s = DATA.settings, L = DATA.leads;
   $('unitName').textContent = DATA.unit.name;
   const cnt = g => L.filter(l => group(l) === g).length;
@@ -275,7 +281,11 @@ function renderList() {
   const q = $('q').value.trim().toLowerCase();
   const L = DATA.leads.filter(l => (FILTER === 'all' || group(l) === FILTER) &&
     (!q || [l.name, l.phone, l.last_text, l.summary].some(x => (x || '').toLowerCase().includes(q))));
-  $('list').innerHTML = L.length ? L.map(l => {
+  // rebuilding 50 rows every refresh made the phone stutter: skip it when nothing in the list changed
+  const sig = SEL + '|' + L.map(l => [l.jid, l.name, l.stage, l.status, l.last_in_ts, l.last_text, l.waiting].join('~')).join('|');
+  if (sig === LISTSIG) return;
+  LISTSIG = sig;
+  $('list').innerHTML =L.length ? L.map(l => {
     const tag = l.status === 'blocked' ? '<span class="pill" style="background:var(--bad)">blokir</span>'
       : DONE.includes(l.status) ? `<span class="pill out">${l.status === 'won' ? 'deal' : 'batal'}</span>`
       : `<span class="pill" style="background:${stageColor(l)}">${STAGE[l.stage][0]}</span>`;
@@ -307,18 +317,26 @@ async function openLead(jid, user) {
   $('hSub').innerHTML = `${l.phone ? `<a href="https://wa.me/${esc(l.phone)}" target="_blank" rel="noopener" class="n">+${esc(l.phone)}</a> · ` : ''}${esc(STATUS[l.status] || '')}`;
   document.querySelectorAll('#hStatus button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === l.status));
   const box = $('msgs'), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-  const label = { prospect: who(l), admin: 'Admin otomatis', owner: 'Kamu', 'follow-up': 'Follow-up otomatis', ignored: who(l) + ' · diabaikan, tidak dibalas' };
-  let lastDay = '', html = '';
-  // the chat with the system events (stage changes, take-overs, recaps) woven in at their time
-  const events = [...DETAIL.msgs.map(m => ({ ...m, k: 'm' })), ...DETAIL.trail.filter(t => t.who !== 'Budi' || !/^kirim pesan/.test(t.what)).map(t => ({ ...t, k: 't' }))]
-    .sort((a, b) => a.ts - b.ts);
-  for (const e of events) {
-    const d = day(e.ts); if (d !== lastDay) { html += `<span class="day">${d}</span>`; lastDay = d; }
-    html += e.k === 'm' ? `<div class="msg ${esc(e.role)}"><div class="meta"><b>${esc(label[e.role] || e.role)}</b><span>${hm(e.ts)}</span></div>${esc(e.text)}</div>`
-      : `<div class="note-line">${hm(e.ts)} · ${esc(e.who)} · ${esc(e.what)}</div>`;
+  const sig = jid + '|' + DETAIL.msgs.length + '|' + (DETAIL.msgs.at(-1)?.ts || 0) + '|' + DETAIL.trail.length + '|' + l.name;
+  if (changed || sig !== CHATSIG) {          // the 4-second refresh leaves an unchanged chat (and its scroll) alone
+    CHATSIG = sig;
+    const label = { prospect: who(l), admin: 'Admin otomatis', owner: 'Kamu', 'follow-up': 'Follow-up otomatis', ignored: who(l) + ' · diabaikan, tidak dibalas' };
+    let lastDay = '', html = '';
+    // the chat with the system events (stage changes, take-overs, recaps) woven in at their time
+    const events = [...DETAIL.msgs.map(m => ({ ...m, k: 'm' })), ...DETAIL.trail.filter(t => t.who !== 'Budi' || !/^kirim pesan/.test(t.what)).map(t => ({ ...t, k: 't' }))]
+      .sort((a, b) => a.ts - b.ts);
+    for (const e of events) {
+      const d = day(e.ts); if (d !== lastDay) { html += `<span class="day">${d}</span>`; lastDay = d; }
+      if (e.k !== 'm') { html += `<div class="note-line">${hm(e.ts)} · ${esc(e.who)} · ${esc(e.what)}</div>`; continue; }
+      // an admin reply is stored as one text but reaches WhatsApp as one bubble per paragraph: show it that way
+      const parts = e.role === 'admin' ? e.text.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean) : [e.text];
+      parts.forEach((p, i) => {
+        html += `<div class="msg ${esc(e.role)}${i ? ' cont' : ''}">${i ? '' : `<div class="meta"><b>${esc(label[e.role] || e.role)}</b><span>${hm(e.ts)}</span></div>`}${esc(p)}</div>`;
+      });
+    }
+    box.innerHTML = html || '<div class="welcome">Belum ada pesan.</div>';
+    if (changed || atEnd) box.scrollTop = box.scrollHeight;
   }
-  box.innerHTML = html || '<div class="welcome">Belum ada pesan.</div>';
-  if (changed || atEnd) box.scrollTop = box.scrollHeight;
   renderSide(l, changed);
 }
 
@@ -425,7 +443,14 @@ $('botToggle').addEventListener('click', async () => {
 });
 try { const t = localStorage.getItem('sonarTheme'); if (t && t !== 'auto') document.documentElement.dataset.theme = t; } catch (e) {}
 load().catch(e => { $('list').innerHTML = `<div class="empty">Gagal memuat: ${esc(e.message)}</div>`; });
-setInterval(() => { if (document.activeElement !== msg || !msg.value) load().catch(() => {}); }, 10000);
+// poll a few bytes; fetch and redraw only when something changed, and never while the tab is in the background
+async function poll() {
+  if (document.hidden || (document.activeElement === msg && msg.value)) return;
+  const r = await api('/api/sewa/rev');
+  if (r.rev !== REV) await load();
+}
+setInterval(() => poll().catch(() => {}), 4000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll().catch(() => {}); });
 </script>
 </body>
 </html>

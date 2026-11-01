@@ -7,6 +7,7 @@ Runs one process with:
 
 Start in the background with:  pythonw service.py
 """
+import gzip
 import json
 import logging
 import logging.handlers
@@ -659,9 +660,13 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def _json(self, obj):
-        body = json.dumps(obj).encode()
+        body = json.dumps(obj, separators=(",", ":")).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json"); self.send_header("Cache-Control", "no-store")
+        # the Sewa page over Tailscale on a phone: 100 KB of chat JSON gzips to ~15 KB
+        if len(body) > 2048 and "gzip" in (self.headers.get("Accept-Encoding") or ""):
+            body = gzip.compress(body, 5)
+            self.send_header("Content-Encoding", "gzip"); self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
 
     def do_GET(self):
@@ -671,6 +676,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path in ("/", "/sewa"):
                 body = (HERE / ("sewa.html" if u.path == "/sewa" else "dashboard.html")).read_bytes()
                 self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")        # a phone otherwise keeps an old page after updates
                 self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
             elif u.path == "/api/summary":
                 s = api_summary(self.store, self.engine)
@@ -810,6 +816,8 @@ class Handler(BaseHTTPRequestHandler):
                             "end": r[0][2], "gesture": r[0][3], "view_hz": VIEW_HZ})
             elif u.path == "/api/sewa":                 # rental admin (Hermes profile `sewa`): leads, settings, trail
                 self._json(sewa.overview())
+            elif u.path == "/api/sewa/rev":             # cheap "did anything change?" for the page's polling
+                self._json({"rev": sewa.revision()})
             elif u.path == "/api/sewa/lead":
                 d = sewa.lead(qs.get("jid", [""])[0])
                 if d is None:

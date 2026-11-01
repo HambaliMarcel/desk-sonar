@@ -47,6 +47,19 @@ def _setting(c, k, default=""):
     return r[0] if r and r[0] is not None else default
 
 
+def revision():
+    """Changes whenever anything the Sewa page shows changes: a message, an event, a lead's stage/status/summary, a
+    setting or a booking. The page polls this (a few bytes) and only reloads the full data when it moves."""
+    with _db() as c:
+        r = c.execute("SELECT (SELECT COALESCE(MAX(rowid),0) FROM msgs), (SELECT COALESCE(MAX(rowid),0) FROM trail), "
+                      "(SELECT COUNT(*) || ':' || COALESCE(SUM(LENGTH(COALESCE(summary,'')) + LENGTH(COALESCE(status,'')) "
+                      "+ LENGTH(COALESCE(stage,'')) + LENGTH(COALESCE(note,'')) + LENGTH(COALESCE(instruction,''))),0) "
+                      "|| ':' || COALESCE(SUM(cost_usd),0) FROM leads), "
+                      "(SELECT COALESCE(GROUP_CONCAT(v, '|'),'') FROM settings), "
+                      "(SELECT COUNT(*) || ':' || COALESCE(MAX(id),0) FROM bookings)").fetchone()
+    return "-".join(str(x) for x in r)
+
+
 def overview():
     with _db() as c:
         rows = c.execute("SELECT l.jid, phone, name, stage, COALESCE(status,'active'), first_ts, last_in_ts, last_out_ts, reported, "
@@ -69,11 +82,12 @@ def overview():
     for r in rows:
         d = dict(zip(keys, r))
         d["info"] = json.loads(d["info"]) if d["info"] else {}
+        d["last_text"] = " ".join((d["last_text"] or "").split())[:160]   # the list shows one line anyway
         d["waiting"] = d["last_role"] == "prospect"            # their message is the newest: someone owes a reply
         if d["status"] == "blocked" and d["blocked_until"] and d["blocked_until"] < time.time():
             d["status"] = "active"                             # the 24 h block ran out; the plugin clears it on their next message
         leads.append(d)
-    return {"unit": UNIT, "settings": settings, "leads": leads, "now": time.time(),
+    return {"unit": UNIT, "settings": settings, "leads": leads, "now": time.time(), "rev": revision(),
             "bookings": [dict(zip(("id", "start", "end", "source", "name", "note", "jid"), b)) for b in bookings],
             "sent": {k: {"n": n, "ok": ok or 0} for k, n, ok in sent},
             "cost_idr": round(sum(l["cost_usd"] or 0 for l in leads) * 16500),
