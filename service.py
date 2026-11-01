@@ -48,6 +48,8 @@ LEARN_S = 6.0
 ENTER_FRAMES, EXIT_FRAMES = 3, 12
 SESSION_GAP_S = 90            # events closer than this belong to one "presence session"
 CARRIER_DROP_DB = 15          # carrier this far below normal = speaker muted/unplugged
+RECAL_DB, RECAL_S = 6, 10     # carrier this far off normal for this long = speaker/mic moved: calibrate again
+MUTED_DB = 30                 # ...unless it's this far below the first calibration (muted, not moved)
 GESTURE_MAX_S = 3.0           # longer events are activity, not gestures
 GLITCH_HOLD_S = (NFFT + cfg.AVG_FRAMES * HOP) / SR + 0.1    # ~0.6 s: FFT window + averaging after a dropout
 FAR_JUMP_DB = 6               # broadband rise that marks a click/dropout
@@ -209,6 +211,7 @@ class Engine(threading.Thread):
         self.status = {"state": "starting", "since": time.time()}
         self.started = time.time()
         self.echo = None                     # echo.Echo, attached in main()
+        self.carrier_first = None            # first calibration this run: the muted-speaker reference
         self._reset()
 
     def _reset(self):
@@ -218,6 +221,11 @@ class Engine(threading.Thread):
         self.fade = 0.0
         self.recent = deque(maxlen=cfg.AVG_FRAMES)
         self.view_recent = deque(maxlen=cfg.AVG_FRAMES)
+        self.cpu_now = 0.0
+        self._learn_again()
+
+    def _learn_again(self):
+        """Forget the calibration and learn the room again (also used when the speaker or mic is moved)."""
         self.learn, self.ref, self.view_ref = [], None, None
         self.score_hist = deque(maxlen=int(120 * SR / HOP))     # ~2 min of quiet scores
         self.limit = None
@@ -227,7 +235,8 @@ class Engine(threading.Thread):
         self.pre_rows = deque(maxlen=ENTER_FRAMES + 3)      # frames just before motion is confirmed
         self.last_glitch, self.glitches, self.low_since = 0.0, 0, None
         self.far_hist, self.far_lim = deque(maxlen=600), None
-        self.cpu_now = 0.0
+        self.carrier_recent = deque(maxlen=int(3 * SR / HOP))    # ~3 s of carrier levels, glitched frames too
+        self.moved_since = None
         self.t0 = time.time()
 
     # audio callbacks ---------------------------------------------------
@@ -322,6 +331,21 @@ class Engine(threading.Thread):
         avg = np.mean(self.recent, axis=0)
         vavg = np.mean(self.view_recent, axis=0)
 
+        # speaker or mic moved: the carrier settles at a new level, and the dropout limits learned at the old
+        # level flag every frame from then on (2026-11-01: 5000 frames dropped until a manual restart).
+        # A level that stays off for RECAL_S is a new setup, so learn it again. CPU dropouts don't shift the
+        # level, and a muted speaker (far below the first calibration) keeps its carrier-low warning instead.
+        self.carrier_recent.append(carrier_db)
+        if self.carrier_norm is not None:
+            level = float(np.median(self.carrier_recent))
+            moved = abs(level - self.carrier_norm) > RECAL_DB and level > self.carrier_first - MUTED_DB
+            self.moved_since = (self.moved_since or time.time()) if moved else None
+            if moved and time.time() - self.moved_since > RECAL_S:
+                self.store.health("info", f"carrier moved {self.carrier_norm:.1f} -> {level:.1f} dB "
+                                          f"(speaker or mic moved?): calibrating again")
+                self._learn_again()
+                return None
+
         # a brief carrier dip is a dropout the driver didn't flag; a long one is a muted speaker (reported below)
         if self.carrier_norm is not None and carrier_db < self.carrier_norm - 8:
             self.low_since = self.low_since or time.time()
@@ -346,7 +370,7 @@ class Engine(threading.Thread):
                 self.store.health("warn", f"audio dropouts (CPU busy?): ignoring affected frames ({self.glitches} so far)")
             return None
 
-        learning = el < 0.8 + LEARN_S
+        learning = el < 0.8 + LEARN_S or len(self.learn) < 20
         if learning:
             self.learn.append((avg, vavg, carrier_db))
             self._set_state("calibrating")
@@ -355,6 +379,8 @@ class Engine(threading.Thread):
             self.ref = np.median([a for a, _, _ in self.learn], axis=0)
             self.view_ref = np.median([v for _, v, _ in self.learn], axis=0)
             self.carrier_norm = float(np.median([c for _, _, c in self.learn]))
+            if self.carrier_first is None:
+                self.carrier_first = self.carrier_norm
             self.store.health("info", f"calibrated: carrier {self.carrier_norm:.1f} dB")
 
         ratio = avg / (self.ref + 1e-18)
