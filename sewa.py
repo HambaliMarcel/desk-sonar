@@ -14,7 +14,7 @@ from pathlib import Path
 DB = Path(r"C:\Users\you\AppData\Local\hermes\profiles\sewa\leads.db")
 BRIDGE = "http://127.0.0.1:3000/send"
 STAGES = ("cold", "warm", "hot")
-STATUSES = ("active", "paused", "won", "lost")
+STATUSES = ("active", "paused", "won", "lost", "blocked")   # blocked = the abuse guard (or Budi/Sari) silenced it
 UNIT = {"name": "Apartemen Arunika Park 1BR Furnished, lantai 17", "where": "Jl. Melati Harapan No. 88, Sukasari, Kota Mandalasari",
         "price": "Rp380 rb/hari · Rp2,5 jt/minggu · Rp5,8 jt/bulan · parkir mobil Rp100 rb",
         "listing": "https://example.com/unit",
@@ -33,7 +33,8 @@ def _db():
         CREATE TABLE IF NOT EXISTS trail(ts REAL, jid TEXT, who TEXT, what TEXT);
     """)
     have = {r[1] for r in c.execute("PRAGMA table_info(leads)")}
-    for col, ddl in (("status", "TEXT DEFAULT 'active'"), ("note", "TEXT"), ("instruction", "TEXT"), ("stage_lock", "INTEGER DEFAULT 0")):
+    for col, ddl in (("status", "TEXT DEFAULT 'active'"), ("note", "TEXT"), ("instruction", "TEXT"), ("stage_lock", "INTEGER DEFAULT 0"),
+                     ("strikes", "INTEGER DEFAULT 0"), ("blocked_until", "REAL"), ("flag_reason", "TEXT"), ("abuse_report_ts", "REAL")):
         if col not in have:
             c.execute(f"ALTER TABLE leads ADD COLUMN {col} {ddl}")
     return c
@@ -50,19 +51,23 @@ def overview():
                          "followup_ts, summary, info, note, instruction, cost_usd, "
                          "(SELECT text FROM msgs m WHERE m.jid=l.jid ORDER BY ts DESC LIMIT 1), "
                          "(SELECT role FROM msgs m WHERE m.jid=l.jid ORDER BY ts DESC LIMIT 1), "
-                         "(SELECT COUNT(*) FROM msgs m WHERE m.jid=l.jid), COALESCE(stage_lock,0) FROM leads l "
+                         "(SELECT COUNT(*) FROM msgs m WHERE m.jid=l.jid), COALESCE(stage_lock,0), COALESCE(strikes,0), "
+                         "blocked_until, flag_reason FROM leads l "
                          "ORDER BY COALESCE(last_in_ts, first_ts) DESC").fetchall()
         settings = {"instruction": _setting(c, "instruction"), "bot_on": _setting(c, "bot_on", "1") == "1"}
         sent = c.execute("SELECT kind, COUNT(*), SUM(ok) FROM sent GROUP BY kind").fetchall()
         trail = c.execute("SELECT t.ts, t.jid, t.who, t.what, l.name, l.phone FROM trail t LEFT JOIN leads l ON l.jid=t.jid "
                           "ORDER BY t.ts DESC LIMIT 60").fetchall()
     keys = ("jid", "phone", "name", "stage", "status", "first_ts", "last_in_ts", "last_out_ts", "reported", "followup_ts",
-            "summary", "info", "note", "instruction", "cost_usd", "last_text", "last_role", "n_msgs", "stage_lock")
+            "summary", "info", "note", "instruction", "cost_usd", "last_text", "last_role", "n_msgs", "stage_lock",
+            "strikes", "blocked_until", "flag_reason")
     leads = []
     for r in rows:
         d = dict(zip(keys, r))
         d["info"] = json.loads(d["info"]) if d["info"] else {}
         d["waiting"] = d["last_role"] == "prospect"            # their message is the newest: someone owes a reply
+        if d["status"] == "blocked" and d["blocked_until"] and d["blocked_until"] < time.time():
+            d["status"] = "active"                             # the 24 h block ran out; the plugin clears it on their next message
         leads.append(d)
     return {"unit": UNIT, "settings": settings, "leads": leads, "now": time.time(),
             "sent": {k: {"n": n, "ok": ok or 0} for k, n, ok in sent},
@@ -97,7 +102,8 @@ def save_settings(body):
 
 def update_lead(body):
     jid = body.get("jid")
-    words = {"active": "dikembalikan ke admin", "paused": "diambil alih Budi (admin diam)", "won": "ditandai DEAL", "lost": "ditandai batal"}
+    words = {"active": "dikembalikan ke admin", "paused": "diambil alih pemilik (admin diam)", "won": "ditandai DEAL",
+             "lost": "ditandai batal", "blocked": "diblokir manual (tidak dibalas, tanpa biaya AI)"}
     with _db() as c:
         if not jid or not c.execute("SELECT 1 FROM leads WHERE jid=?", (jid,)).fetchone():
             return None
@@ -112,6 +118,10 @@ def update_lead(body):
             log(f"tahap diubah manual ke {body['stage'].upper()} (AI tidak mengubahnya lagi)")
         if body.get("status") in STATUSES:
             c.execute("UPDATE leads SET status=? WHERE jid=?", (body["status"], jid))
+            if body["status"] == "blocked":          # a manual block has no end; the guard's own blocks last 24 h
+                c.execute("UPDATE leads SET blocked_until=NULL WHERE jid=?", (jid,))
+            elif body["status"] == "active":         # unblocking also forgives the strikes
+                c.execute("UPDATE leads SET strikes=0, blocked_until=NULL WHERE jid=?", (jid,))
             log(words[body["status"]])
         if "note" in body:
             c.execute("UPDATE leads SET note=? WHERE jid=?", (str(body["note"])[:2000], jid))

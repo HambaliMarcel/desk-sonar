@@ -113,6 +113,7 @@ textarea,input[type=text],input[type=search]{width:100%;font:14px/1.45 var(--ui)
 .msg.admin{align-self:flex-end;background:var(--bub-admin);border:1px solid var(--bub-admin-edge);border-top-right-radius:4px}
 .msg.owner{align-self:flex-end;background:var(--bub-owner);color:var(--bub-owner-ink);border-top-right-radius:4px}
 .msg.follow-up{align-self:flex-end;background:transparent;border:1px dashed var(--edge);border-top-right-radius:4px}
+.msg.ignored{align-self:flex-start;background:transparent;border:1px dashed var(--bad);border-top-left-radius:4px;opacity:.75}
 .note-line{align-self:center;font-size:12px;color:var(--ink-2);text-align:center;max-width:80%}
 .compose{border-top:1px solid var(--edge);padding:10px 12px;flex:none;display:grid;gap:6px}
 .compose .row{display:flex;gap:8px;align-items:flex-end}
@@ -198,7 +199,7 @@ dialog .act{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
       <span class="av sm" id="hAv"></span>
       <div class="who"><b id="hName">—</b><small id="hSub"></small></div>
       <div class="ctl">
-        <span class="seg" id="hStatus" role="group" aria-label="Siapa yang membalas"><button type="button" data-v="active">Admin</button><button type="button" data-v="paused">Saya</button><button type="button" data-v="won">Deal</button><button type="button" data-v="lost">Batal</button></span>
+        <span class="seg" id="hStatus" role="group" aria-label="Siapa yang membalas"><button type="button" data-v="active">Admin</button><button type="button" data-v="paused">Saya</button><button type="button" data-v="won">Deal</button><button type="button" data-v="lost">Batal</button><button type="button" data-v="blocked">Blokir</button></span>
         <button class="btn icon info-toggle" id="infoBtn" type="button" aria-label="Detail lead">ⓘ</button>
       </div>
     </div>
@@ -230,7 +231,8 @@ dialog .act{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const STAGE = { cold: ['Cold', 'var(--cold)'], warm: ['Warm', 'var(--warm)'], hot: ['Hot', 'var(--hot)'] };
-const STATUS = { active: 'admin yang balas', paused: 'kamu yang balas', won: 'deal', lost: 'batal' };
+const STATUS = { active: 'admin yang balas', paused: 'kamu yang balas', won: 'deal', lost: 'batal', blocked: 'diblokir, tidak dibalas' };
+const DONE = ['won', 'lost', 'blocked'];
 let DATA = null, SEL = null, FILTER = 'all', DETAIL = null;
 try { SEL = new URLSearchParams(location.hash.slice(1)).get('lead'); FILTER = localStorage.getItem('sewaFilter') || 'all'; } catch (e) {}
 
@@ -239,8 +241,8 @@ const hm = t => new Date(t * 1000).toLocaleTimeString('id-ID', { hour: '2-digit'
 const when = t => { if (!t) return ''; const d = new Date(t * 1000); return d.toDateString() === new Date().toDateString() ? hm(t) : day(t); };
 const who = l => l.name || (l.phone ? '+' + l.phone : 'Tanpa nama');
 const initials = l => (l.name ? l.name.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('') : (l.phone || '?').slice(-2)).toUpperCase();
-const stageColor = l => ['won', 'lost'].includes(l.status) ? (l.status === 'won' ? 'var(--ok)' : 'var(--ink-2)') : (STAGE[l.stage] || STAGE.cold)[1];
-const group = l => ['won', 'lost'].includes(l.status) ? 'done' : l.stage;
+const stageColor = l => l.status === 'blocked' ? 'var(--bad)' : DONE.includes(l.status) ? (l.status === 'won' ? 'var(--ok)' : 'var(--ink-2)') : (STAGE[l.stage] || STAGE.cold)[1];
+const group = l => DONE.includes(l.status) ? 'done' : l.stage;
 
 async function api(path, body) {
   const r = body ? await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Uranium': '1' }, body: JSON.stringify(body) })
@@ -274,7 +276,8 @@ function renderList() {
   const L = DATA.leads.filter(l => (FILTER === 'all' || group(l) === FILTER) &&
     (!q || [l.name, l.phone, l.last_text, l.summary].some(x => (x || '').toLowerCase().includes(q))));
   $('list').innerHTML = L.length ? L.map(l => {
-    const tag = ['won', 'lost'].includes(l.status) ? `<span class="pill out">${l.status === 'won' ? 'deal' : 'batal'}</span>`
+    const tag = l.status === 'blocked' ? '<span class="pill" style="background:var(--bad)">blokir</span>'
+      : DONE.includes(l.status) ? `<span class="pill out">${l.status === 'won' ? 'deal' : 'batal'}</span>`
       : `<span class="pill" style="background:${stageColor(l)}">${STAGE[l.stage][0]}</span>`;
     const lastBy = { admin: 'Admin: ', owner: 'Kamu: ', 'follow-up': 'Follow-up: ' }[l.last_role] || '';
     return `<button class="item" type="button" data-jid="${esc(l.jid)}" ${l.jid === SEL ? 'aria-current="true"' : ''}>
@@ -304,7 +307,7 @@ async function openLead(jid, user) {
   $('hSub').innerHTML = `${l.phone ? `<a href="https://wa.me/${esc(l.phone)}" target="_blank" rel="noopener" class="n">+${esc(l.phone)}</a> · ` : ''}${esc(STATUS[l.status] || '')}`;
   document.querySelectorAll('#hStatus button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === l.status));
   const box = $('msgs'), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-  const label = { prospect: who(l), admin: 'Admin otomatis', owner: 'Kamu', 'follow-up': 'Follow-up otomatis' };
+  const label = { prospect: who(l), admin: 'Admin otomatis', owner: 'Kamu', 'follow-up': 'Follow-up otomatis', ignored: who(l) + ' · diabaikan, tidak dibalas' };
   let lastDay = '', html = '';
   // the chat with the system events (stage changes, take-overs, recaps) woven in at their time
   const events = [...DETAIL.msgs.map(m => ({ ...m, k: 'm' })), ...DETAIL.trail.filter(t => t.who !== 'Budi' || !/^kirim pesan/.test(t.what)).map(t => ({ ...t, k: 't' }))]
@@ -332,7 +335,7 @@ function renderSide(l, fresh) {
   side.innerHTML = `<div class="sec"><h3>Lead${l.stage_lock ? ' · tahap dikunci manual' : ''}</h3>
       <div class="seg" id="lStage" role="group" aria-label="Tahap" style="margin:0 0 10px">${['cold', 'warm', 'hot'].map(s => `<button type="button" data-v="${s}" aria-pressed="${l.stage === s}">${STAGE[s][0]}</button>`).join('')}</div>
       <p class="sum">${esc(l.summary || 'Belum dinilai: AI menilai setelah admin membalas.')}</p>
-      <dl class="facts">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}<dt>Chat pertama</dt><dd>${day(l.first_ts)} ${hm(l.first_ts)}</dd>${l.reported ? `<dt>Rekap</dt><dd>${esc(l.reported.toUpperCase())} terkirim</dd>` : ''}${l.followup_ts ? `<dt>Follow-up</dt><dd>${day(l.followup_ts)} ${hm(l.followup_ts)}</dd>` : ''}</dl></div>
+      <dl class="facts">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}<dt>Chat pertama</dt><dd>${day(l.first_ts)} ${hm(l.first_ts)}</dd>${l.reported ? `<dt>Rekap</dt><dd>${esc(l.reported.toUpperCase())} terkirim</dd>` : ''}${l.followup_ts ? `<dt>Follow-up</dt><dd>${day(l.followup_ts)} ${hm(l.followup_ts)}</dd>` : ''}${l.strikes ? `<dt>Peringatan</dt><dd style="color:var(--bad)">${l.strikes}× · ${esc(l.flag_reason || '')}${l.status === 'blocked' ? (l.blocked_until ? ` · diblokir sampai ${day(l.blocked_until)} ${hm(l.blocked_until)}` : ' · diblokir manual') : ''}</dd>` : ''}</dl></div>
     <div class="sec"><h3>Arahan untuk admin</h3>
       <label class="lbl" for="lInstr">Khusus chat ini, dibaca di pesan berikutnya</label>
       <textarea id="lInstr" rows="3" placeholder="Contoh: konfirmasi survei Sabtu jam 10, minta nama lengkapnya."></textarea>
