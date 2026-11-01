@@ -36,7 +36,8 @@ def _db():
     """)
     have = {r[1] for r in c.execute("PRAGMA table_info(leads)")}
     for col, ddl in (("status", "TEXT DEFAULT 'active'"), ("note", "TEXT"), ("instruction", "TEXT"), ("stage_lock", "INTEGER DEFAULT 0"),
-                     ("strikes", "INTEGER DEFAULT 0"), ("blocked_until", "REAL"), ("flag_reason", "TEXT"), ("abuse_report_ts", "REAL")):
+                     ("strikes", "INTEGER DEFAULT 0"), ("blocked_until", "REAL"), ("flag_reason", "TEXT"), ("abuse_report_ts", "REAL"),
+                     ("hidden", "INTEGER DEFAULT 0")):          # archived: kept in the database, not shown on the page
         if col not in have:
             c.execute(f"ALTER TABLE leads ADD COLUMN {col} {ddl}")
     return c
@@ -54,7 +55,7 @@ def revision():
         r = c.execute("SELECT (SELECT COALESCE(MAX(rowid),0) FROM msgs), (SELECT COALESCE(MAX(rowid),0) FROM trail), "
                       "(SELECT COUNT(*) || ':' || COALESCE(SUM(LENGTH(COALESCE(summary,'')) + LENGTH(COALESCE(status,'')) "
                       "+ LENGTH(COALESCE(stage,'')) + LENGTH(COALESCE(note,'')) + LENGTH(COALESCE(instruction,''))),0) "
-                      "|| ':' || COALESCE(SUM(cost_usd),0) FROM leads), "
+                      "|| ':' || COALESCE(SUM(cost_usd),0) || ':' || COALESCE(SUM(hidden),0) FROM leads), "
                       "(SELECT COALESCE(GROUP_CONCAT(v, '|'),'') FROM settings), "
                       "(SELECT COUNT(*) || ':' || COALESCE(MAX(id),0) FROM bookings)").fetchone()
     return "-".join(str(x) for x in r)
@@ -67,12 +68,12 @@ def overview():
                          "(SELECT text FROM msgs m WHERE m.jid=l.jid ORDER BY ts DESC LIMIT 1), "
                          "(SELECT role FROM msgs m WHERE m.jid=l.jid ORDER BY ts DESC LIMIT 1), "
                          "(SELECT COUNT(*) FROM msgs m WHERE m.jid=l.jid), COALESCE(stage_lock,0), COALESCE(strikes,0), "
-                         "blocked_until, flag_reason FROM leads l "
+                         "blocked_until, flag_reason FROM leads l WHERE COALESCE(hidden,0)=0 "
                          "ORDER BY COALESCE(last_in_ts, first_ts) DESC").fetchall()
         settings = {"instruction": _setting(c, "instruction"), "bot_on": _setting(c, "bot_on", "1") == "1"}
         sent = c.execute("SELECT kind, COUNT(*), SUM(ok) FROM sent GROUP BY kind").fetchall()
         trail = c.execute("SELECT t.ts, t.jid, t.who, t.what, l.name, l.phone FROM trail t LEFT JOIN leads l ON l.jid=t.jid "
-                          "ORDER BY t.ts DESC LIMIT 60").fetchall()
+                          "WHERE COALESCE(l.hidden,0)=0 ORDER BY t.ts DESC LIMIT 60").fetchall()
         bookings = c.execute("SELECT id, start, end, source, name, note, jid FROM bookings WHERE end>=? ORDER BY start",
                              (time.strftime("%Y-%m-%d", time.localtime(time.time() - 30 * 86400)),)).fetchall()
     keys = ("jid", "phone", "name", "stage", "status", "first_ts", "last_in_ts", "last_out_ts", "reported", "followup_ts",
