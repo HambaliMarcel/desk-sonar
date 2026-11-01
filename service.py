@@ -853,7 +853,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path); qs = parse_qs(u.query)
-        if u.path in ("/api/sewa/settings", "/api/sewa/lead", "/api/sewa/send"):
+        if u.path in ("/api/sewa/settings", "/api/sewa/lead", "/api/sewa/send", "/api/sewa/booking"):
             # a custom header forces a CORS preflight this server never answers, so another site open in the
             # browser can't make the bot message people through these endpoints
             if self.headers.get("X-Uranium") != "1":
@@ -863,7 +863,8 @@ class Handler(BaseHTTPRequestHandler):
                 body = json.loads(self.rfile.read(min(n, 20000)) or b"{}")
             except ValueError:
                 self.send_error(400); return
-            fn = {"/api/sewa/settings": sewa.save_settings, "/api/sewa/lead": sewa.update_lead, "/api/sewa/send": sewa.send_owner}[u.path]
+            fn = {"/api/sewa/settings": sewa.save_settings, "/api/sewa/lead": sewa.update_lead, "/api/sewa/send": sewa.send_owner,
+                  "/api/sewa/booking": sewa.booking}[u.path]
             r = fn(body) if isinstance(body, dict) else None
             if r is None:
                 self.send_error(400); return

@@ -40,7 +40,7 @@ body{margin:0;background:var(--body);color:var(--ink);font:14.5px/1.5 var(--ui);
 .n{font-family:var(--num);font-variant-numeric:tabular-nums}
 a{color:var(--accent-ink);text-underline-offset:3px}
 button{font:inherit;color:inherit}
-textarea,input[type=text],input[type=search]{width:100%;font:14px/1.45 var(--ui);color:var(--ink);background:var(--body);border:1px solid var(--edge);
+textarea,input[type=text],input[type=search],input[type=date],select{width:100%;font:14px/1.45 var(--ui);color:var(--ink);background:var(--body);border:1px solid var(--edge);
   border-radius:8px;padding:8px 10px;caret-color:var(--accent);resize:vertical}
 
 /* top bar */
@@ -324,10 +324,12 @@ async function openLead(jid, user) {
 
 function renderSide(l, fresh) {
   const side = $('side');
+  // the 10-second refresh must not wipe what someone is typing into the side panel (dates, notes)
+  if (!fresh && side.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
   if (!l) {          // no chat open: the unit and everything that happened lately
     const u = DATA.unit;
-    side.innerHTML = `<div class="sec unitbox"><h3>Unit</h3><dl><dt>Unit</dt><dd>${esc(u.name)}</dd><dt>Lokasi</dt><dd>${esc(u.where)}</dd><dt>Harga</dt><dd>${esc(u.price)}</dd><dt>Nomor bot</dt><dd class="n">${esc(u.bot)}</dd><dt>Listing</dt><dd><a href="${esc(u.listing)}" target="_blank" rel="noopener">Mamikos</a></dd></dl></div>` + activity();
-    bindActivity(); return;
+    side.innerHTML = `<div class="sec unitbox"><h3>Unit</h3><dl><dt>Unit</dt><dd>${esc(u.name)}</dd><dt>Lokasi</dt><dd>${esc(u.where)}</dd><dt>Harga</dt><dd>${esc(u.price)}</dd><dt>Nomor bot</dt><dd class="n">${esc(u.bot)}</dd><dt>Listing</dt><dd><a href="${esc(u.listing)}" target="_blank" rel="noopener">Mamikos</a></dd></dl></div>` + bookingsHtml() + activity();
+    bindBookings(); bindActivity(); return;
   }
   const keep = id => (!fresh && document.activeElement === $(id)) ? $(id).value : null;
   const ki = keep('lInstr'), kn = keep('lNote');
@@ -341,11 +343,43 @@ function renderSide(l, fresh) {
       <textarea id="lInstr" rows="3" placeholder="Contoh: konfirmasi survei Sabtu jam 10, minta nama lengkapnya."></textarea>
       <label class="lbl" for="lNote">Catatan saya (tidak dilihat admin)</label>
       <textarea id="lNote" rows="2"></textarea>
-      <div style="margin-top:8px"><button class="btn go" type="button" id="lSave">Simpan</button><span class="saved" id="lSaved"></span></div></div>` + activity(l.jid);
+      <div style="margin-top:8px"><button class="btn go" type="button" id="lSave">Simpan</button><span class="saved" id="lSaved"></span></div></div>` + bookingsHtml(l) + activity(l.jid);
   $('lInstr').value = ki ?? (l.instruction || ''); $('lNote').value = kn ?? (l.note || '');
   document.querySelectorAll('#lStage button').forEach(b => b.addEventListener('click', () => patch({ stage: b.dataset.v })));
   $('lSave').addEventListener('click', async () => { await patch({ instruction: $('lInstr').value, note: $('lNote').value }); $('lSaved').textContent = 'Tersimpan'; });
-  bindActivity();
+  bindBookings(l); bindActivity();
+}
+
+// booked stays: what the admin tells prospects is taken (dates only); Airbnb and other channels go in here too
+const dmy = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}` : '';
+function bookingsHtml(l) {
+  const B = DATA.bookings || [], today = new Date().toISOString().slice(0, 10);
+  return `<div class="sec"><h3>Booking${l ? ' · catat dari chat ini' : ''}</h3>
+    <ul class="feed">${B.length ? B.map(b => `<li style="grid-template-columns:1fr auto"><div><b class="n">${dmy(b.start)} → ${dmy(b.end)}</b>
+      <div class="what">${esc(b.source)}${b.name ? ' · ' + esc(b.name) : ''}${b.note ? ' · ' + esc(b.note) : ''}${b.end < today ? ' · selesai' : ''}</div></div>
+      <button class="btn icon" type="button" data-del="${b.id}" aria-label="Hapus booking">✕</button></li>`).join('')
+      : '<li class="what" style="display:block">Belum ada. Catat juga yang dari Airbnb supaya admin nggak nawarin tanggal yang udah kepesen.</li>'}</ul>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px">
+      <label class="lbl" style="margin:0">Check-in<input type="date" id="bS" class="n" style="width:100%"></label>
+      <label class="lbl" style="margin:0">Check-out<input type="date" id="bE" class="n" style="width:100%"></label>
+      <select id="bSrc" style="grid-column:1/-1"><option value="${l ? 'chat WA' : 'Airbnb'}">${l ? 'Dari chat ini' : 'Airbnb'}</option><option>Airbnb</option><option>Mamikos</option><option>chat WA</option><option>lain</option></select>
+      <input type="text" id="bNote" placeholder="Catatan (opsional)" style="grid-column:1/-1">
+    </div>
+    <div style="margin-top:8px"><button class="btn go" type="button" id="bAdd">Catat booking</button><span class="saved" id="bSaved"></span></div></div>`;
+}
+function bindBookings(l) {
+  document.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
+    if (!confirm('Hapus booking ini?')) return;
+    await api('/api/sewa/booking', { action: 'delete', id: +b.dataset.del }); await load();
+  }));
+  $('bAdd')?.addEventListener('click', async () => {
+    const s = $('bS').value, e = $('bE').value;
+    if (!s || !e || e < s) { $('bSaved').textContent = 'Isi tanggal check-in dan check-out'; return; }
+    const r = await api('/api/sewa/booking', { action: 'add', start: s, end: e, source: $('bSrc').value, note: $('bNote').value,
+      name: l ? who(l) : '', jid: l ? l.jid : null });
+    $('bSaved').textContent = r.clash && r.clash.length ? 'Tercatat, tapi bentrok dengan: ' + r.clash.join(', ') : 'Tercatat';
+    await load();
+  });
 }
 
 function activity(jid) {

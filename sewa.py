@@ -16,7 +16,7 @@ BRIDGE = "http://127.0.0.1:3000/send"
 STAGES = ("cold", "warm", "hot")
 STATUSES = ("active", "paused", "won", "lost", "blocked")   # blocked = the abuse guard (or Budi/Sari) silenced it
 UNIT = {"name": "Apartemen Arunika Park 1BR Furnished, lantai 17", "where": "Jl. Melati Harapan No. 88, Sukasari, Kota Mandalasari",
-        "price": "Rp380 rb/hari · Rp2,5 jt/minggu · Rp5,8 jt/bulan · parkir mobil Rp100 rb",
+        "price": "Rp380 rb/hari · Rp2,5 jt/minggu · Rp5,8 jt/bulan",
         "listing": "https://example.com/unit",
         "bot": "6281200000003"}
 
@@ -31,6 +31,8 @@ def _db():
         CREATE TABLE IF NOT EXISTS sent(ts REAL, jid TEXT, kind TEXT, ok INTEGER, err TEXT);
         CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
         CREATE TABLE IF NOT EXISTS trail(ts REAL, jid TEXT, who TEXT, what TEXT);
+        CREATE TABLE IF NOT EXISTS bookings(id INTEGER PRIMARY KEY, start TEXT, end TEXT, source TEXT, name TEXT,
+            note TEXT, jid TEXT, created REAL);
     """)
     have = {r[1] for r in c.execute("PRAGMA table_info(leads)")}
     for col, ddl in (("status", "TEXT DEFAULT 'active'"), ("note", "TEXT"), ("instruction", "TEXT"), ("stage_lock", "INTEGER DEFAULT 0"),
@@ -58,6 +60,8 @@ def overview():
         sent = c.execute("SELECT kind, COUNT(*), SUM(ok) FROM sent GROUP BY kind").fetchall()
         trail = c.execute("SELECT t.ts, t.jid, t.who, t.what, l.name, l.phone FROM trail t LEFT JOIN leads l ON l.jid=t.jid "
                           "ORDER BY t.ts DESC LIMIT 60").fetchall()
+        bookings = c.execute("SELECT id, start, end, source, name, note, jid FROM bookings WHERE end>=? ORDER BY start",
+                             (time.strftime("%Y-%m-%d", time.localtime(time.time() - 30 * 86400)),)).fetchall()
     keys = ("jid", "phone", "name", "stage", "status", "first_ts", "last_in_ts", "last_out_ts", "reported", "followup_ts",
             "summary", "info", "note", "instruction", "cost_usd", "last_text", "last_role", "n_msgs", "stage_lock",
             "strikes", "blocked_until", "flag_reason")
@@ -70,6 +74,7 @@ def overview():
             d["status"] = "active"                             # the 24 h block ran out; the plugin clears it on their next message
         leads.append(d)
     return {"unit": UNIT, "settings": settings, "leads": leads, "now": time.time(),
+            "bookings": [dict(zip(("id", "start", "end", "source", "name", "note", "jid"), b)) for b in bookings],
             "sent": {k: {"n": n, "ok": ok or 0} for k, n, ok in sent},
             "cost_idr": round(sum(l["cost_usd"] or 0 for l in leads) * 16500),
             "trail": [{"ts": t, "jid": j, "who": w, "what": x, "name": n, "phone": p} for t, j, w, x, n, p in trail]}
@@ -133,6 +138,32 @@ def update_lead(body):
         if "name" in body:
             c.execute("UPDATE leads SET name=? WHERE jid=?", (str(body["name"])[:80], jid))
     return {"ok": True}
+
+
+def booking(body):
+    """Add or remove a booked stay. The admin reads these (dates only) to tell prospects what is taken."""
+    import datetime as dt
+    with _db() as c:
+        if body.get("action") == "delete":
+            r = c.execute("SELECT start, end, source FROM bookings WHERE id=?", (int(body.get("id") or 0),)).fetchone()
+            if not r:
+                return None
+            c.execute("DELETE FROM bookings WHERE id=?", (int(body["id"]),))
+            c.execute("INSERT INTO trail VALUES (?,?,?,?)", (time.time(), "", "Pemilik", f"booking {r[0]} s/d {r[1]} ({r[2]}) dihapus"))
+            return {"ok": True}
+        try:
+            s, e = dt.date.fromisoformat(str(body.get("start"))), dt.date.fromisoformat(str(body.get("end")))
+        except ValueError:
+            return None
+        if e < s:
+            return None
+        src = str(body.get("source") or "lain")[:30]
+        jid = body.get("jid") or None
+        clash = c.execute("SELECT start, end, source FROM bookings WHERE start<? AND end>?", (e.isoformat(), s.isoformat())).fetchall()
+        c.execute("INSERT INTO bookings(start, end, source, name, note, jid, created) VALUES (?,?,?,?,?,?,?)",
+                  (s.isoformat(), e.isoformat(), src, str(body.get("name") or "")[:80], str(body.get("note") or "")[:300], jid, time.time()))
+        c.execute("INSERT INTO trail VALUES (?,?,?,?)", (time.time(), jid or "", "Pemilik", f"booking {s} s/d {e} dicatat ({src})"))
+    return {"ok": True, "clash": [f"{a} s/d {b} ({x})" for a, b, x in clash]}
 
 
 def send_owner(body):
