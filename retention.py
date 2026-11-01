@@ -4,6 +4,7 @@
   * Older detail is rolled up into per-minute tables (`*_min`) that are never deleted, then the raw rows go.
   * Events, odd motion, health log, AI notes, speed tests, weather and settings are small and never deleted.
   * A full copy of the database is saved every BACKUP_EVERY_DAYS into data/backups (newest BACKUPS_KEPT kept).
+  * The rental leads database (Hermes profile `sewa`) is copied there daily (newest LEADS_KEPT kept).
 
 Runs in its own thread inside service.py, once an hour.
 """
@@ -14,6 +15,7 @@ from pathlib import Path
 
 RAW_DAYS = 30
 BACKUP_EVERY_DAYS, BACKUPS_KEPT = 7, 2
+LEADS_KEPT = 14              # daily copies of the rental leads database (see backup_leads)
 
 ROLLUPS = {   # raw table -> (rollup table definition, insert-select over rows older than the cut)
     "samples": ("samples_min(ts INTEGER PRIMARY KEY, n INTEGER, motion_s INTEGER, score REAL, peak REAL, carrier_db REAL)",
@@ -52,6 +54,7 @@ class Retention(threading.Thread):
             try:
                 self.roll()
                 self.backup()
+                self.backup_leads()
             except Exception as e:
                 self.store.health("warn", f"retention: {e!r}")
             time.sleep(3600)
@@ -87,3 +90,22 @@ class Retention(threading.Thread):
         for f in sorted(folder.glob("sonar-*.db"))[:-BACKUPS_KEPT]:
             f.unlink()
         self.store.health("info", f"weekly backup saved: backups/{dst_path.name} ({dst_path.stat().st_size / 1e6:.0f} MB)")
+
+    def backup_leads(self):
+        """The rental leads (Hermes profile `sewa`, managed from the Sewa page) are a few hundred KB and are
+        customer conversations, so they get a daily copy here, two weeks kept."""
+        import sewa
+        if not sewa.DB.exists():
+            return
+        folder = self.db_path.parent / "backups"
+        folder.mkdir(exist_ok=True)
+        old = sorted(folder.glob("leads-*.db"))
+        if old and time.time() - old[-1].stat().st_mtime < 86400:
+            return
+        dst_path = folder / f"leads-{time.strftime('%Y%m%d-%H%M')}.db"
+        src, dst = sqlite3.connect(sewa.DB, timeout=30), sqlite3.connect(dst_path)
+        src.backup(dst)
+        dst.close(); src.close()
+        for f in sorted(folder.glob("leads-*.db"))[:-LEADS_KEPT]:
+            f.unlink()
+        self.store.health("info", f"daily leads backup saved: backups/{dst_path.name}")

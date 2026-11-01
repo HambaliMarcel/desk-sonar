@@ -33,7 +33,7 @@ def _db():
         CREATE TABLE IF NOT EXISTS trail(ts REAL, jid TEXT, who TEXT, what TEXT);
     """)
     have = {r[1] for r in c.execute("PRAGMA table_info(leads)")}
-    for col, ddl in (("status", "TEXT DEFAULT 'active'"), ("note", "TEXT"), ("instruction", "TEXT")):
+    for col, ddl in (("status", "TEXT DEFAULT 'active'"), ("note", "TEXT"), ("instruction", "TEXT"), ("stage_lock", "INTEGER DEFAULT 0")):
         if col not in have:
             c.execute(f"ALTER TABLE leads ADD COLUMN {col} {ddl}")
     return c
@@ -50,14 +50,14 @@ def overview():
                          "followup_ts, summary, info, note, instruction, cost_usd, "
                          "(SELECT text FROM msgs m WHERE m.jid=l.jid ORDER BY ts DESC LIMIT 1), "
                          "(SELECT role FROM msgs m WHERE m.jid=l.jid ORDER BY ts DESC LIMIT 1), "
-                         "(SELECT COUNT(*) FROM msgs m WHERE m.jid=l.jid) FROM leads l "
+                         "(SELECT COUNT(*) FROM msgs m WHERE m.jid=l.jid), COALESCE(stage_lock,0) FROM leads l "
                          "ORDER BY COALESCE(last_in_ts, first_ts) DESC").fetchall()
         settings = {"instruction": _setting(c, "instruction"), "bot_on": _setting(c, "bot_on", "1") == "1"}
         sent = c.execute("SELECT kind, COUNT(*), SUM(ok) FROM sent GROUP BY kind").fetchall()
         trail = c.execute("SELECT t.ts, t.jid, t.who, t.what, l.name, l.phone FROM trail t LEFT JOIN leads l ON l.jid=t.jid "
                           "ORDER BY t.ts DESC LIMIT 60").fetchall()
     keys = ("jid", "phone", "name", "stage", "status", "first_ts", "last_in_ts", "last_out_ts", "reported", "followup_ts",
-            "summary", "info", "note", "instruction", "cost_usd", "last_text", "last_role", "n_msgs")
+            "summary", "info", "note", "instruction", "cost_usd", "last_text", "last_role", "n_msgs", "stage_lock")
     leads = []
     for r in rows:
         d = dict(zip(keys, r))
@@ -108,8 +108,8 @@ def update_lead(body):
         if "instruction" in body and str(body["instruction"])[:1000].strip() == old_instr:
             body = {k: v for k, v in body.items() if k != "instruction"}
         if body.get("stage") in STAGES:
-            c.execute("UPDATE leads SET stage=?, stage_ts=? WHERE jid=?", (body["stage"], time.time(), jid))
-            log(f"tahap diubah manual ke {body['stage'].upper()}")
+            c.execute("UPDATE leads SET stage=?, stage_ts=?, stage_lock=1 WHERE jid=?", (body["stage"], time.time(), jid))
+            log(f"tahap diubah manual ke {body['stage'].upper()} (AI tidak mengubahnya lagi)")
         if body.get("status") in STATUSES:
             c.execute("UPDATE leads SET status=? WHERE jid=?", (body["status"], jid))
             log(words[body["status"]])

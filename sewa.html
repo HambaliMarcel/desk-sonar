@@ -329,7 +329,7 @@ function renderSide(l, fresh) {
   const keep = id => (!fresh && document.activeElement === $(id)) ? $(id).value : null;
   const ki = keep('lInstr'), kn = keep('lNote');
   const i = l.info || {}, rows = [['Kebutuhan', i.needs], ['Durasi', i.duration], ['Masuk', i.move_in], ['Orang', i.people], ['Survei', i.survey], ['Harga/nego', i.price_talk], ['Langkah', i.next_step]].filter(r => r[1]);
-  side.innerHTML = `<div class="sec"><h3>Lead</h3>
+  side.innerHTML = `<div class="sec"><h3>Lead${l.stage_lock ? ' · tahap dikunci manual' : ''}</h3>
       <div class="seg" id="lStage" role="group" aria-label="Tahap" style="margin:0 0 10px">${['cold', 'warm', 'hot'].map(s => `<button type="button" data-v="${s}" aria-pressed="${l.stage === s}">${STAGE[s][0]}</button>`).join('')}</div>
       <p class="sum">${esc(l.summary || 'Belum dinilai: AI menilai setelah admin membalas.')}</p>
       <dl class="facts">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}<dt>Chat pertama</dt><dd>${day(l.first_ts)} ${hm(l.first_ts)}</dd>${l.reported ? `<dt>Rekap</dt><dd>${esc(l.reported.toUpperCase())} terkirim</dd>` : ''}${l.followup_ts ? `<dt>Follow-up</dt><dd>${day(l.followup_ts)} ${hm(l.followup_ts)}</dd>` : ''}</dl></div>
