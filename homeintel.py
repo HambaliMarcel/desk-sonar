@@ -87,12 +87,16 @@ class HomeIntel:
         out = subprocess.run(["tailscale", "status", "--json"], capture_output=True, text=True, timeout=20, creationflags=NO_WINDOW).stdout
         st = json.loads(out)
         lan = ipaddress.ip_network(self.mon.gateway + "/24", strict=False)
+        # the house's public address: a phone on a Wi-Fi behind the same internet line (another router or AP with its
+        # own subnet) shows up with it instead of a 192.168.1.x address
+        home_pub = {a.rsplit(":", 1)[0].strip("[]") for a in ((st.get("Self") or {}).get("Addrs") or [])}
+        home_pub = {a for a in home_pub if _public(a)}
         peers = []
         for p in (st.get("Peer") or {}).values():
             addrs = [a.rsplit(":", 1)[0].strip("[]") for a in (p.get("Addrs") or []) + ([p["CurAddr"]] if p.get("CurAddr") else [])]
-            on_lan = any(_in(a, lan) for a in addrs)
+            on_lan = any(_in(a, lan) or a in home_pub for a in addrs)
             peers.append({"name": p.get("HostName"), "os": p.get("OS"), "online": bool(p.get("Online")), "on_lan": on_lan,
-                          "last_seen": p.get("LastSeen")})
+                          "addrs": len(addrs), "last_seen": p.get("LastSeen")})
         self.presence["peers"] = peers
         dev = self.store.setting("presence_device")
         if not dev:                                       # default: the most recently seen phone
@@ -101,12 +105,14 @@ class HomeIntel:
             if dev:
                 self.store.set_setting("presence_device", dev)
         me = next((p for p in peers if p["name"] == dev), None)
-        if me and me["online"]:
+        if me and me["online"] and me["addrs"]:
             state = "home" if me["on_lan"] else "away"
             self.presence.update(seen=time.time(), asleep=False)
             self.store.set_setting("presence_seen", str(time.time()))      # survives restarts
         elif dev == self.presence["device"] and self.presence["state"] in ("home", "away") and time.time() - self.presence.get("seen", 0) < STALE_S:
-            # iPhones drop off Tailscale when idle; that says nothing about where they are, so keep the last place
+            # iPhones drop off Tailscale when idle, and an idle one that is still online only talks through the DERP
+            # relay with no endpoints listed (2026-11-01: that read as "away" while the owner sat at the desk). Neither
+            # says where the phone is, so keep the last place it was actually seen.
             state = self.presence["state"]
             self.presence["asleep"] = True
         else:
@@ -247,6 +253,13 @@ class HomeIntel:
 def _in(addr, net):
     try:
         return ipaddress.ip_address(addr) in net
+    except ValueError:
+        return False
+
+
+def _public(addr):
+    try:
+        return ipaddress.ip_address(addr).is_global
     except ValueError:
         return False
 
