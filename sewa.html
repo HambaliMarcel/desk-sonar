@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sewa · Uranium</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Same bench as the Uranium dashboard: warm enclosure, soft keys, dark glass for the live chat.
+   Funnel colours: cold = slate, warm = amber, hot = the orange lamp, done = green. */
+:root{
+  --body:#d9d5cc; --body-2:#cdc8be; --edge:#b4ad9f; --hi:rgba(255,255,255,.55);
+  --ink:#1c1e21; --ink-2:#4f5257; --accent:#d4541b; --accent-ink:#9c3a0d;
+  --scr:#0c0f12; --scr-2:#141a20; --scr-ink:#c9d2d9; --scr-dim:#7b8792;
+  --cold:#5f7486; --warm:#b5841a; --hot:#d4541b; --ok:#2f8a55; --bad:#b8352f;
+  --ui:"Archivo",system-ui,sans-serif; --num:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --body:#222428; --body-2:#1b1d20; --edge:#363a3f; --hi:rgba(255,255,255,.04);
+  --ink:#e6e2da; --ink-2:#a9a59d; --accent:#ef6a2c; --accent-ink:#f39060;
+  --scr:#090b0d; --scr-2:#11161b; --cold:#8aa1b4; --warm:#e0b54e; --hot:#ef6a2c; --ok:#5fc48a; --bad:#ec6a62; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --body:#222428; --body-2:#1b1d20; --edge:#363a3f; --hi:rgba(255,255,255,.04);
+  --ink:#e6e2da; --ink-2:#a9a59d; --accent:#ef6a2c; --accent-ink:#f39060;
+  --scr:#090b0d; --scr-2:#11161b; --cold:#8aa1b4; --warm:#e0b54e; --hot:#ef6a2c; --ok:#5fc48a; --bad:#ec6a62; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--body)}
+body{margin:0;background:var(--body);color:var(--ink);font:15px/1.5 var(--ui);font-stretch:96%;
+  padding:16px max(16px,env(safe-area-inset-right)) 48px max(16px,env(safe-area-inset-left));-webkit-font-smoothing:antialiased}
+::selection{background:var(--accent);color:#fff}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1320px;margin:0 auto}
+.n{font-family:var(--num);font-variant-numeric:tabular-nums}
+a{color:var(--accent-ink);text-underline-offset:3px}
+h2{font:650 16px var(--ui);font-stretch:88%;margin:0;letter-spacing:-.005em}
+.sub{font-size:13px;color:var(--ink-2)}
+
+.plate{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:4px 0 16px;border-bottom:1px solid var(--edge);margin-bottom:20px}
+.plate .back{font-size:13px;color:var(--ink-2);text-decoration:none}
+.plate .back:hover{color:var(--ink)}
+.plate h1{font:700 22px/1 var(--ui);font-stretch:80%;letter-spacing:-.01em;margin:0}
+.plate .right{margin-left:auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.lamp{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.lamp i{width:11px;height:11px;border-radius:50%;background:#6b6f74;box-shadow:inset 0 -1px 2px rgba(0,0,0,.4)}
+.lamp[data-on="1"] i{background:#3aa66a}
+.lamp[data-on="0"] i{background:var(--bad)}
+
+.key{appearance:none;font:600 13.5px var(--ui);font-stretch:90%;color:var(--ink);cursor:pointer;
+  background:linear-gradient(var(--hi),transparent 60%),var(--body-2);border:1px solid var(--edge);border-radius:5px;
+  padding:7px 13px;display:inline-flex;align-items:center;gap:8px;
+  box-shadow:0 1px 1px rgba(0,0,0,.12),0 2px 5px -2px rgba(0,0,0,.18);transition:transform .08s}
+.key:active{transform:translateY(1px)}
+.key[disabled]{opacity:.55;cursor:progress}
+.key.go{background:var(--ink);color:var(--body);border-color:var(--ink)}
+.key.mini{padding:4px 10px;font-size:12.5px}
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:6px;overflow:hidden;background:var(--body-2);flex-wrap:wrap}
+.seg button{appearance:none;border:0;background:none;font:600 12.5px var(--ui);font-stretch:90%;color:var(--ink-2);padding:5px 11px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--edge)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--body)}
+textarea,input[type=text]{width:100%;font:14px/1.45 var(--ui);color:var(--ink);background:var(--body-2);border:1px solid var(--edge);
+  border-radius:5px;padding:8px 10px;caret-color:var(--accent);resize:vertical}
+label.f{display:grid;gap:5px;font-size:13px;color:var(--ink-2)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.saved{font-size:12.5px;color:var(--ok)}
+
+.top{display:grid;gap:22px;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);margin-bottom:26px}
+.unit dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:8px 0 0;font-size:14px}
+.unit dt{color:var(--ink-2)}
+.unit dd{margin:0}
+.stats{display:flex;gap:22px;flex-wrap:wrap;margin-top:12px}
+.stats b{display:block;font:600 22px/1.1 var(--num)}
+.stats span{font-size:12.5px;color:var(--ink-2)}
+
+.board{display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:28px}
+.col{background:color-mix(in srgb,var(--body-2) 60%,transparent);border:1px solid var(--edge);border-radius:8px;padding:10px;min-height:120px}
+.col header{display:flex;align-items:baseline;gap:8px;margin:0 2px 8px;font:650 13px var(--ui);font-stretch:88%;text-transform:uppercase;letter-spacing:.04em}
+.col header i{width:9px;height:9px;border-radius:50%;flex:none;align-self:center}
+.col header .n{margin-left:auto;font-weight:500;color:var(--ink-2)}
+.col .hint{font-size:12px;color:var(--ink-2);margin:-4px 2px 8px}
+.card{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;background:var(--body);border:1px solid var(--edge);
+  border-left:3px solid var(--c,var(--edge));border-radius:6px;padding:9px 10px;margin-bottom:8px}
+.card:hover{border-color:var(--ink-2)}
+.card[aria-current="true"]{outline:2px solid var(--accent);outline-offset:1px}
+.card .who{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:14px}
+.card .who .n{font-weight:400;font-size:12px;color:var(--ink-2);white-space:nowrap}
+.card p{margin:4px 0 0;font-size:13px;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.badge{font-size:11.5px;border:1px solid var(--edge);border-radius:3px;padding:0 5px;color:var(--ink-2)}
+.badge.wait{border-color:var(--hot);color:var(--accent-ink)}
+.badge.me{border-color:var(--warm)}
+.empty{color:var(--ink-2);font-size:13px;padding:8px 2px}
+
+.detail{display:grid;gap:22px;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);margin-bottom:28px}
+.detail[hidden]{display:none}
+.panel{display:grid;gap:14px;align-content:start}
+.panel .head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.panel .head h2{font-size:19px}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:14px;margin:0}
+.facts dt{color:var(--ink-2)}
+.facts dd{margin:0}
+.summary{font-size:14px;margin:0;padding:10px 12px;border-left:3px solid var(--edge);background:color-mix(in srgb,var(--body-2) 50%,transparent)}
+
+.chat{background:var(--scr);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;max-height:560px;overflow:auto;color:var(--scr-ink)}
+.msg{max-width:84%;padding:7px 10px;border-radius:9px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}
+.msg small{display:block;font:11px var(--num);color:var(--scr-dim);margin-bottom:2px}
+.msg.prospect{align-self:flex-start;background:var(--scr-2);border:1px solid #232c35}
+.msg.admin{align-self:flex-end;background:#16302a;border:1px solid #1f4a3d}
+.msg.owner{align-self:flex-end;background:#3a2414;border:1px solid #6b3a17}
+.msg.follow-up{align-self:flex-end;background:transparent;border:1px dashed #3d4954}
+.compose{display:grid;gap:8px}
+.trail{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:13px}
+.trail li{display:grid;grid-template-columns:96px 70px 1fr;gap:8px;padding:4px 0;border-bottom:1px solid color-mix(in srgb,var(--edge) 60%,transparent)}
+.trail .n{color:var(--ink-2);font-size:12px}
+.trail .who{font-weight:600}
+.alltrail li{grid-template-columns:96px 70px 150px 1fr}
+
+@media (max-width:980px){.top,.detail{grid-template-columns:1fr}.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.board{grid-template-columns:1fr}.alltrail li{grid-template-columns:80px 1fr}.alltrail li .who,.alltrail li .lead{display:none}
+  .trail li{grid-template-columns:80px 1fr}.trail li .who{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="plate">
+    <a class="back" href="/">← Uranium</a>
+    <h1>Sewa</h1>
+    <span class="sub" id="unitName">—</span>
+    <div class="right">
+      <span class="lamp" id="botLamp" data-on="1"><i></i><span id="botLabel">Admin otomatis aktif</span></span>
+      <button class="key mini" id="botToggle" type="button">Matikan admin</button>
+    </div>
+  </header>
+
+  <div class="top">
+    <section>
+      <div class="row" style="justify-content:space-between"><h2>Arahan untuk admin</h2><span class="sub">berlaku untuk semua chat, dibaca di pesan berikutnya</span></div>
+      <label class="f" style="margin-top:8px"><textarea id="genInstr" rows="4" placeholder="Contoh: unit sudah ada yang booking untuk Desember, tawarkan mulai Januari. Survei bisa Sabtu dan Minggu jam 10-16."></textarea></label>
+      <div class="row" style="margin-top:8px"><button class="key go" id="saveGen" type="button">Simpan arahan</button><span class="saved" id="genSaved"></span></div>
+    </section>
+    <section class="unit">
+      <h2>Unit</h2>
+      <dl id="unitFacts"></dl>
+      <div class="stats" id="stats"></div>
+    </section>
+  </div>
+
+  <div class="board" id="board" aria-label="Funnel calon penyewa"></div>
+
+  <div class="detail" id="detail" hidden>
+    <section class="panel">
+      <div class="head"><h2 id="dName">—</h2><a class="n" id="dPhone" target="_blank" rel="noopener"></a><span class="sub" id="dSince"></span></div>
+      <div class="row"><span class="sub">Tahap</span><span class="seg" id="dStage"><button type="button" data-v="cold">Cold</button><button type="button" data-v="warm">Warm</button><button type="button" data-v="hot">Hot</button></span></div>
+      <div class="row"><span class="sub">Siapa yang balas</span><span class="seg" id="dStatus"><button type="button" data-v="active">Admin</button><button type="button" data-v="paused">Saya ambil alih</button><button type="button" data-v="won">Deal</button><button type="button" data-v="lost">Batal</button></span></div>
+      <p class="summary" id="dSummary"></p>
+      <dl class="facts" id="dFacts"></dl>
+      <label class="f">Arahan khusus untuk chat ini
+        <textarea id="dInstr" rows="3" placeholder="Contoh: dia minta survei Sabtu jam 10, konfirmasi bisa dan minta nama lengkapnya."></textarea></label>
+      <label class="f">Catatan saya (tidak dilihat admin)
+        <textarea id="dNote" rows="2"></textarea></label>
+      <div class="row"><button class="key go" id="dSave" type="button">Simpan</button><span class="saved" id="dSaved"></span></div>
+      <div><h2 style="font-size:14px;margin-bottom:6px">Jejak</h2><ul class="trail" id="dTrail"></ul></div>
+    </section>
+    <section class="panel">
+      <div class="row" style="justify-content:space-between"><h2>Percakapan</h2><span class="sub">hijau = admin · oranye = kamu · putus-putus = follow-up</span></div>
+      <div class="chat" id="dChat" aria-live="polite"></div>
+      <div class="compose">
+        <label class="f">Balas sebagai pemilik (terkirim dari nomor bot)
+          <textarea id="dMsg" rows="3" placeholder="Tulis pesan ke calon penyewa…"></textarea></label>
+        <div class="row"><button class="key go" id="dSend" type="button">Kirim</button>
+          <label class="sub" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="dTake" checked> sekalian ambil alih (admin berhenti membalas chat ini)</label>
+          <span class="saved" id="dSent"></span></div>
+      </div>
+    </section>
+  </div>
+
+  <section>
+    <div class="row" style="justify-content:space-between;margin-bottom:8px"><h2>Jejak semua aktivitas</h2><span class="sub" id="sentInfo"></span></div>
+    <ul class="trail alltrail" id="allTrail"></ul>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const STAGE = { cold: ['Cold', 'var(--cold)', 'baru tanya-tanya'], warm: ['Warm', 'var(--warm)', 'ada rencana konkret'], hot: ['Hot', 'var(--hot)', 'mau booking / bayar'] };
+const STATUS = { active: 'admin', paused: 'kamu', won: 'deal', lost: 'batal' };
+let DATA = null, SEL = null;
+try { SEL = new URLSearchParams(location.hash.slice(1)).get('lead'); } catch (e) {}
+
+const when = t => { if (!t) return '—'; const d = new Date(t * 1000), now = new Date();
+  const hm = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === now.toDateString() ? hm : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) + ' ' + hm; };
+const ago = t => { if (!t) return ''; const s = Date.now() / 1000 - t; return s < 90 ? 'baru saja' : s < 3600 ? `${Math.round(s / 60)} mnt` : s < 86400 ? `${Math.round(s / 3600)} jam` : `${Math.round(s / 86400)} hari`; };
+const who = l => l.name || (l.phone ? '+' + l.phone : 'Tanpa nama');
+
+async function api(path, body) {
+  const r = body ? await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Uranium': '1' }, body: JSON.stringify(body) })
+                 : await fetch(path, { cache: 'no-store' });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+async function load() {
+  DATA = await api('/api/sewa');
+  const u = DATA.unit, s = DATA.settings;
+  $('unitName').textContent = u.name;
+  $('unitFacts').innerHTML = `<dt>Lokasi</dt><dd>${esc(u.where)}</dd><dt>Harga</dt><dd>${esc(u.price)}</dd><dt>Nomor bot</dt><dd class="n">${esc(u.bot)}</dd><dt>Listing</dt><dd><a href="${esc(u.listing)}" target="_blank" rel="noopener">Mamikos</a></dd>`;
+  const L = DATA.leads, by = st => L.filter(l => l.stage === st && ['active', 'paused'].includes(l.status));
+  $('stats').innerHTML = [[L.length, 'lead'], [by('hot').length, 'hot'], [L.filter(l => l.waiting && l.status !== 'lost').length, 'nunggu balasan'],
+    [L.filter(l => l.status === 'won').length, 'deal'], ['Rp' + DATA.cost_idr, 'biaya penilaian AI']].map(([v, k]) => `<div><b>${esc(v)}</b><span>${k}</span></div>`).join('');
+  $('botLamp').dataset.on = s.bot_on ? '1' : '0';
+  $('botLabel').textContent = s.bot_on ? 'Admin otomatis aktif' : 'Admin otomatis mati';
+  $('botToggle').textContent = s.bot_on ? 'Matikan admin' : 'Nyalakan admin';
+  if (document.activeElement !== $('genInstr')) $('genInstr').value = s.instruction || '';
+  const col = (key, title, color, hint, list) => `<div class="col"><header><i style="background:${color}"></i>${title}<span class="n">${list.length}</span></header><div class="hint">${hint}</div>${
+    list.length ? list.map(card).join('') : '<div class="empty">Belum ada.</div>'}</div>`;
+  $('board').innerHTML = ['cold', 'warm', 'hot'].map(k => col(k, STAGE[k][0], STAGE[k][1], STAGE[k][2], by(k))).join('') +
+    col('done', 'Selesai', 'var(--ok)', 'deal atau batal', L.filter(l => ['won', 'lost'].includes(l.status)));
+  document.querySelectorAll('.card').forEach(b => b.addEventListener('click', () => select(b.dataset.jid)));
+  const sent = DATA.sent, sk = k => sent[k] ? `${sent[k].ok}/${sent[k].n}` : '0';
+  $('sentInfo').textContent = `rekap ke kamu ${(sent['recap-warm']?.ok || 0) + (sent['recap-hot']?.ok || 0)} · follow-up ${sk('follow-up')} · pesan dari halaman ini ${sk('owner')}`;
+  $('allTrail').innerHTML = DATA.trail.length ? DATA.trail.map(t => `<li><span class="n">${when(t.ts)}</span><span class="who">${esc(t.who)}</span><span class="lead">${esc(t.name || (t.phone ? '+' + t.phone : t.jid ? 'lead' : 'semua'))}</span><span>${esc(t.what)}</span></li>`).join('')
+    : '<li class="empty">Belum ada aktivitas. Begitu ada yang chat nomor bot, jejaknya muncul di sini.</li>';
+  if (SEL && L.some(l => l.jid === SEL)) await showLead(); else { SEL = null; $('detail').hidden = true; }
+}
+
+function card(l) {
+  const badges = [l.waiting && l.status !== 'lost' ? '<span class="badge wait">nunggu balasan</span>' : '',
+    l.status === 'paused' ? '<span class="badge me">kamu yang balas</span>' : '', l.status === 'won' ? '<span class="badge">deal</span>' : '',
+    l.status === 'lost' ? '<span class="badge">batal</span>' : '', l.reported ? `<span class="badge">rekap ${esc(l.reported)}</span>` : '',
+    l.followup_ts ? '<span class="badge">follow-up</span>' : '', l.instruction ? '<span class="badge">ada arahan</span>' : ''].join('');
+  return `<button class="card" type="button" data-jid="${esc(l.jid)}" style="--c:${(STAGE[l.stage] || STAGE.cold)[1]}" ${l.jid === SEL ? 'aria-current="true"' : ''}>
+    <div class="who"><span>${esc(who(l))}</span><span class="n">${ago(l.last_in_ts || l.first_ts)}</span></div>
+    <p>${esc(l.summary || l.last_text || '')}</p><div class="badges">${badges}</div></button>`;
+}
+
+async function select(jid) {
+  SEL = jid; history.replaceState(null, '', '#lead=' + encodeURIComponent(jid));
+  document.querySelectorAll('.card').forEach(b => b.toggleAttribute('aria-current', b.dataset.jid === jid));
+  $('dSaved').textContent = $('dSent').textContent = '';
+  await showLead(true);
+  $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function showLead(fresh) {
+  const l = DATA.leads.find(x => x.jid === SEL); if (!l) return;
+  const d = await api('/api/sewa/lead?jid=' + encodeURIComponent(SEL));
+  $('detail').hidden = false;
+  $('dName').textContent = who(l);
+  $('dPhone').textContent = l.phone ? '+' + l.phone : ''; $('dPhone').href = l.phone ? 'https://wa.me/' + l.phone : '#';
+  $('dSince').textContent = `chat pertama ${when(l.first_ts)} · ${l.n_msgs} pesan`;
+  document.querySelectorAll('#dStage button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === l.stage));
+  document.querySelectorAll('#dStatus button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === l.status));
+  $('dSummary').textContent = l.summary || 'Belum dinilai: AI menilai setelah admin membalas.';
+  const i = l.info || {}, rows = [['Kebutuhan', i.needs], ['Durasi', i.duration], ['Masuk', i.move_in], ['Orang', i.people], ['Survei', i.survey], ['Harga/nego', i.price_talk], ['Langkah', i.next_step]].filter(r => r[1]);
+  $('dFacts').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
+  if (fresh || document.activeElement !== $('dInstr')) $('dInstr').value = l.instruction || '';
+  if (fresh || document.activeElement !== $('dNote')) $('dNote').value = l.note || '';
+  const chat = $('dChat'), atEnd = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
+  const label = { prospect: who(l), admin: 'admin otomatis', owner: 'kamu', 'follow-up': 'follow-up otomatis' };
+  chat.innerHTML = d.msgs.length ? d.msgs.map(m => `<div class="msg ${esc(m.role)}"><small>${esc(label[m.role] || m.role)} · ${when(m.ts)}</small>${esc(m.text)}</div>`).join('')
+    : '<div class="empty" style="color:var(--scr-dim)">Belum ada pesan.</div>';
+  if (fresh || atEnd) chat.scrollTop = chat.scrollHeight;
+  $('dTrail').innerHTML = d.trail.map(t => `<li><span class="n">${when(t.ts)}</span><span class="who">${esc(t.who)}</span><span>${esc(t.what)}</span></li>`).join('') || '<li class="empty">—</li>';
+}
+
+async function patchLead(body, note) {
+  await api('/api/sewa/lead', { jid: SEL, ...body });
+  if (note) $('dSaved').textContent = note;
+  await load();
+}
+document.querySelectorAll('#dStage button').forEach(b => b.addEventListener('click', () => patchLead({ stage: b.dataset.v })));
+document.querySelectorAll('#dStatus button').forEach(b => b.addEventListener('click', () => patchLead({ status: b.dataset.v })));
+$('dSave').addEventListener('click', () => patchLead({ instruction: $('dInstr').value, note: $('dNote').value }, 'Tersimpan. Admin pakai arahan ini di pesan berikutnya.'));
+$('dSend').addEventListener('click', async () => {
+  const text = $('dMsg').value.trim(); if (!text) return;
+  const b = $('dSend'); b.disabled = true; $('dSent').textContent = 'Mengirim…';
+  try {
+    const r = await api('/api/sewa/send', { jid: SEL, text });
+    if (r.ok) { $('dMsg').value = ''; $('dSent').textContent = 'Terkirim.'; if ($('dTake').checked) await api('/api/sewa/lead', { jid: SEL, status: 'paused' }); }
+    else $('dSent').textContent = 'Gagal: ' + (r.error || 'bridge WhatsApp tidak menjawab');
+  } catch (e) { $('dSent').textContent = 'Gagal: ' + e.message; }
+  b.disabled = false; await load();
+});
+$('saveGen').addEventListener('click', async () => {
+  await api('/api/sewa/settings', { instruction: $('genInstr').value });
+  $('genSaved').textContent = 'Tersimpan. Berlaku mulai pesan berikutnya.'; await load();
+});
+$('botToggle').addEventListener('click', async () => {
+  const on = $('botLamp').dataset.on !== '1';
+  if (!on && !confirm('Matikan admin otomatis? Semua chat calon penyewa tidak akan dibalas sampai dinyalakan lagi.')) return;
+  await api('/api/sewa/settings', { bot_on: on }); await load();
+});
+try { const t = localStorage.getItem('sonarTheme'); if (t && t !== 'auto') document.documentElement.dataset.theme = t; } catch (e) {}
+load().catch(e => { $('board').innerHTML = `<div class="empty">Gagal memuat: ${esc(e.message)}</div>`; });
+setInterval(() => load().catch(() => {}), 10000);
+</script>
+</body>
+</html>

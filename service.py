@@ -32,6 +32,7 @@ import patterns
 import pcmon
 import pulse
 import retention
+import sewa
 import sonar as cfg
 import transcribe
 
@@ -667,8 +668,8 @@ class Handler(BaseHTTPRequestHandler):
         global _last_manual
         u = urlparse(self.path); qs = parse_qs(u.query)
         try:
-            if u.path == "/":
-                body = (HERE / "dashboard.html").read_bytes()
+            if u.path in ("/", "/sewa"):
+                body = (HERE / ("sewa.html" if u.path == "/sewa" else "dashboard.html")).read_bytes()
                 self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
             elif u.path == "/api/summary":
@@ -807,6 +808,13 @@ class Handler(BaseHTTPRequestHandler):
                 b = r[0][0]
                 self._json({"cols": SIG_COLS, "bins": len(b) // SIG_COLS, "data": list(b), "start": r[0][1],
                             "end": r[0][2], "gesture": r[0][3], "view_hz": VIEW_HZ})
+            elif u.path == "/api/sewa":                 # rental admin (Hermes profile `sewa`): leads, settings, trail
+                self._json(sewa.overview())
+            elif u.path == "/api/sewa/lead":
+                d = sewa.lead(qs.get("jid", [""])[0])
+                if d is None:
+                    self.send_error(404); return
+                self._json(d)
             elif u.path == "/api/sound":                # what the mic heard: labels, transcript, motion events beside them
                 hrs = min(float(qs.get("hours", ["6"])[0]), 168.0)
                 since, q = time.time() - hrs * 3600, self.store.q
@@ -845,7 +853,22 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path); qs = parse_qs(u.query)
-        if u.path == "/api/settings":
+        if u.path in ("/api/sewa/settings", "/api/sewa/lead", "/api/sewa/send"):
+            # a custom header forces a CORS preflight this server never answers, so another site open in the
+            # browser can't make the bot message people through these endpoints
+            if self.headers.get("X-Uranium") != "1":
+                self.send_error(403); return
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(min(n, 20000)) or b"{}")
+            except ValueError:
+                self.send_error(400); return
+            fn = {"/api/sewa/settings": sewa.save_settings, "/api/sewa/lead": sewa.update_lead, "/api/sewa/send": sewa.send_owner}[u.path]
+            r = fn(body) if isinstance(body, dict) else None
+            if r is None:
+                self.send_error(400); return
+            self._json(r)
+        elif u.path == "/api/settings":
             v = qs.get("wave_action", [""])[0]
             if v not in ("off", "media"):
                 self.send_error(400); return

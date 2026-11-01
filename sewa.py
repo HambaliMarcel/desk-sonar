@@ -1,0 +1,148 @@
+"""The "Sewa" page: managing the WhatsApp rental admin for the Arunika Park apartment from the Uranium dashboard.
+
+The admin itself runs in Hermes (profile `sewa`, plugin `sewa-leads`); this module only reads and edits that
+plugin's leads.db and sends Budi's own messages through the same local WhatsApp bridge. Whatever is set here
+(stage, take-over, per-lead and general instructions, admin on/off) the plugin reads on the prospect's next message.
+The dashboard is reachable only on this PC and the tailnet, like the rest of it.
+"""
+import json
+import sqlite3
+import time
+import urllib.request
+from pathlib import Path
+
+DB = Path(r"C:\Users\you\AppData\Local\hermes\profiles\sewa\leads.db")
+BRIDGE = "http://127.0.0.1:3000/send"
+STAGES = ("cold", "warm", "hot")
+STATUSES = ("active", "paused", "won", "lost")
+UNIT = {"name": "Apartemen Arunika Park 1BR Furnished, lantai 17", "where": "Jl. Melati Harapan No. 88, Sukasari, Kota Mandalasari",
+        "price": "Rp380 rb/hari · Rp2,5 jt/minggu · Rp5,8 jt/bulan · parkir mobil Rp100 rb",
+        "listing": "https://example.com/unit",
+        "bot": "6281200000003"}
+
+
+def _db():
+    c = sqlite3.connect(DB, timeout=20)
+    c.executescript("""
+        CREATE TABLE IF NOT EXISTS leads(jid TEXT PRIMARY KEY, phone TEXT, name TEXT, first_ts REAL, last_in_ts REAL,
+            last_out_ts REAL, stage TEXT DEFAULT 'cold', stage_ts REAL, reported TEXT DEFAULT '', followup_ts REAL,
+            info TEXT, summary TEXT, cost_usd REAL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS msgs(jid TEXT, ts REAL, role TEXT, text TEXT);
+        CREATE TABLE IF NOT EXISTS sent(ts REAL, jid TEXT, kind TEXT, ok INTEGER, err TEXT);
+        CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
+        CREATE TABLE IF NOT EXISTS trail(ts REAL, jid TEXT, who TEXT, what TEXT);
+    """)
+    have = {r[1] for r in c.execute("PRAGMA table_info(leads)")}
+    for col, ddl in (("status", "TEXT DEFAULT 'active'"), ("note", "TEXT"), ("instruction", "TEXT")):
+        if col not in have:
+            c.execute(f"ALTER TABLE leads ADD COLUMN {col} {ddl}")
+    return c
+
+
+def _setting(c, k, default=""):
+    r = c.execute("SELECT v FROM settings WHERE k=?", (k,)).fetchone()
+    return r[0] if r and r[0] is not None else default
+
+
+def overview():
+    with _db() as c:
+        rows = c.execute("SELECT l.jid, phone, name, stage, COALESCE(status,'active'), first_ts, last_in_ts, last_out_ts, reported, "
+                         "followup_ts, summary, info, note, instruction, cost_usd, "
+                         "(SELECT text FROM msgs m WHERE m.jid=l.jid ORDER BY ts DESC LIMIT 1), "
+                         "(SELECT role FROM msgs m WHERE m.jid=l.jid ORDER BY ts DESC LIMIT 1), "
+                         "(SELECT COUNT(*) FROM msgs m WHERE m.jid=l.jid) FROM leads l "
+                         "ORDER BY COALESCE(last_in_ts, first_ts) DESC").fetchall()
+        settings = {"instruction": _setting(c, "instruction"), "bot_on": _setting(c, "bot_on", "1") == "1"}
+        sent = c.execute("SELECT kind, COUNT(*), SUM(ok) FROM sent GROUP BY kind").fetchall()
+        trail = c.execute("SELECT t.ts, t.jid, t.who, t.what, l.name, l.phone FROM trail t LEFT JOIN leads l ON l.jid=t.jid "
+                          "ORDER BY t.ts DESC LIMIT 60").fetchall()
+    keys = ("jid", "phone", "name", "stage", "status", "first_ts", "last_in_ts", "last_out_ts", "reported", "followup_ts",
+            "summary", "info", "note", "instruction", "cost_usd", "last_text", "last_role", "n_msgs")
+    leads = []
+    for r in rows:
+        d = dict(zip(keys, r))
+        d["info"] = json.loads(d["info"]) if d["info"] else {}
+        d["waiting"] = d["last_role"] == "prospect"            # their message is the newest: someone owes a reply
+        leads.append(d)
+    return {"unit": UNIT, "settings": settings, "leads": leads, "now": time.time(),
+            "sent": {k: {"n": n, "ok": ok or 0} for k, n, ok in sent},
+            "cost_idr": round(sum(l["cost_usd"] or 0 for l in leads) * 16500),
+            "trail": [{"ts": t, "jid": j, "who": w, "what": x, "name": n, "phone": p} for t, j, w, x, n, p in trail]}
+
+
+def lead(jid):
+    with _db() as c:
+        if not c.execute("SELECT 1 FROM leads WHERE jid=?", (jid,)).fetchone():
+            return None
+        msgs = c.execute("SELECT ts, role, text FROM msgs WHERE jid=? ORDER BY ts", (jid,)).fetchall()
+        trail = c.execute("SELECT ts, who, what FROM trail WHERE jid=? ORDER BY ts", (jid,)).fetchall()
+        sent = c.execute("SELECT ts, kind, ok, err FROM sent WHERE jid=? ORDER BY ts", (jid,)).fetchall()
+    return {"msgs": [{"ts": t, "role": r, "text": x} for t, r, x in msgs],
+            "trail": [{"ts": t, "who": w, "what": x} for t, w, x in trail],
+            "sent": [{"ts": t, "kind": k, "ok": bool(o), "err": e} for t, k, o, e in sent]}
+
+
+def save_settings(body):
+    with _db() as c:
+        if "instruction" in body:
+            c.execute("INSERT OR REPLACE INTO settings VALUES ('instruction', ?)", (str(body["instruction"])[:1500].strip(),))
+            c.execute("INSERT INTO trail VALUES (?,?,?,?)", (time.time(), "", "Budi",
+                      "arahan umum diubah: " + (str(body["instruction"]).strip()[:160] or "(dikosongkan)")))
+        if "bot_on" in body:
+            on = bool(body["bot_on"])
+            c.execute("INSERT OR REPLACE INTO settings VALUES ('bot_on', ?)", ("1" if on else "0",))
+            c.execute("INSERT INTO trail VALUES (?,?,?,?)", (time.time(), "", "Budi", f"admin otomatis {'dinyalakan' if on else 'dimatikan'}"))
+    return {"ok": True}
+
+
+def update_lead(body):
+    jid = body.get("jid")
+    words = {"active": "dikembalikan ke admin", "paused": "diambil alih Budi (admin diam)", "won": "ditandai DEAL", "lost": "ditandai batal"}
+    with _db() as c:
+        if not jid or not c.execute("SELECT 1 FROM leads WHERE jid=?", (jid,)).fetchone():
+            return None
+        log = lambda what: c.execute("INSERT INTO trail VALUES (?,?,?,?)", (time.time(), jid, "Budi", what))
+        old_note, old_instr = c.execute("SELECT COALESCE(note,''), COALESCE(instruction,'') FROM leads WHERE jid=?", (jid,)).fetchone()
+        if "note" in body and str(body["note"])[:2000] == old_note:
+            body = {k: v for k, v in body.items() if k != "note"}              # unchanged: no trail entry
+        if "instruction" in body and str(body["instruction"])[:1000].strip() == old_instr:
+            body = {k: v for k, v in body.items() if k != "instruction"}
+        if body.get("stage") in STAGES:
+            c.execute("UPDATE leads SET stage=?, stage_ts=? WHERE jid=?", (body["stage"], time.time(), jid))
+            log(f"tahap diubah manual ke {body['stage'].upper()}")
+        if body.get("status") in STATUSES:
+            c.execute("UPDATE leads SET status=? WHERE jid=?", (body["status"], jid))
+            log(words[body["status"]])
+        if "note" in body:
+            c.execute("UPDATE leads SET note=? WHERE jid=?", (str(body["note"])[:2000], jid))
+            log("catatan diubah")
+        if "instruction" in body:
+            text = str(body["instruction"])[:1000].strip()
+            c.execute("UPDATE leads SET instruction=? WHERE jid=?", (text, jid))
+            log("arahan untuk chat ini: " + (text[:160] or "(dikosongkan)"))
+        if "name" in body:
+            c.execute("UPDATE leads SET name=? WHERE jid=?", (str(body["name"])[:80], jid))
+    return {"ok": True}
+
+
+def send_owner(body):
+    """Budi writes to the prospect from the page; it goes out from the bot number like the admin's replies."""
+    jid, text = body.get("jid"), str(body.get("text") or "").strip()
+    if not jid or not text or len(text) > 3000:
+        return None
+    with _db() as c:
+        if not c.execute("SELECT 1 FROM leads WHERE jid=?", (jid,)).fetchone():
+            return None
+    ok, err = False, None
+    try:
+        req = urllib.request.Request(BRIDGE, json.dumps({"chatId": jid, "message": text}).encode(), {"Content-Type": "application/json"})
+        r = json.loads(urllib.request.urlopen(req, timeout=30).read() or b"{}")
+        ok, err = bool(r.get("success", True)) and not r.get("error"), r.get("error")
+    except Exception as e:
+        err = repr(e)[:200]
+    with _db() as c:
+        c.execute("INSERT INTO sent VALUES (?,?,?,?,?)", (time.time(), jid, "owner", int(ok), err))
+        if ok:
+            c.execute("INSERT INTO msgs VALUES (?,?,?,?)", (jid, time.time(), "owner", text))
+            c.execute("INSERT INTO trail VALUES (?,?,?,?)", (time.time(), jid, "Budi", "kirim pesan dari halaman Sewa"))
+    return {"ok": ok, "error": err}
