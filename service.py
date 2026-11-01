@@ -33,6 +33,7 @@ import pcmon
 import pulse
 import retention
 import sonar as cfg
+import transcribe
 
 HERE = Path(__file__).parent
 DATA = HERE / "data"
@@ -211,6 +212,7 @@ class Engine(threading.Thread):
         self.status = {"state": "starting", "since": time.time()}
         self.started = time.time()
         self.echo = None                     # echo.Echo, attached in main()
+        self.ears = None                     # transcribe.Ears, attached in main()
         self.carrier_first = None            # first calibration this run: the muted-speaker reference
         self._reset()
 
@@ -235,6 +237,7 @@ class Engine(threading.Thread):
         self.pre_rows = deque(maxlen=ENTER_FRAMES + 3)      # frames just before motion is confirmed
         self.last_glitch, self.glitches, self.low_since = 0.0, 0, None
         self.glitch_why = Counter()          # what triggered each dropout hold, for the health log
+        self.last_why, self.typing_frames = None, 0
         self.far_hist, self.far_lim = deque(maxlen=600), None
         self.carrier_recent = deque(maxlen=int(3 * SR / HOP))    # ~3 s of carrier levels, glitched frames too
         self.carrier_hist, self.dip_db = deque(maxlen=int(30 * SR / HOP)), 8.0   # ~30 s: how much it fades
@@ -242,7 +245,9 @@ class Engine(threading.Thread):
         self.t0 = time.time()
 
     def _glitch(self, why):
-        self.last_glitch = time.time()
+        if why == "click" and diagnose.input_idle_s() < 1.5:
+            why = "click-while-typing"          # keyboard/mouse in use: likely the keys themselves, not a dropout
+        self.last_glitch, self.last_why = time.time(), why
         self.glitch_why[why] += 1
 
     # audio callbacks ---------------------------------------------------
@@ -271,6 +276,8 @@ class Engine(threading.Thread):
             self.ring.extend(indata[:, 0])
         if self.echo:
             self.echo.feed(indata[:, 0])
+        if self.ears:
+            self.ears.feed(indata[:, 0])
 
     # loop --------------------------------------------------------------
     def run(self):
@@ -388,6 +395,12 @@ class Engine(threading.Thread):
         # an audio dropout (PC under heavy load) splashes energy across every bin and looks like motion;
         # sit out (and don't calibrate) until the glitched samples have left the FFT window and the average
         if time.time() - self.last_glitch < GLITCH_HOLD_S:
+            # key clicks are sat out the same way (they splash every bin too) but they aren't a fault, so they
+            # don't feed the dropout warning; typing already proves someone is at the desk (2026-11-01: ~95% of
+            # the remaining "dropouts" were keystrokes)
+            if self.last_why == "click-while-typing":
+                self.typing_frames += 1
+                return None
             self.glitches += 1
             if self.glitches % 200 == 1:
                 why = ", ".join(f"{k} {v}" for k, v in self.glitch_why.most_common())
@@ -942,7 +955,9 @@ def main():
     retention.Retention(store, pcmon.COLS, DB_PATH).start()
     engine.echo = echo.Echo(store, engine)
     engine.echo.start()
-    intel = homeintel.HomeIntel(store, engine, mon)
+    engine.ears = transcribe.Ears(store, SR)
+    engine.ears.start()
+    intel =homeintel.HomeIntel(store, engine, mon)
     intel.start()
     pl = pulse.Pulse(store, engine, intel)
     pl.start()

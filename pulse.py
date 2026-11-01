@@ -23,6 +23,7 @@ WINDOW_S = 600
 HEARTBEAT_S = 3 * 3600
 CAP_IDR = 1500
 MAX_OUTPUT = 900
+SPEECH_CHARS = 2500       # transcript text per note (~800 tokens, ~Rp1.5 on Haiku); speech never triggers a note alone
 # Haiku 5.5 USD per million tokens (prompt under 100K): input, output, 1-hour cache write (2x), cache read (0.1x)
 P_IN, P_OUT, P_WRITE, P_READ = analysis.PRICE_IN, analysis.PRICE_OUT, analysis.PRICE_IN * 2, analysis.PRICE_IN * 0.1
 
@@ -50,7 +51,10 @@ Sensors, so you read them right:
   (desk, walls, furniture). Distance only, no direction. "changed" lists echoes that grew or faded versus 24 h ago: something
   was moved, a door opened or closed, or someone is standing there.
 - room_sound: loudness in dB re full scale (low 60-300 Hz = fans, traffic, bass; mid 300-3000 Hz = voices, TV; high 3-10 kHz =
-  hiss, clatter). Levels only, nothing is recorded.
+  hiss, clatter).
+- speech: what was said near the desk mic, transcribed locally (Whisper small, Indonesian; no audio is kept). Lines can be
+  misheard, cut mid-word, or come from a TV/video; voices are not identified, so don't name speakers. Use it as context (people
+  talking, a call, a video playing, someone asking about something), quote at most a few words, and never invent what was said.
 - pc: LibreHardwareMonitor sensors (temps in C, loads in %, fans in RPM, volts, SSD writes in MB/s). wall_w is ESTIMATED from CPU+GPU
   package power plus overhead, not metered; cost uses the PLN 900 VA tariff.
 - network: ping to the router and 1.1.1.1 every 5 s, Cloudflare speed test every 10 min (the line is unlimited).
@@ -262,6 +266,19 @@ class Pulse(threading.Thread):
 
         a = q("SELECT AVG(low), AVG(mid), AVG(high), MAX(mid_peak), MAX(high_peak) FROM audio WHERE ts>=? AND ts<?", (int(t0), int(t1)))[0]
         d["room_sound"] = {"low": _r(a[0]), "mid": _r(a[1]), "high": _r(a[2]), "mid_peak": _r(a[3]), "high_peak": _r(a[4])}
+
+        # speech (text only); capped so a long conversation can't blow up the note's cost
+        try:
+            sp = q("SELECT ts, dur, text FROM speech WHERE ts>=? AND ts<? ORDER BY ts", (t0, t1))
+        except Exception:
+            sp = []
+        if sp:
+            lines, used = [], 0
+            for ts_, du, tx in sp:
+                if used + len(tx) > SPEECH_CHARS:
+                    break
+                lines.append({"t": time.strftime("%H:%M:%S", time.localtime(ts_)), "text": tx}); used += len(tx)
+            d["speech"] = {"talk_s": _r(sum(x[1] for x in sp), 0), "lines_total": len(sp), "lines": lines}
 
         # echo
         ec = self.engine.echo
