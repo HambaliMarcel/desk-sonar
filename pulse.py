@@ -23,7 +23,8 @@ WINDOW_S = 600
 HEARTBEAT_S = 3 * 3600
 CAP_IDR = 1500
 MAX_OUTPUT = 900
-SPEECH_CHARS = 2500       # transcript text per note (~800 tokens, ~Rp1.5 on Haiku); speech never triggers a note alone
+SPEECH_CHARS = 12000      # a whole 10-minute conversation (~4k tokens, ~Rp7 on Haiku); speech never triggers a note alone
+LAG_S = 150               # notes run 2.5 min after their window, once its transcript is in
 # Haiku 5.5 USD per million tokens (prompt under 100K): input, output, 1-hour cache write (2x), cache read (0.1x)
 P_IN, P_OUT, P_WRITE, P_READ = analysis.PRICE_IN, analysis.PRICE_OUT, analysis.PRICE_IN * 2, analysis.PRICE_IN * 0.1
 
@@ -127,7 +128,9 @@ class Pulse(threading.Thread):
         time.sleep(90)                                    # let the sensors fill a little after a restart
         nxt = (time.time() // WINDOW_S + 1) * WINDOW_S    # windows end on :00, :10, :20 ...
         while True:
-            time.sleep(max(1, nxt - time.time()))
+            # the note waits LAG_S past the window so that window's 10-minute transcript (transcribe.py, cut on the
+            # same boundaries) has been written; it still covers exactly t1-10 min .. t1
+            time.sleep(max(1, nxt + LAG_S - time.time()))
             t1 = nxt
             nxt += WINDOW_S
             try:

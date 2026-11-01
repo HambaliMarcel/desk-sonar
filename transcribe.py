@@ -16,8 +16,12 @@ from pathlib import Path
 import numpy as np
 
 ASR_SR = 16000
-CHUNK_S = 20                 # seconds per chunk handed to the child; a word cut at the edge is accepted
-MAX_BACKLOG = 3              # chunks waiting while the child is busy; older ones are dropped, never queued on disk
+# Windows of 10 minutes, so Whisper and the AI see whole conversations (the owner's ask, 2026-11-01). If people are
+# still talking when a window ends, the child transcribes up to where that talk began and hands the rest back to open
+# the next window; a monologue longer than MAX_CARRY_S is cut anyway. RAM only: 10 min of 16 kHz int16 is ~19 MB.
+CHUNK_S = 600
+MAX_CARRY_S = 300
+MAX_BUF_S = 2400             # if the child stalls, keep at most 40 min of audio waiting, oldest dropped first
 MODEL = "small"              # CPU fallback: 15 s of speech in ~4 s on 4 threads of the Ryzen 5 7500F (2026-11-01)
 # GPU path (the owner's choice): whisper.cpp built with Vulkan for the RX 9060 XT, in its own copy so the Learning
 # Studio build in C:\AI\whisper.cpp is never touched
@@ -26,6 +30,7 @@ GPU_MODEL = r"C:\AI\models\whisper\ggml-large-v3-turbo-q5_0.bin"
 GPU_PORT = 8741
 SPEECHY = ("speech", "conversation", "narration", "babbling", "whispering", "shout", "yell", "singing")
 SPEECH_MIN = 0.2             # YAMNet speech score that sends a stretch of audio to Whisper
+TALK_GAP_S = 8               # pauses shorter than this are still the same conversation
 LANG = "id"                  # Indonesian with English mixed in; auto-detect picked English for Indonesian speech
 THREADS = 4
 YAMNET = ("zeropointnine/yamnet-onnx", "yamnet.onnx", "yamnet_class_map.csv")   # Google YAMNet, AudioSet 521 classes, 16 MB
@@ -72,8 +77,10 @@ class Ears(threading.Thread):
         super().__init__(daemon=True)
         self.store, self.sr = store, sr
         self.raw = deque(maxlen=int(sr * 40 / 1024))       # ~40 s of 1024-sample callback blocks, RAM only
-        self.buf = np.zeros(0, np.float32)
-        self.backlog = deque()
+        self.buf, self.buf_t0 = np.zeros(0, np.float32), None   # the window being collected (16 kHz, RAM only)
+        self.buf_lock = threading.Lock()
+        self.sent_x = None                                  # the window in the child, kept until its tail is known
+        self.next_cut = None                                # wall-clock time the current window closes
         self.child, self.busy = None, False
         self.status = {"state": "starting", "chunks": 0, "dropped": 0, "lines": 0, "proc_s": 0.0}
         self.on_chunk = None                 # callback(t0, t1) once a chunk's text and sounds are stored
@@ -101,19 +108,31 @@ class Ears(threading.Thread):
             blocks = []
             while self.raw:
                 blocks.append(self.raw.popleft())
-            if not self.on():
-                self.buf = np.zeros(0, np.float32); self.status["state"] = "off"
-                continue
-            if blocks:
-                self.buf = np.concatenate([self.buf, rs.resample_chunk(np.concatenate(blocks))])
-            if len(self.buf) >= CHUNK_S * ASR_SR:
-                n = CHUNK_S * ASR_SR
-                self.backlog.append((time.time() - len(self.buf) / ASR_SR, self.buf[:n]))
-                self.buf = self.buf[n:]
-                while len(self.backlog) > MAX_BACKLOG:
-                    self.backlog.popleft(); self.status["dropped"] += 1
-            if self.backlog and not self.busy:
-                self._send(*self.backlog.popleft())
+            with self.buf_lock:
+                if not self.on():
+                    self.buf, self.buf_t0 = np.zeros(0, np.float32), None; self.status["state"] = "off"
+                    continue
+                if blocks:
+                    y = rs.resample_chunk(np.concatenate(blocks))
+                    if self.buf_t0 is None:
+                        self.buf_t0 = time.time() - len(y) / ASR_SR
+                    self.buf = np.concatenate([self.buf, y])
+                if len(self.buf) > MAX_BUF_S * ASR_SR:          # child stuck for a long time: drop the oldest audio
+                    drop = len(self.buf) - MAX_BUF_S * ASR_SR
+                    self.buf, self.buf_t0 = self.buf[drop:], self.buf_t0 + drop / ASR_SR
+                    self.status["dropped"] += 1
+                # one whole window at a time; a conversation still going at the end comes back as the next
+                # window's head (see the carry in worker()), so nothing is cut mid-sentence
+                # windows end on the clock (:00, :10, :20 ...) like the pulse notes that read them
+                if self.next_cut is None:
+                    self.next_cut = (time.time() // CHUNK_S + 1) * CHUNK_S
+                if time.time() >= self.next_cut and not self.busy and len(self.buf):
+                    self.next_cut = (time.time() // CHUNK_S + 1) * CHUNK_S
+                    x, t0 = self.buf, self.buf_t0
+                    self.buf, self.buf_t0 = np.zeros(0, np.float32), None
+                else:
+                    continue
+            self._send(t0, x)
 
     def _ensure_child(self):
         if self.child and self.child.poll() is None:
@@ -135,7 +154,7 @@ class Ears(threading.Thread):
             return
         pcm = (np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes()
         try:
-            self.busy, self.sent = True, (t0, t0 + len(x) / ASR_SR)
+            self.busy, self.sent, self.sent_x = True, (t0, t0 + len(x) / ASR_SR), x
             self.child.stdin.write(struct.pack("<dI", t0, len(pcm)) + pcm)
             self.status["chunks"] += 1
         except Exception as e:
@@ -155,11 +174,19 @@ class Ears(threading.Thread):
             if m.get("ready"):
                 self.status["state"] = "listening"
             elif m.get("done"):
-                self.busy = False
-                self.status["proc_s"], self.status["asr"] = m["proc_s"], m.get("asr")
+                carry = float(m.get("carry_s") or 0)
+                t0, t1 = self.sent or (0, 0)
+                if carry > 0 and self.sent_x is not None:          # talk still going: it opens the next window
+                    tail = self.sent_x[-int(carry * ASR_SR):]
+                    with self.buf_lock:
+                        self.buf, self.buf_t0 = np.concatenate([tail, self.buf]), t1 - len(tail) / ASR_SR
+                    t1 -= len(tail) / ASR_SR
+                self.sent_x, self.busy = None, False
+                self.status.update(proc_s=m["proc_s"], asr=m.get("asr"), window_s=round(t1 - t0), carried_s=round(carry),
+                                   last=time.time())
                 if self.on_chunk and self.sent:
                     try:
-                        self.on_chunk(*self.sent)
+                        self.on_chunk(t0, t1)
                     except Exception as e:
                         self.store.health("warn", f"speech: re-diagnosing events failed: {e!r}")
             elif m.get("sound"):
@@ -168,6 +195,10 @@ class Ears(threading.Thread):
                 self.status["lines"] += 1
                 with self.store.lock:
                     self.store.db.execute("INSERT INTO speech VALUES (?,?,?,?)", (m["t"], m["dur"], m["text"], m["logprob"]))
+        if self.sent_x is not None:               # child died mid-window: put the window back so it isn't lost
+            with self.buf_lock:
+                self.buf, self.buf_t0 = np.concatenate([self.sent_x, self.buf]), self.sent[0]
+            self.sent_x = None
         self.busy = False
         self.status["state"] = "restarting"
 
@@ -208,8 +239,22 @@ def worker():
         t0, n = struct.unpack("<dI", head)
         x = np.frombuffer(inp.read(n), np.int16).astype(np.float32) / 32768
         t = time.time()
+        sc = yam.run(None, {"waveform": x})[0]                     # frames x 521, one per 0.48 s
+        speech = sc[:, speech_idx].max(1)
+        # where to stop: if people are still talking at the end, stop where that talk started and hand the rest
+        # back as the head of the next window, so the conversation is transcribed (and read by the AI) in one piece
+        cut = len(x)
+        if (speech[-6:] >= SPEECH_MIN).any():
+            i = len(speech) - 1
+            gap_frames = int(TALK_GAP_S / YAM_HOP)
+            while i > 0 and (speech[max(0, i - gap_frames):i] >= SPEECH_MIN).any():
+                i -= 1
+            start_s = max(0.0, i * YAM_HOP - 0.5)
+            if len(x) / ASR_SR - start_s <= MAX_CARRY_S and start_s >= 30:
+                cut = int(start_s * ASR_SR)
+        n_frames = int(np.ceil(cut / ASR_SR / YAM_HOP))
+        x, sc, speech = x[:cut], sc[:n_frames], speech[:n_frames]
         # what kind of sound: per label, how long it was the loudest-scoring class and how sure YAMNet was
-        sc = yam.run(None, {"waveform": x})[0]                     # frames x 521
         top = sc.argmax(1)
         tags = {}
         for i, k in enumerate(top):
@@ -224,7 +269,7 @@ def worker():
                                       "end": round(t0 + g["last"] * YAM_HOP + YAM_WIN, 2),
                                       "secs": round(g["n"] * YAM_HOP, 1), "score": round(g["max"], 2)}) + "\n")
         # YAMNet doubles as the voice detector: Whisper only gets the stretches where someone is talking
-        for a, b in speech_spans(sc[:, speech_idx].max(1)):
+        for a, b in speech_spans(speech):
             seg_t0 = t0 + a / ASR_SR
             for s in asr.transcribe(x[a:b]):
                 key = s["text"].lower().strip(" .!?,")
@@ -235,15 +280,17 @@ def worker():
                 out.write(json.dumps({"t": round(seg_t0 + s["start"], 2), "dur": round(s["end"] - s["start"], 2),
                                       "text": s["text"], "logprob": round(s["logprob"], 2), "on": asr.where},
                                      ensure_ascii=False) + "\n")
-        out.write(json.dumps({"done": True, "proc_s": round(time.time() - t, 2), "asr": asr.where}) + "\n"); out.flush()
+        out.write(json.dumps({"done": True, "proc_s": round(time.time() - t, 2), "asr": asr.where,
+                              "carry_s": round((n / 2 - cut) / ASR_SR, 2)}) + "\n"); out.flush()
 
 
-def speech_spans(p, on=SPEECH_MIN, pad=0.4):
-    """Sample ranges (16 kHz) where YAMNet's speech score per 0.48 s frame is high, padded and merged."""
+def speech_spans(p, on=SPEECH_MIN, pad=0.4, gap=TALK_GAP_S):
+    """Sample ranges (16 kHz) where YAMNet's speech score per 0.48 s frame is high, padded, and merged across pauses
+    shorter than `gap`, so one conversation goes to Whisper as one piece (it keeps its own context inside it)."""
     spans = []
     for i in np.flatnonzero(p >= on):
         a = max(0, int((i * YAM_HOP - pad) * ASR_SR)); b = int((i * YAM_HOP + YAM_WIN + pad) * ASR_SR)
-        if spans and a <= spans[-1][1]:
+        if spans and a <= spans[-1][1] + gap * ASR_SR:
             spans[-1][1] = b
         else:
             spans.append([a, b])
@@ -302,7 +349,7 @@ class Asr:
                                   f'Content-Type: audio/wav\r\n\r\n').encode() + buf.getvalue() + f"\r\n--{bd}--\r\n".encode()
         req = urllib.request.Request(f"http://127.0.0.1:{GPU_PORT}/inference", body,
                                      {"Content-Type": f"multipart/form-data; boundary={bd}"})
-        j = json.loads(urllib.request.urlopen(req, timeout=120).read())
+        j = json.loads(urllib.request.urlopen(req, timeout=600).read())     # a whole 10-minute conversation
         self.where = "gpu"
         return [{"start": float(s.get("start", 0)), "end": float(s.get("end", 0)), "text": s.get("text", "").strip(),
                  "logprob": float(s.get("avg_logprob", 0)), "nsp": float(s.get("no_speech_prob", 0)),

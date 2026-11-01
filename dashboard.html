@@ -1417,7 +1417,7 @@ async function loadSound() {
   document.querySelectorAll('#sndRange button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.h === SND_H));
   const st = d.status || {};
   $('sndStat').textContent = !d.on ? 'Listening is off.' :
-    `Listening (${st.state || '—'}) · Whisper on ${st.asr ? st.asr.toUpperCase() : '—'} · ${st.chunks || 0} chunks of 20 s since restart, last took ${st.proc_s != null ? st.proc_s + ' s' : '—'}${st.dropped ? ` · ${st.dropped} skipped while busy` : ''}.`;
+    `Listening (${st.state || '—'}) · Whisper on ${st.asr ? st.asr.toUpperCase() : '—'} · transcribed in 10-minute windows (:00, :10, :20…), a conversation running past the end goes whole into the next one · ${st.chunks || 0} windows since restart${st.window_s ? `, last ${Math.round(st.window_s / 60)} min in ${st.proc_s} s${st.carried_s ? `, ${st.carried_s} s of ongoing talk carried over` : ''}` : ''}${st.dropped ? ` · ${st.dropped} dropped while busy` : ''}.`;
   const g = Object.entries(d.groups).sort((a, b) => b[1] - a[1]);
   $('sndGroups').innerHTML = g.length ? g.map(([k, s]) => `<span>${sdot(k)}${esc((SGRP[k] || SGRP.other)[0])} <b>${fmtDur(s)}</b></span>`).join('') : '';
   drawSoundHours(d.hourly);
