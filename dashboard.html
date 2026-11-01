@@ -260,6 +260,12 @@ dl.areas dt{color:var(--ink-2);font-weight:600;font-stretch:90%;font-size:12.5px
 table.diag td{vertical-align:top;white-space:normal}
 table.diag td:first-child{font-weight:600;white-space:nowrap}
 @media (max-width:640px){.pl{grid-template-columns:1fr}}
+.snd-groups{display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 0 10px;font-size:13px}
+.snd-groups b{font:600 15px var(--num)}
+.snd-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:baseline}
+.snd-hours{display:block;width:100%;height:120px}
+.snd-talk td{padding:5px 8px 5px 0;vertical-align:top;font-size:14px;line-height:1.45}
+.snd-talk td.n{white-space:nowrap;color:var(--ink-2);font-size:12px}
 .tag{display:inline-block;font-size:12px;border:1px solid var(--edge);border-radius:3px;padding:0 6px;margin:0 4px 2px 0;color:var(--ink-2)}
 
 /* PC / power / network */
@@ -294,6 +300,7 @@ td.hot,dd.hot{color:var(--bad);font-weight:600}
   <button class="tab-btn" role="tab" data-tab="live" aria-selected="true"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><path d="M8 6.5a5 5 0 0 1 0 7M11.5 4a8.5 8.5 0 0 1 0 12M15 1.8a11.6 11.6 0 0 1 0 16.4"/></svg>Sonar</button>
   <button class="tab-btn" role="tab" data-tab="gest" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10c2-5 4-5 6 0s4 5 6 0 3-4 4-2"/></svg>Gestures</button>
   <button class="tab-btn" role="tab" data-tab="scan" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><circle cx="10" cy="10" r="3.5"/><path d="M10 10 15.3 4.7"/><circle cx="14" cy="13" r="1" class="fill"/></svg>Odd motion</button>
+  <button class="tab-btn" role="tab" data-tab="sound" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4M6.5 5v10M10 2.5v15M13.5 6v8M17 8.5v3"/></svg>Sound &amp; speech</button>
   <span class="tab-sep" aria-hidden="true"></span>
   <button class="tab-btn" role="tab" data-tab="pc" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="1.5"/><rect x="8" y="8" width="4" height="4"/><path d="M8 2v3M12 2v3M8 15v3M12 15v3M2 8h3M2 12h3M15 8h3M15 12h3"/></svg>PC health</button>
   <button class="tab-btn" role="tab" data-tab="power" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11.5 1.5 4.5 11h5l-1 7.5 7-9.5h-5z"/></svg>Power &amp; cost</button>
@@ -647,6 +654,33 @@ td.hot,dd.hot{color:var(--bad);font-weight:600}
     <div id="dailyStatus" class="empty">Loading…</div>
     <div id="dailyBody"></div>
   </section>
+</div>
+
+<!-- SOUND -->
+<div class="tab" id="tab-sound" hidden>
+  <section>
+    <div class="sh"><h2>What the desk mic heard</h2>
+      <p><span class="seg" id="sndRange"><button type="button" data-h="1" aria-pressed="false">1 h</button><button type="button" data-h="6" aria-pressed="true">6 h</button><button type="button" data-h="24" aria-pressed="false">24 h</button><button type="button" data-h="168" aria-pressed="false">7 days</button></span></p></div>
+    <p class="note" id="sndStat">—</p>
+    <div class="snd-groups" id="sndGroups"></div>
+    <canvas id="sndHours" class="snd-hours" height="120" aria-label="Seconds of each kind of sound per hour"></canvas>
+  </section>
+  <div class="halves">
+    <section>
+      <div class="sh"><h2>Motion, and what was heard with it</h2><p>sonar events with the cause the PC settled on</p></div>
+      <div class="tbl" style="max-height:420px"><table><thead><tr><th>When</th><th>Cause</th><th>Evidence</th></tr></thead><tbody id="sndEvRows"></tbody></table>
+      <div class="empty" id="sndEvEmpty">No motion in this window.</div></div>
+      <div class="sh" style="margin-top:22px"><h2>Sounds</h2><p>YAMNet labels; one row while a sound lasts</p></div>
+      <div class="tbl" style="max-height:420px"><table><thead><tr><th>When</th><th>Sound</th><th>Kind</th><th>Heard for</th><th>Sure</th></tr></thead><tbody id="sndRows"></tbody></table>
+      <div class="empty" id="sndEmpty">Nothing labelled yet.</div></div>
+    </section>
+    <section>
+      <div class="sh"><h2>Transcript</h2><p>Whisper, Indonesian; can mishear</p></div>
+      <div class="tbl snd-talk" style="max-height:900px"><table><tbody id="talkRows"></tbody></table>
+      <div class="empty" id="talkEmpty">No speech in this window.</div></div>
+    </section>
+  </div>
+  <p class="note">Audio is processed in memory and thrown away: only the labels and the text above are kept. Labels say what a sound most resembles (521 everyday classes: voices, footsteps, doors, pets, insects, fans, traffic, rain…). A sound that matches nothing shows as "other", not as anything paranormal.</p>
 </div>
 
 <!-- ODD MOTION -->
@@ -1368,19 +1402,72 @@ $('btnTestAlert').addEventListener('click', async () => {
   b.disabled = false;
 });
 
+// ---- sound & speech
+const SGRP = { person: ['people', 'var(--accent)'], animal: ['animals', 'var(--warn)'], household: ['things moved / handled', 'var(--mot)'],
+  machine: ['machines', 'var(--scr-dim)'], media: ['music / TV', 'var(--trace)'], weather: ['weather / water', 'var(--ok)'], other: ['other', 'var(--edge)'] };
+let SND_H = 6;
+try { SND_H = +localStorage.getItem('sonarSndH') || 6; } catch (e) {}
+const sdot = g => `<span class="snd-dot" style="background:${(SGRP[g] || SGRP.other)[1]}"></span>`;
+const hms = t => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const whenT = t => SND_H > 24 ? dateTime(t) : hms(t);
+async function loadSound() {
+  const d = await getJSON(`/api/sound?hours=${SND_H}`);
+  document.querySelectorAll('#sndRange button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.h === SND_H));
+  const st = d.status || {};
+  $('sndStat').textContent = !d.on ? 'Listening is off.' :
+    `Listening (${st.state || '—'}) · Whisper on ${st.asr ? st.asr.toUpperCase() : '—'} · ${st.chunks || 0} chunks of 20 s since restart, last took ${st.proc_s != null ? st.proc_s + ' s' : '—'}${st.dropped ? ` · ${st.dropped} skipped while busy` : ''}.`;
+  const g = Object.entries(d.groups).sort((a, b) => b[1] - a[1]);
+  $('sndGroups').innerHTML = g.length ? g.map(([k, s]) => `<span>${sdot(k)}${esc((SGRP[k] || SGRP.other)[0])} <b>${fmtDur(s)}</b></span>`).join('') : '';
+  drawSoundHours(d.hourly);
+  $('sndEvRows').innerHTML = d.events.map(e => `<tr><td class="n">${whenT(e.start)}</td><td>${esc(CAUSE[e.kind] || e.kind || '—')}${e.conf != null ? ` <span class="n" style="color:var(--ink-2)">${Math.round(e.conf * 100)}%</span>` : ''}</td><td><small style="color:var(--ink-2)">${esc(e.why || '')}</small></td></tr>`).join('');
+  $('sndEvEmpty').hidden = d.events.length > 0;
+  $('sndRows').innerHTML = d.sounds.map(s => `<tr><td class="n">${whenT(s.t)}</td><td>${esc(s.label)}</td><td>${sdot(s.grp)}${esc((SGRP[s.grp] || SGRP.other)[0])}</td><td class="n">${fmtDur(s.secs)}</td><td class="n">${Math.round(s.score * 100)}%</td></tr>`).join('');
+  $('sndEmpty').hidden = d.sounds.length > 0;
+  $('talkRows').innerHTML = d.speech.map(s => `<tr><td class="n">${whenT(s.t)}</td><td>${esc(s.text)}</td></tr>`).join('');
+  $('talkEmpty').hidden = d.speech.length > 0;
+}
+function drawSoundHours(rows) {
+  const cv = $('sndHours'), w = cv.clientWidth, h = 120, dpr = devicePixelRatio || 1;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const x = cv.getContext('2d'); x.scale(dpr, dpr); x.clearRect(0, 0, w, h);
+  const now = Math.floor(Date.now() / 3600e3) * 3600, n = Math.min(SND_H, 168), t0 = now - (n - 1) * 3600;
+  const by = {};
+  for (const r of rows) (by[r.t] = by[r.t] || []).push(r);
+  const tot = t => (by[t] || []).reduce((a, r) => a + r.s, 0);
+  let max = 60; for (let i = 0; i < n; i++) max = Math.max(max, tot(t0 + i * 3600));
+  const css = getComputedStyle(document.documentElement), bw = w / n, order = Object.keys(SGRP);
+  for (let i = 0; i < n; i++) {
+    let y = h - 14;
+    for (const k of order) {
+      const r = (by[t0 + i * 3600] || []).find(r => r.grp === k); if (!r) continue;
+      const bh = r.s / max * (h - 20);
+      x.fillStyle = css.getPropertyValue((SGRP[k][1].match(/--[\w-]+/) || [''])[0]) || '#888';
+      x.fillRect(i * bw + 1, y - bh, Math.max(1, bw - 2), bh); y -= bh;
+    }
+  }
+  x.fillStyle = css.getPropertyValue('--ink-2'); x.font = '11px ' + css.getPropertyValue('--num');
+  const step = n <= 6 ? 1 : n <= 24 ? 3 : 24;
+  for (let i = 0; i < n; i += step) { const d = new Date((t0 + i * 3600) * 1000);
+    x.fillText(n > 24 ? d.toLocaleDateString([], { day: 'numeric', month: 'short' }) : String(d.getHours()).padStart(2, '0') + ':00', i * bw + 2, h - 2); }
+}
+document.querySelectorAll('#sndRange button').forEach(b => b.addEventListener('click', () => {
+  SND_H = +b.dataset.h; try { localStorage.setItem('sonarSndH', SND_H); } catch (e) {} loadSound().catch(() => {});
+}));
+
 // ---- tabs
 let TAB = 'live';
 function showTab(t) {
   TAB = t;
   document.querySelectorAll('[role=tab]').forEach(b => { const on = b.dataset.tab === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
     if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
-  for (const id of ['live', 'gest', 'pc', 'power', 'net', 'map', 'alerts', 'daily', 'scan']) $('tab-' + id).hidden = id !== t;
+  for (const id of ['live', 'gest', 'pc', 'power', 'net', 'map', 'alerts', 'daily', 'scan', 'sound']) $('tab-' + id).hidden = id !== t;
   loadSystemTab(true);
   try { localStorage.setItem('sonarTab', t); } catch (e) {}
   if (t === 'live') { if (!wf.ready || Math.abs(wf.cv.getBoundingClientRect().width - wf.w) > 1) setupWaterfall(); dirty = true; refreshDay().catch(() => {}); if (window._sum) drawHeat(window._sum); }
   if (t === 'gest') { drawRef(); if (shownGesture) showGesture(shownGesture); }
   if (t === 'daily') loadNotes();
   if (t === 'scan') loadScan().catch(() => {});
+  if (t === 'sound') loadSound().catch(() => {});
 }
 document.querySelectorAll('[role=tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
 document.querySelector('.tabbar').addEventListener('keydown', e => {      // arrow keys move between pages, as tab strips do
@@ -1736,7 +1823,7 @@ async function init() {
   refreshSlow(); refreshDay().catch(() => {}); setInterval(refreshSlow, 10000); setInterval(() => { if (TAB === 'live') refreshDay().catch(() => {}); }, 60000);
   loadEcho().catch(() => {}); setInterval(() => { if (TAB === 'live' && !document.hidden) loadEcho().catch(() => {}); }, 2000);
   setInterval(() => $('clock').textContent = new Date().toLocaleTimeString(), 1000);
-  setInterval(() => { if (TAB === 'scan') loadScan().catch(() => {}); if (TAB === 'daily') loadNotes(); }, 30000);
+  setInterval(() => { if (TAB === 'scan') loadScan().catch(() => {}); if (TAB === 'daily') loadNotes(); if (TAB === 'sound') loadSound().catch(() => {}); }, 30000);
   let sysTick = 0;
   setInterval(() => { if (!document.hidden) loadSystemTab(++sysTick % 6 === 0); }, 10000);   // numbers every 10 s, charts every minute
   requestAnimationFrame(frame);

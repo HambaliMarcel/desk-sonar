@@ -93,6 +93,30 @@ def periodic(starts, t, tol=1.5, need=3, span=900):
 
 
 def diagnose(ev, f, ctx):
+    """Fingerprint + context first, then what the mic heard at that moment (ctx["heard"]: YAMNet labels from
+    transcribe.py, which arrive ~20-40 s after the event, so events are diagnosed again then)."""
+    kind, conf, why = _by_shape(ev, f, ctx)
+    heard = ctx.get("heard") or []
+    if not heard or kind in ("glitch", "machine-timer"):
+        return kind, conf, why
+    why += "; heard " + ", ".join(f"{h['label']} {h['score']:.2f}" for h in heard[:3])
+    best = {}
+    for h in heard:                                   # strongest label per group
+        if h["score"] > best.get(h["grp"], {"score": 0})["score"]:
+            best[h["grp"]] = h
+    small = kind in ("faint", "flutter", "insect", "pet-or-small", "unexplained", "sound", "person-room", "someone-away")
+    a, p, o = best.get("animal"), best.get("person"), best.get("household")
+    if a and a["score"] >= 0.4 and small:
+        insect = any(k in a["label"].lower() for k in ("insect", "mosquito", "fly", "bee", "cricket", "buzz"))
+        return ("insect" if insect else "pet-or-small"), round(min(0.9, 0.5 + a["score"] / 2), 2), why
+    if p and p["score"] >= 0.4 and kind in ("faint", "pet-or-small", "unexplained", "flutter", "insect"):
+        return "person-room", round(min(0.85, 0.45 + p["score"] / 2), 2), why
+    if o and o["score"] >= 0.5 and kind in ("unexplained", "flutter"):
+        return "sound", round(min(0.85, 0.45 + o["score"] / 2), 2), why
+    return kind, conf, why
+
+
+def _by_shape(ev, f, ctx):
     """ev: dict start,end,speed,approach,recede,range_m,artifact. ctx: idle_s, sound_jump_db, presence, cpu, periodic.
     Returns (kind, confidence 0-1, evidence text)."""
     dur = ev["end"] - ev["start"]
@@ -164,6 +188,12 @@ def context(store, ev, idle_s=None):
     pr = q("SELECT state FROM presence WHERE ts<=? ORDER BY ts DESC LIMIT 1", (t0,))
     cpu = q("SELECT cpu_load FROM pc WHERE ts BETWEEN ? AND ? ORDER BY ABS(ts-?) LIMIT 1", (int(t0) - 15, int(t0) + 15, int(t0)))
     starts = [r[0] for r in q("SELECT start FROM events WHERE start>=? AND start<? AND sim=0", (t0 - 900, t0 - 1))]
-    return {"idle_s": idle_s, "sound_jump_db": None if a is None or b is None else round(a - b, 1),
+    try:                                       # sound labels overlapping the event (none until its chunk is processed)
+        heard = [{"label": l, "grp": g, "score": s} for l, g, s in
+                 q("SELECT label, grp, MAX(score) FROM sounds WHERE ts<=? AND end>=? AND grp NOT IN ('machine','weather') "
+                   "GROUP BY label ORDER BY 3 DESC LIMIT 5", (t1 + 2, t0 - 2))]
+    except Exception:
+        heard = []
+    return {"heard": heard,"idle_s": idle_s, "sound_jump_db": None if a is None or b is None else round(a - b, 1),
             "presence": pr[0][0] if pr else None, "cpu": cpu[0][0] if cpu and cpu[0][0] is not None else 0,
             "periodic": (t1 - t0) < 1.2 and periodic(starts, t0)}

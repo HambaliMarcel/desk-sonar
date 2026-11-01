@@ -55,6 +55,9 @@ Sensors, so you read them right:
 - speech: what was said near the desk mic, transcribed locally (Whisper small, Indonesian; no audio is kept). Lines can be
   misheard, cut mid-word, or come from a TV/video; voices are not identified, so don't name speakers. Use it as context (people
   talking, a call, a video playing, someone asking about something), quote at most a few words, and never invent what was said.
+- sounds_heard: YAMNet labels (AudioSet classes) for what the mic heard, seconds and confidence, kind = person / animal / household /
+  machine / media / weather / other. Sonar event causes already use these (see "heard" in the evidence). Tie motion to sound when the
+  times match (footsteps with person-room motion, a cat meow with pet-or-small); a label is what a sound resembles, not proof.
 - pc: LibreHardwareMonitor sensors (temps in C, loads in %, fans in RPM, volts, SSD writes in MB/s). wall_w is ESTIMATED from CPU+GPU
   package power plus overhead, not metered; cost uses the PLN 900 VA tariff.
 - network: ping to the router and 1.1.1.1 every 5 s, Cloudflare speed test every 10 min (the line is unlimited).
@@ -279,6 +282,14 @@ class Pulse(threading.Thread):
                     break
                 lines.append({"t": time.strftime("%H:%M:%S", time.localtime(ts_)), "text": tx}); used += len(tx)
             d["speech"] = {"talk_s": _r(sum(x[1] for x in sp), 0), "lines_total": len(sp), "lines": lines}
+        try:
+            snd = q("SELECT label, grp, SUM(MIN(end, ?) - MAX(ts, ?)), MAX(score), MIN(ts) FROM sounds WHERE ts<? AND end>? "
+                    "GROUP BY label ORDER BY 3 DESC LIMIT 12", (t1, t0, t1, t0))
+        except Exception:
+            snd = []
+        if snd:
+            d["sounds_heard"] = [{"label": l, "kind": g, "s": _r(s, 0), "sure": _r(sc, 2), "first": _t(f) if f >= t0 else "before"}
+                                 for l, g, s, sc, f in snd if (s or 0) > 0]
 
         # echo
         ec = self.engine.echo

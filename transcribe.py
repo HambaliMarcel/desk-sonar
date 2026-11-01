@@ -1,9 +1,10 @@
-"""Speech in the room -> text, locally. The audio itself is never written anywhere.
+"""What the room sounds like -> labels and text, locally. The audio itself is never written anywhere.
 
 The sonar mic (48 kHz) is resampled to 16 kHz in memory and handed to a child process in 20 s chunks over a
-pipe. The child runs faster-whisper (int8, CPU, below-normal priority) with its built-in Silero VAD, so
-silence costs almost nothing and only speech is decoded. Only the text lands in the `speech` table (a few
-KB a day); the pulse notes read it. The owner asked for this (2026-11-01): transcripts may go to the AI
+pipe. The child runs YAMNet (AudioSet's 521 sound classes) on every chunk, which also finds the stretches
+with speech; only those go to Whisper (large-v3-turbo on the GPU through a whisper.cpp server, falling back
+to faster-whisper small on the CPU). Only labels (`sounds`) and text (`speech`) are stored, a few KB a day;
+motion events are re-diagnosed with the labels, and the pulse notes read both. The owner asked for this (2026-11-01): transcripts may go to the AI
 notes, but no audio files and no growing disk use.
 
 Run as `python transcribe.py --worker` only from Ears; it reads chunks on stdin and prints JSON lines.
@@ -17,9 +18,50 @@ import numpy as np
 ASR_SR = 16000
 CHUNK_S = 20                 # seconds per chunk handed to the child; a word cut at the edge is accepted
 MAX_BACKLOG = 3              # chunks waiting while the child is busy; older ones are dropped, never queued on disk
-MODEL = "small"              # 15 s of speech in ~4 s on 4 threads of the Ryzen 5 7500F (benchmarked 2026-11-01)
+MODEL = "small"              # CPU fallback: 15 s of speech in ~4 s on 4 threads of the Ryzen 5 7500F (2026-11-01)
+# GPU path (the owner's choice): whisper.cpp built with Vulkan for the RX 9060 XT, in its own copy so the Learning
+# Studio build in C:\AI\whisper.cpp is never touched
+GPU_SERVER = r"C:\AI\whisper-sonar\b\bin\Release\whisper-server.exe"
+GPU_MODEL = r"C:\AI\models\whisper\ggml-large-v3-turbo-q5_0.bin"
+GPU_PORT = 8741
+SPEECHY = ("speech", "conversation", "narration", "babbling", "whispering", "shout", "yell", "singing")
+SPEECH_MIN = 0.2             # YAMNet speech score that sends a stretch of audio to Whisper
 LANG = "id"                  # Indonesian with English mixed in; auto-detect picked English for Indonesian speech
 THREADS = 4
+YAMNET = ("zeropointnine/yamnet-onnx", "yamnet.onnx", "yamnet_class_map.csv")   # Google YAMNet, AudioSet 521 classes, 16 MB
+YAM_HOP, YAM_WIN = 0.48, 0.96                  # YAMNet frame step and window, seconds
+FRAME_MIN, ROW_MIN = 0.25, 0.35                # score for a frame to count / for a label to be logged at all
+# coarse groups by AudioSet display name; first match wins, anything else is "other"
+GROUPS = (
+    ("animal", ("animal", "dog", "bark", "howl", "growl", "cat", "meow", "purr", "hiss", "caterwaul", "bird", "chirp", "tweet",
+                "crow", "rooster", "chicken", "pigeon", "owl", "squawk", "insect", "mosquito", "fly, housefly", "cricket",
+                "bee, wasp", "buzz", "frog", "croak", "rodent", "mouse", "livestock", "goat", "cattle")),
+    ("person", ("speech", "conversation", "narration", "babbling", "laughter", "giggle", "chuckle", "baby", "crying", "sigh",
+                "cough", "sneeze", "sniff", "breathing", "snoring", "gasp", "footsteps", "walk", "run", "clapping",
+                "whistling", "humming", "singing", "shout", "yell", "scream", "whispering", "chewing", "burping", "hiccup",
+                "finger snapping", "children", "child", "groan", "grunt")),
+    ("household", ("door", "knock", "slam", "keys", "typing", "keyboard", "drawer", "cupboard", "dishes", "cutlery", "glass",
+                   "chink", "water tap", "sink", "toilet", "zipper", "packing", "paper", "rustle", "scissors", "writing",
+                   "microwave", "blender", "frying", "chopping", "squeak", "creak", "tap", "thump", "bang", "clatter",
+                   "shuffle", "slap", "smash", "wood", "plastic", "mouse click", "click", "tick-tock")),
+    ("machine", ("fan", "air conditioning", "engine", "vehicle", "car", "motorcycle", "truck", "bus", "train", "aircraft",
+                 "helicopter", "alarm", "beep", "bell", "siren", "ringtone", "telephone", "buzzer", "clock", "printer",
+                 "vacuum", "hair dryer", "drill", "hammer", "sawing", "power tool", "hum", "horn", "motor", "mechanisms")),
+    ("media", ("music", "television", "radio", "song", "musical", "guitar", "drum", "piano", "video game", "sound effect")),
+    ("weather", ("rain", "thunder", "wind", "water", "stream", "ocean")),
+)
+QUIET = {"silence", "white noise", "pink noise", "static", "noise", "inside, small room", "inside, large room or hall",
+         "outside, urban or manmade", "outside, rural or natural", "environmental noise", "echo", "reverberation"}
+
+
+def group_of(label):
+    low = label.lower()
+    for g, keys in GROUPS:
+        if any(k in low for k in keys):
+            return g
+    return "other"
+
+
 # Whisper invents these on noise/silence; a line that is only one of them is dropped
 HALLUCINATIONS = {"terima kasih", "terima kasih telah menonton", "thank you", "thanks for watching", "you",
                   "sampai jumpa", "subscribe", "like and subscribe", "selamat menonton"}
@@ -34,9 +76,14 @@ class Ears(threading.Thread):
         self.backlog = deque()
         self.child, self.busy = None, False
         self.status = {"state": "starting", "chunks": 0, "dropped": 0, "lines": 0, "proc_s": 0.0}
+        self.on_chunk = None                 # callback(t0, t1) once a chunk's text and sounds are stored
+        self.sent, self.open_rows = None, {}  # (t0, t1) in the child; label -> (rowid, end) of a sound still going on
         with store.lock:
             store.db.execute("CREATE TABLE IF NOT EXISTS speech(ts REAL, dur REAL, text TEXT, logprob REAL)")
             store.db.execute("CREATE INDEX IF NOT EXISTS speech_ts ON speech(ts)")
+            # one row per sound label while it lasts (a fan running all afternoon stays one row)
+            store.db.execute("CREATE TABLE IF NOT EXISTS sounds(ts REAL, end REAL, label TEXT, grp TEXT, secs REAL, score REAL)")
+            store.db.execute("CREATE INDEX IF NOT EXISTS sounds_ts ON sounds(ts)")
 
     def on(self):
         return self.store.setting("asr", "on") != "off"
@@ -88,7 +135,7 @@ class Ears(threading.Thread):
             return
         pcm = (np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes()
         try:
-            self.busy = True
+            self.busy, self.sent = True, (t0, t0 + len(x) / ASR_SR)
             self.child.stdin.write(struct.pack("<dI", t0, len(pcm)) + pcm)
             self.status["chunks"] += 1
         except Exception as e:
@@ -109,7 +156,14 @@ class Ears(threading.Thread):
                 self.status["state"] = "listening"
             elif m.get("done"):
                 self.busy = False
-                self.status["proc_s"] = m["proc_s"]
+                self.status["proc_s"], self.status["asr"] = m["proc_s"], m.get("asr")
+                if self.on_chunk and self.sent:
+                    try:
+                        self.on_chunk(*self.sent)
+                    except Exception as e:
+                        self.store.health("warn", f"speech: re-diagnosing events failed: {e!r}")
+            elif m.get("sound"):
+                self._sound(m)
             elif m.get("text"):
                 self.status["lines"] += 1
                 with self.store.lock:
@@ -117,11 +171,32 @@ class Ears(threading.Thread):
         self.busy = False
         self.status["state"] = "restarting"
 
+    def _sound(self, m):
+        lab = m["sound"]
+        with self.store.lock:
+            prev = self.open_rows.get(lab)
+            if prev and m["t"] - prev[1] <= 3:            # same sound carrying on from the last chunk: extend it
+                self.store.db.execute("UPDATE sounds SET end=?, secs=secs+?, score=MAX(score, ?) WHERE rowid=?",
+                                      (m["end"], m["secs"], m["score"], prev[0]))
+                self.open_rows[lab] = (prev[0], m["end"])
+            else:
+                cur = self.store.db.execute("INSERT INTO sounds VALUES (?,?,?,?,?,?)",
+                                            (m["t"], m["end"], lab, m["group"], m["secs"], m["score"]))
+                self.open_rows[lab] = (cur.lastrowid, m["end"])
+        self.status["sounds"] = self.status.get("sounds", 0) + 1
+
 
 def worker():
     """Child process: one chunk in on stdin (<double t0><uint32 nbytes><int16 pcm>), JSON lines out."""
-    from faster_whisper import WhisperModel
-    model = WhisperModel(MODEL, device="cpu", compute_type="int8", cpu_threads=THREADS)
+    import csv
+    import onnxruntime as ort
+    from huggingface_hub import hf_hub_download
+    asr = Asr()
+    opts = ort.SessionOptions(); opts.intra_op_num_threads = 2
+    yam = ort.InferenceSession(hf_hub_download(YAMNET[0], YAMNET[1]), opts, providers=["CPUExecutionProvider"])
+    with open(hf_hub_download(YAMNET[0], YAMNET[2]), encoding="utf-8") as f:
+        names = [r["display_name"] for r in csv.DictReader(f)]
+    speech_idx = [i for i, n in enumerate(names) if any(k in n.lower() for k in SPEECHY)]
     out = sys.stdout
     out.write(json.dumps({"ready": True}) + "\n"); out.flush()
     inp = sys.stdin.buffer
@@ -133,18 +208,115 @@ def worker():
         t0, n = struct.unpack("<dI", head)
         x = np.frombuffer(inp.read(n), np.int16).astype(np.float32) / 32768
         t = time.time()
-        segs, _ = model.transcribe(x, language=LANG, beam_size=1, vad_filter=True, condition_on_previous_text=False,
-                                   vad_parameters={"min_silence_duration_ms": 500})
-        for s in segs:
-            text = s.text.strip()
-            key = text.lower().strip(" .!?,")
-            if (len(key) < 2 or key in HALLUCINATIONS or s.no_speech_prob > 0.6 or s.avg_logprob < -1.0
-                    or s.compression_ratio > 2.4 or (key == last[0] and t0 + s.start - last[1] < 60)):
+        # what kind of sound: per label, how long it was the loudest-scoring class and how sure YAMNet was
+        sc = yam.run(None, {"waveform": x})[0]                     # frames x 521
+        top = sc.argmax(1)
+        tags = {}
+        for i, k in enumerate(top):
+            lab = names[k]
+            if sc[i, k] < FRAME_MIN or lab.lower() in QUIET:
                 continue
-            last = (key, t0 + s.start)
-            out.write(json.dumps({"t": round(t0 + s.start, 2), "dur": round(s.end - s.start, 2), "text": text,
-                                  "logprob": round(s.avg_logprob, 2)}, ensure_ascii=False) + "\n")
-        out.write(json.dumps({"done": True, "proc_s": round(time.time() - t, 2)}) + "\n"); out.flush()
+            g = tags.setdefault(lab, {"first": i, "last": i, "n": 0, "max": 0.0})
+            g["last"], g["n"], g["max"] = i, g["n"] + 1, max(g["max"], float(sc[i, k]))
+        for lab, g in tags.items():
+            if g["max"] >= ROW_MIN:
+                out.write(json.dumps({"sound": lab, "group": group_of(lab), "t": round(t0 + g["first"] * YAM_HOP, 2),
+                                      "end": round(t0 + g["last"] * YAM_HOP + YAM_WIN, 2),
+                                      "secs": round(g["n"] * YAM_HOP, 1), "score": round(g["max"], 2)}) + "\n")
+        # YAMNet doubles as the voice detector: Whisper only gets the stretches where someone is talking
+        for a, b in speech_spans(sc[:, speech_idx].max(1)):
+            seg_t0 = t0 + a / ASR_SR
+            for s in asr.transcribe(x[a:b]):
+                key = s["text"].lower().strip(" .!?,")
+                if (len(key) < 2 or key in HALLUCINATIONS or s["nsp"] > 0.6 or s["logprob"] < -1.0
+                        or s["cr"] > 2.4 or (key == last[0] and seg_t0 + s["start"] - last[1] < 60)):
+                    continue
+                last = (key, seg_t0 + s["start"])
+                out.write(json.dumps({"t": round(seg_t0 + s["start"], 2), "dur": round(s["end"] - s["start"], 2),
+                                      "text": s["text"], "logprob": round(s["logprob"], 2), "on": asr.where},
+                                     ensure_ascii=False) + "\n")
+        out.write(json.dumps({"done": True, "proc_s": round(time.time() - t, 2), "asr": asr.where}) + "\n"); out.flush()
+
+
+def speech_spans(p, on=SPEECH_MIN, pad=0.4):
+    """Sample ranges (16 kHz) where YAMNet's speech score per 0.48 s frame is high, padded and merged."""
+    spans = []
+    for i in np.flatnonzero(p >= on):
+        a = max(0, int((i * YAM_HOP - pad) * ASR_SR)); b = int((i * YAM_HOP + YAM_WIN + pad) * ASR_SR)
+        if spans and a <= spans[-1][1]:
+            spans[-1][1] = b
+        else:
+            spans.append([a, b])
+    return [(a, b) for a, b in spans if b - a >= int(0.8 * ASR_SR)]
+
+
+class Asr:
+    """Whisper on the GPU (whisper.cpp server, Vulkan, large-v3-turbo) with faster-whisper on the CPU as the fallback.
+    Audio goes to the server as an in-memory WAV over HTTP on loopback; nothing touches the disk."""
+
+    def __init__(self):
+        self.srv, self.cpu, self.where, self.fail_t = None, None, "gpu", 0.0
+
+    def _server(self):
+        import urllib.request
+        if time.time() - self.fail_t < 600:                   # GPU broke recently: stay on the CPU for 10 min
+            return False
+        try:                                                  # already up (ours, or one left over from a restart)
+            urllib.request.urlopen(f"http://127.0.0.1:{GPU_PORT}/", timeout=2); return True
+        except Exception:
+            pass
+        if not (Path(GPU_SERVER).is_file() and Path(GPU_MODEL).is_file()):
+            return False
+        self.srv = subprocess.Popen([GPU_SERVER, "-m", GPU_MODEL, "-l", LANG, "-t", "2", "--host", "127.0.0.1",
+                                     "--port", str(GPU_PORT)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                    creationflags=0x08000000 | 0x00004000)
+        for _ in range(120):                                  # model load onto the GPU
+            time.sleep(0.5)
+            try:
+                urllib.request.urlopen(f"http://127.0.0.1:{GPU_PORT}/", timeout=2); return True
+            except Exception:
+                if self.srv.poll() is not None:
+                    break
+        self.fail_t = time.time(); self.srv.kill(); return False
+
+    def transcribe(self, x):
+        if self._server():
+            try:
+                return self._gpu(x)
+            except Exception:
+                self.fail_t = time.time()
+                if self.srv:
+                    self.srv.kill()
+        return self._cpu(x)
+
+    def _gpu(self, x):
+        import io, urllib.request, wave, uuid
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(ASR_SR)
+            w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes())
+        bd = uuid.uuid4().hex
+        parts = [(f'--{bd}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n').encode()
+                 for k, v in (("response_format", "verbose_json"), ("language", LANG), ("temperature", "0.0"))]
+        body = b"".join(parts) + (f'--{bd}\r\nContent-Disposition: form-data; name="file"; filename="a.wav"\r\n'
+                                  f'Content-Type: audio/wav\r\n\r\n').encode() + buf.getvalue() + f"\r\n--{bd}--\r\n".encode()
+        req = urllib.request.Request(f"http://127.0.0.1:{GPU_PORT}/inference", body,
+                                     {"Content-Type": f"multipart/form-data; boundary={bd}"})
+        j = json.loads(urllib.request.urlopen(req, timeout=120).read())
+        self.where = "gpu"
+        return [{"start": float(s.get("start", 0)), "end": float(s.get("end", 0)), "text": s.get("text", "").strip(),
+                 "logprob": float(s.get("avg_logprob", 0)), "nsp": float(s.get("no_speech_prob", 0)),
+                 "cr": float(s.get("compression_ratio", 1))} for s in j.get("segments", [])]
+
+    def _cpu(self, x):
+        if self.cpu is None:
+            from faster_whisper import WhisperModel
+            self.cpu = WhisperModel(MODEL, device="cpu", compute_type="int8", cpu_threads=THREADS)
+        self.where = "cpu"
+        segs, _ = self.cpu.transcribe(x, language=LANG, beam_size=1, vad_filter=True, condition_on_previous_text=False,
+                                      vad_parameters={"min_silence_duration_ms": 500})
+        return [{"start": s.start, "end": s.end, "text": s.text.strip(), "logprob": s.avg_logprob,
+                 "nsp": s.no_speech_prob, "cr": s.compression_ratio} for s in segs]
 
 
 if __name__ == "__main__" and "--worker" in sys.argv:

@@ -527,6 +527,17 @@ class Engine(threading.Thread):
         except Exception as e:
             self.store.health("warn", f"diagnosis failed for event {eid}: {e!r}")
 
+    def rediagnose(self, t0, t1):
+        """Called by transcribe.Ears once a chunk's sound labels are stored: diagnose that chunk's events again
+        with what the mic heard (labels arrive 20-40 s after the event itself)."""
+        rows = self.store.q("SELECT id, start, end, max_speed, approach_s, recede_s, range_m, sig, idle_s, artifact FROM events "
+                            "WHERE sim=0 AND start<=? AND end>=?", (t1 + 2, t0 - 2))
+        for eid, s, e, v, a, r, rm, sig, idle, art in rows:
+            ev = {"start": s, "end": e, "speed": v, "approach": a, "recede": r, "range_m": rm, "artifact": art}
+            f = diagnose.sig_features(sig) if sig else None
+            kind, conf, why = diagnose.diagnose(ev, f, diagnose.context(self.store, ev, idle))
+            self.store.set_kind(eid, kind, conf, why, idle, "periodic" if kind == "machine-timer" else None)
+
     def _gesture_action(self, gesture, sim):
         """Optional: a wave toggles media play/pause. Off unless switched on in the dashboard."""
         if sim or gesture != "wave" or self.store.setting("wave_action", "off") != "media":
@@ -796,6 +807,22 @@ class Handler(BaseHTTPRequestHandler):
                 b = r[0][0]
                 self._json({"cols": SIG_COLS, "bins": len(b) // SIG_COLS, "data": list(b), "start": r[0][1],
                             "end": r[0][2], "gesture": r[0][3], "view_hz": VIEW_HZ})
+            elif u.path == "/api/sound":                # what the mic heard: labels, transcript, motion events beside them
+                hrs = min(float(qs.get("hours", ["6"])[0]), 168.0)
+                since, q = time.time() - hrs * 3600, self.store.q
+                ears = self.engine.ears
+                groups = {g: round(s or 0) for g, s in q("SELECT grp, SUM(secs) FROM sounds WHERE end>=? GROUP BY grp", (since,))}
+                hourly = q("SELECT CAST(ts/3600 AS INT)*3600, grp, SUM(secs) FROM sounds WHERE ts>=? GROUP BY 1, 2 ORDER BY 1", (since,))
+                self._json({
+                    "status": ears.status if ears else {"state": "off"}, "on": bool(ears and ears.on()),
+                    "groups": groups, "hourly": [{"t": t, "grp": g, "s": round(s or 0)} for t, g, s in hourly],
+                    "sounds": [{"t": t, "end": e, "label": l, "grp": g, "secs": s, "score": sc} for t, e, l, g, s, sc in
+                               q("SELECT ts, end, label, grp, secs, score FROM sounds WHERE end>=? ORDER BY ts DESC LIMIT 300", (since,))],
+                    "speech": [{"t": t, "dur": d, "text": x} for t, d, x in
+                               q("SELECT ts, dur, text FROM speech WHERE ts>=? ORDER BY ts DESC LIMIT 300", (since,))],
+                    "events": [{"start": s, "end": e, "kind": k, "conf": c, "why": w, "range_m": r} for s, e, k, c, w, r in
+                               q("SELECT start, end, kind, kind_conf, kind_why, range_m FROM events WHERE sim=0 AND artifact IS NULL "
+                                 "AND start>=? ORDER BY start DESC LIMIT 100", (since,))]})
             elif u.path == "/api/echo":                 # room echo profile (distance only, see echo.py)
                 snap = self.engine.echo.snapshot()
                 old = (self.store.q("SELECT ts, prof FROM echo WHERE ts<=? ORDER BY ts DESC LIMIT 1", (time.time() - 86400,))
@@ -956,6 +983,7 @@ def main():
     engine.echo = echo.Echo(store, engine)
     engine.echo.start()
     engine.ears = transcribe.Ears(store, SR)
+    engine.ears.on_chunk = engine.rediagnose
     engine.ears.start()
     intel =homeintel.HomeIntel(store, engine, mon)
     intel.start()
