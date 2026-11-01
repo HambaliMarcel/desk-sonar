@@ -15,7 +15,7 @@ import queue
 import sqlite3
 import threading
 import time
-from collections import deque
+from collections import Counter, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -234,15 +234,21 @@ class Engine(threading.Thread):
         self.ev = None
         self.pre_rows = deque(maxlen=ENTER_FRAMES + 3)      # frames just before motion is confirmed
         self.last_glitch, self.glitches, self.low_since = 0.0, 0, None
+        self.glitch_why = Counter()          # what triggered each dropout hold, for the health log
         self.far_hist, self.far_lim = deque(maxlen=600), None
         self.carrier_recent = deque(maxlen=int(3 * SR / HOP))    # ~3 s of carrier levels, glitched frames too
-        self.moved_since = None
+        self.carrier_hist, self.dip_db = deque(maxlen=int(30 * SR / HOP)), 8.0   # ~30 s: how much it fades
+        self.moved_since, self.drop_since = None, None
         self.t0 = time.time()
+
+    def _glitch(self, why):
+        self.last_glitch = time.time()
+        self.glitch_why[why] += 1
 
     # audio callbacks ---------------------------------------------------
     def _out(self, outdata, frames, t, status):
         if status.output_underflow:
-            self.last_glitch = time.time()
+            self._glitch("underflow")
         n = (np.arange(frames) + self.phase) / SR
         ramp = np.clip(self.fade + np.arange(frames) / (SR * 0.5), 0, 1)
         self.fade = ramp[-1]
@@ -260,7 +266,7 @@ class Engine(threading.Thread):
 
     def _in(self, indata, frames, t, status):
         if status.input_overflow:
-            self.last_glitch = time.time()
+            self._glitch("overflow")
         with self.lock:
             self.ring.extend(indata[:, 0])
         if self.echo:
@@ -346,17 +352,34 @@ class Engine(threading.Thread):
                 self._learn_again()
                 return None
 
-        # a brief carrier dip is a dropout the driver didn't flag; a long one is a muted speaker (reported below)
-        if self.carrier_norm is not None and carrier_db < self.carrier_norm - 8:
+        # a brief carrier dip is a dropout the driver didn't flag; a long one is a muted speaker (reported below).
+        # Someone moving near the desk makes the carrier fade in and out (their echo beats against the direct
+        # sound), so the dip limit widens with the carrier's recent spread: with people in the room a fixed 8 dB
+        # threw away a third of all frames - exactly while there was motion to see (2026-11-01).
+        self.carrier_hist.append(carrier_db)
+        if len(self.carrier_hist) >= 100 and len(self.carrier_hist) % 50 == 0:
+            h = np.array(self.carrier_hist); med = float(np.median(h))
+            self.dip_db = max(8.0, 4 * 1.4826 * float(np.median(np.abs(h - med))))
+        if self.carrier_norm is not None and carrier_db < self.carrier_norm - self.dip_db:
             self.low_since = self.low_since or time.time()
             if time.time() - self.low_since < 3:
-                self.last_glitch = time.time()
+                self._glitch("carrier-dip")
+            elif carrier_db < self.carrier_norm - CARRIER_DROP_DB:
+                # speaker muted or off: nothing to measure echoes against, and dividing by a missing carrier
+                # would read as motion - sit out until it comes back (reported once, cleared below)
+                if self.status.get("health") != "carrier-low":
+                    self.store.health("warn", f"carrier dropped to {carrier_db:.1f} dB (speaker muted or volume down?)")
+                self.status["health"] = "carrier-low"
+                self._set_state("offline")
+                return None
         else:
             self.low_since = None
-        # broadband click: energy far outside any possible Doppler shift jumps above its usual level
-        far_db = 10 * math.log10(float(spec[self.far].mean()) / carrier + 1e-20)
+        # broadband click: energy far outside any possible Doppler shift jumps above its usual level.
+        # Measured against the calibrated carrier, not this frame's: a fading carrier is not a click.
+        ref_power = 10 ** (self.carrier_norm / 10) if self.carrier_norm is not None else carrier
+        far_db = 10 * math.log10(float(spec[self.far].mean()) / ref_power + 1e-20)
         if self.far_lim is not None and far_db > self.far_lim:
-            self.last_glitch = time.time()
+            self._glitch("click")
         elif time.time() - self.last_glitch > GLITCH_HOLD_S:
             self.far_hist.append(far_db)
             if len(self.far_hist) >= 100 and (self.far_lim is None or len(self.far_hist) % 50 == 0):
@@ -367,7 +390,8 @@ class Engine(threading.Thread):
         if time.time() - self.last_glitch < GLITCH_HOLD_S:
             self.glitches += 1
             if self.glitches % 200 == 1:
-                self.store.health("warn", f"audio dropouts (CPU busy?): ignoring affected frames ({self.glitches} so far)")
+                why = ", ".join(f"{k} {v}" for k, v in self.glitch_why.most_common())
+                self.store.health("warn", f"audio dropouts: ignoring affected frames ({self.glitches} so far; triggers: {why})")
             return None
 
         learning = el < 0.8 + LEARN_S or len(self.learn) < 20
@@ -458,11 +482,18 @@ class Engine(threading.Thread):
             self.ev = None
 
         health = "ok"
-        if carrier_db < self.carrier_norm - CARRIER_DROP_DB:
+        was_low = self.status.get("health") == "carrier-low"
+        # warn only when it stays down (a deep fade from someone walking past lasts well under a second),
+        # with 3 dB of hysteresis so a carrier sitting right at the limit doesn't flap the warning
+        if carrier_db < self.carrier_norm - CARRIER_DROP_DB + (3 if was_low else 0):
+            self.drop_since = self.drop_since or now
+        else:
+            self.drop_since = None
+        if self.drop_since and (was_low or now - self.drop_since >= 3):
             health = "carrier-low"
-            if self.status.get("health") != "carrier-low":
+            if not was_low:
                 self.store.health("warn", f"carrier dropped to {carrier_db:.1f} dB (speaker muted or volume down?)")
-        elif self.status.get("health") == "carrier-low":
+        elif was_low:
             self.store.health("info", "carrier back to normal")
         self.status["health"] = health
         self._set_state("motion" if self.motion else "still")
