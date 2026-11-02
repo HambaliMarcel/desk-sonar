@@ -1,0 +1,9 @@
+name: sewa-leads
+version: "1.0.0"
+description: "Rental admin for strangers on the shared WhatsApp bot: no tools ever, every chat logged as a lead, Cold/Warm/Hot funnel with recaps to Budi, and one follow-up after 24 h of silence."
+author: HambaliMarcel
+hooks:
+  - pre_gateway_dispatch
+  - pre_llm_call
+  - transform_llm_output
+  - pre_tool_call

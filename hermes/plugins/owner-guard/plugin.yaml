@@ -1,0 +1,9 @@
+name: owner-guard
+version: "1.0.0"
+description: "WhatsApp is open to every DM (the rental admin). Only Budi's numbers get Cindy's tools; anyone else who reaches this profile gets no tools and a short hand-off answer."
+author: HambaliMarcel
+hooks:
+  - pre_gateway_dispatch
+  - pre_tool_call
+  - pre_llm_call
+  - transform_llm_output

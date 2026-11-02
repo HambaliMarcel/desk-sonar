@@ -1,0 +1,11 @@
+description: Admin sewa apartemen Arunika (WhatsApp, tanpa tool)
+description_auto: false
+ui_meta:
+  hermes-bots:
+    shape: blobatar
+    color: hsl(252 68% 58%)
+    imageKind: shape
+    title: ''
+    custom: true
+_ui_meta_revisions:
+  hermes-bots: 1
