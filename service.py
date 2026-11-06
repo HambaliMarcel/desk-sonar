@@ -27,6 +27,7 @@ import sounddevice as sd
 
 import analysis
 import bridge
+import costpage
 import diagnose
 import echo
 import homeintel
@@ -674,8 +675,8 @@ class Handler(BaseHTTPRequestHandler):
         global _last_manual
         u = urlparse(self.path); qs = parse_qs(u.query)
         try:
-            if u.path in ("/", "/sewa", "/talk"):
-                body = (HERE / {"/": "dashboard.html", "/sewa": "sewa.html", "/talk": "bridge.html"}[u.path]).read_bytes()
+            if u.path in ("/", "/sewa", "/talk", "/cost"):
+                body = (HERE / {"/": "dashboard.html", "/sewa": "sewa.html", "/talk": "bridge.html", "/cost": "cost.html"}[u.path]).read_bytes()
                 self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Cache-Control", "no-cache")        # a phone otherwise keeps an old page after updates
                 self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
@@ -815,6 +816,8 @@ class Handler(BaseHTTPRequestHandler):
                 b = r[0][0]
                 self._json({"cols": SIG_COLS, "bins": len(b) // SIG_COLS, "data": list(b), "start": r[0][1],
                             "end": r[0][2], "gesture": r[0][3], "view_hz": VIEW_HZ})
+            elif u.path == "/api/cost":                 # last Claude-cost scan (the Cost page's Run button makes a new one)
+                self._json(costpage.last() or costpage.run())
             elif u.path in ("/api/bridge/poll", "/api/bridge/session"):     # Talk page: chat with the Cursor agent
                 if not self._bridge_ok():
                     self.send_error(403); return
@@ -875,6 +878,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path); qs = parse_qs(u.query)
+        if u.path == "/api/cost/run":
+            if self.headers.get("X-Uranium") != "1":    # same CORS guard as Sewa
+                self.send_error(403); return
+            self._json(costpage.run(refresh_fx=qs.get("fx", ["0"])[0] == "1", exact=qs.get("exact", ["0"])[0] == "1")); return
         if u.path in ("/api/bridge/send", "/api/bridge/say"):
             if not self._bridge_ok():
                 self.send_error(403); return

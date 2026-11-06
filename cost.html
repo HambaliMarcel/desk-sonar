@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Claude cost · Uranium</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --body:#d9d5cc; --body-2:#cdc8be; --panel:#e6e2da; --edge:#b4ad9f; --hi:rgba(255,255,255,.55);
+  --ink:#1c1e21; --ink-2:#55585d; --accent:#d4541b; --accent-ink:#9c3a0d; --ok:#2f8a55; --bad:#b8352f; --warn:#b5841a;
+  --ui:"Archivo",system-ui,sans-serif; --num:"JetBrains Mono",ui-monospace,Consolas,monospace; color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --body:#1b1d20; --body-2:#2a2d31; --panel:#222428; --edge:#363a3f; --hi:rgba(255,255,255,.04);
+  --ink:#e6e2da; --ink-2:#a3a097; --accent:#ef6a2c; --accent-ink:#f39060; --ok:#5fc48a; --bad:#ec6a62; --warn:#e0b54e; color-scheme:dark;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--body);color:var(--ink);font:15px/1.5 var(--ui);font-stretch:96%;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{font:inherit;color:inherit}
+a{color:var(--accent-ink);text-underline-offset:3px}
+.n{font-family:var(--num);font-variant-numeric:tabular-nums}
+.bar{display:flex;align-items:center;gap:10px 14px;padding:10px max(14px,env(safe-area-inset-left));border-bottom:1px solid var(--edge);
+  background:var(--panel);flex-wrap:wrap;position:sticky;top:0;z-index:2}
+.bar .back{color:var(--ink-2);text-decoration:none;font-size:13px}
+.bar h1{font:700 19px/1 var(--ui);font-stretch:82%;margin:0}
+.bar .right{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.btn{appearance:none;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:8px;padding:7px 14px;font:600 14px var(--ui)}
+.btn.ghost{background:var(--body-2);border-color:var(--edge);color:var(--ink)}
+.btn:active{transform:translateY(1px)} .btn[disabled]{opacity:.55;cursor:progress}
+main{max-width:980px;margin:0 auto;padding:16px max(14px,env(safe-area-inset-left)) 40px;display:grid;gap:14px}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:14px 16px}
+.card h2{font:700 15px var(--ui);font-stretch:85%;margin:0 0 2px}
+.card .sub{color:var(--ink-2);font-size:13px;margin:0 0 10px}
+.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.big{background:var(--body);border:1px solid var(--edge);border-radius:10px;padding:12px 14px}
+.big small{display:block;color:var(--ink-2);font-size:12.5px}
+.big b{display:block;font:600 24px/1.25 var(--num);letter-spacing:-.02em}
+.big.main{border-color:var(--accent)} .big.main b{color:var(--accent-ink)}
+.big em{font-style:normal;color:var(--ink-2);font:400 13px var(--num)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--edge);white-space:nowrap}
+th:first-child,td:first-child{text-align:left} th{color:var(--ink-2);font-weight:600;font-size:12.5px}
+.scroll{overflow-x:auto}
+.note{font-size:13px;color:var(--ink-2)} .note b{color:var(--ink)}
+.chip{display:inline-block;border:1px solid var(--edge);border-radius:99px;padding:1px 9px;font-size:12.5px;background:var(--body)}
+.chip.bad{color:var(--bad);border-color:var(--bad)}
+#msg{min-height:1.4em;font-size:13px}
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="back" href="/">← Uranium</a>
+  <h1>Claude cost</h1>
+  <span class="chip" id="stamp">—</span>
+  <div class="right">
+    <button class="btn ghost" id="runFx" type="button" title="Also fetch a fresh USD to IDR rate now">Refresh rate</button>
+    <button class="btn" id="run" type="button">Run meter</button>
+  </div>
+</header>
+<main>
+  <div id="msg" role="status" aria-live="polite"></div>
+  <section class="card">
+    <h2>Spent so far through Cursor</h2>
+    <p class="sub" id="scope">—</p>
+    <div class="hero">
+      <div class="big main"><small>Most likely (90% cache hits)</small><b id="likelyIdr">—</b><em id="likelyUsd">—</em></div>
+      <div class="big"><small>Low (all input cached)</small><b id="lowIdr">—</b><em id="lowUsd">—</em></div>
+      <div class="big"><small>High (no caching)</small><b id="highIdr">—</b><em id="highUsd">—</em></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>Tokens</h2>
+    <p class="sub">Estimated: Cursor stores no billed token counts, so these are modelled from message sizes and context growth.</p>
+    <div class="hero">
+      <div class="big"><small>Input tokens (context re-sent each step)</small><b id="tin">—</b></div>
+      <div class="big"><small>Output tokens</small><b id="tout">—</b></div>
+      <div class="big"><small>Model requests</small><b id="reqs">—</b></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>By model</h2>
+    <p class="sub">Price per million tokens, in USD, from the Anthropic price list.</p>
+    <div class="scroll"><table id="byModel"><thead><tr><th>Model</th><th>Chats</th><th>In</th><th>Cache read</th><th>Out</th><th>Likely</th><th>Likely IDR</th></tr></thead><tbody></tbody></table></div>
+  </section>
+  <section class="card">
+    <h2>Each chat</h2>
+    <div class="scroll"><table id="chats"><thead><tr><th>Chat</th><th>Started</th><th>Requests</th><th>Input tok</th><th>Output tok</th><th>Likely USD</th><th>Likely IDR</th></tr></thead><tbody></tbody></table></div>
+  </section>
+  <section class="card">
+    <h2>How to read this</h2>
+    <p class="note" id="foot">—</p>
+    <p class="note"><b>Not an invoice.</b> The exact number is in the Anthropic Console under Usage and Cost. Totals never go down: a chat that is deleted from Cursor later keeps its last estimate in the ledger.</p>
+  </section>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const fmt = v => Math.round(v).toLocaleString('id-ID');
+  const idr = v => 'Rp' + fmt(v);
+  const usd = v => '$' + v.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const cell = (tr, t, cls) => { const td = document.createElement('td'); td.textContent = t; if (cls) td.className = cls; tr.appendChild(td); };
+
+  function draw(d) {
+    if (!d || !d.totals) { $('msg').textContent = 'No data yet. Press Run meter.'; return; }
+    const t = d.totals, fx = d.fx || {};
+    $('stamp').textContent = 'last run ' + (d.ran_at || d.updated || '—');
+    $('scope').textContent = d.chats + ' Cursor chats on Claude models · ' + t.requests + ' model requests';
+    $('likelyIdr').textContent = idr(t.likely_idr); $('likelyUsd').textContent = usd(t.likely);
+    $('lowIdr').textContent = idr(t.low_idr);       $('lowUsd').textContent = usd(t.low);
+    $('highIdr').textContent = idr(t.high_idr);     $('highUsd').textContent = usd(t.high);
+    $('tin').textContent = fmt(t.in_tok); $('tout').textContent = fmt(t.out_tok); $('reqs').textContent = fmt(t.requests);
+
+    const mb = $('byModel').tBodies[0]; mb.innerHTML = '';
+    for (const [m, v] of Object.entries(d.by_model || {})) {
+      const tr = document.createElement('tr'); cell(tr, m + (v.price_known ? '' : ' (price unknown)'), 'n'); cell(tr, v.chats, 'n');
+      cell(tr, '$' + v.price.input, 'n'); cell(tr, '$' + v.price.cache_read, 'n'); cell(tr, '$' + v.price.output, 'n');
+      cell(tr, usd(v.likely), 'n'); cell(tr, idr(v.likely_idr), 'n'); mb.appendChild(tr);
+    }
+    const cb = $('chats').tBodies[0]; cb.innerHTML = '';
+    for (const r of (d.rows || []).slice().reverse()) {
+      const tr = document.createElement('tr');
+      cell(tr, (r.name || '(untitled)').slice(0, 46) + ' · ' + r.id.slice(0, 6));
+      cell(tr, r.created ? new Date(r.created).toLocaleString('en-GB', {dateStyle: 'short', timeStyle: 'short'}) : '—', 'n');
+      cell(tr, r.requests, 'n'); cell(tr, fmt(r.in_tok), 'n'); cell(tr, fmt(r.out_tok), 'n');
+      cell(tr, usd(r.likely), 'n'); cell(tr, idr(r.likely_idr), 'n'); cb.appendChild(tr);
+    }
+    const stale = fx.stale ? ' This rate could not be refreshed and is the last one known.' : '';
+    $('foot').textContent = 'Prices: Anthropic list prices checked ' + d.prices_checked + '. USD to IDR: Rp' + fmt(fx.rate || 0) +
+      ' per dollar from ' + (fx.source || '?') + (fx.as_of ? ' (' + fx.as_of + ')' : '') + ', refreshed at most every 6 hours.' + stale +
+      ' "Likely" assumes ' + Math.round((d.cache_hit_assumed || 0.9) * 100) + '% of input tokens are cache reads, which is typical for long agent chats.';
+    if (d.error) { $('msg').textContent = 'Scan failed: ' + d.error + ' (showing the last good result).'; }
+    else if (d.busy) { $('msg').textContent = 'A scan is already running; showing the previous result.'; }
+    else if (fx.stale) { $('msg').textContent = 'Exchange rate could not be refreshed; using the last known rate.'; }
+    else { $('msg').textContent = ''; }
+  }
+
+  async function load(path, opt) {
+    const r = await fetch(path, Object.assign({cache: 'no-store'}, opt || {}));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }
+  async function run(fx) {
+    $('run').disabled = $('runFx').disabled = true; $('msg').textContent = 'Scanning Cursor data…';
+    try { draw(await load('/api/cost/run' + (fx ? '?fx=1' : ''), {method: 'POST', headers: {'X-Uranium': '1'}})); }
+    catch (e) { $('msg').textContent = 'Could not run the meter: ' + e.message; }
+    $('run').disabled = $('runFx').disabled = false;
+  }
+  $('run').onclick = () => run(false); $('runFx').onclick = () => run(true);
+  load('/api/cost').then(draw).catch(e => { $('msg').textContent = 'Could not load: ' + e.message; });
+})();
+</script>
+</body>
+</html>
