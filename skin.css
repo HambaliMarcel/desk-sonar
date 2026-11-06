@@ -86,3 +86,63 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
   .split,.halves{grid-template-columns:minmax(0,1fr)!important}
   .tabbar{margin-left:-4px;margin-right:-4px}
 }
+
+/* ---- one app bar for Sewa and Cost: a single calm row, never wraps into a pile */
+.bar{flex-wrap:nowrap!important;gap:10px!important;padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left))!important;min-height:58px}
+.bar .back{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:0!important;background:var(--body-2);border:1px solid var(--edge);color:var(--ink)!important;transition:transform .12s}
+.bar .back::before{content:"\2039";font-size:26px;line-height:1;margin-top:-3px;color:var(--ink)}
+.bar .back:active{transform:scale(.92)}
+.bar h1{flex:none;font-size:20px!important}
+.bar .unit{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px!important}
+.bar .chips{display:flex!important;gap:6px;flex:1 1 0;min-width:0;overflow-x:auto;scrollbar-width:none}
+.bar .chips::-webkit-scrollbar{display:none}
+.bar .chips .chip,.bar>.chip{flex:none;white-space:nowrap;font-size:13px;padding:4px 11px}
+.bar .right{flex:none!important;margin-left:auto;flex-wrap:nowrap!important;gap:8px!important}
+.bar .btn{white-space:nowrap;padding:8px 14px;font-size:14px}
+.lamp{font-size:13.5px!important;white-space:nowrap}
+@media (max-width:760px){
+  .bar{gap:8px!important}
+  .bar .unit,.bar .chips{display:none!important}
+  .bar .btn{padding:7px 11px;font-size:13.5px}
+  .bar>.chip{display:none}
+  #botLabel{display:none}
+}
+
+/* ---- Sewa: text big enough to read on a phone */
+.msg{font-size:16px!important;line-height:1.5!important;padding:9px 13px 7px!important;border-radius:16px!important}
+.msg .meta{font-size:12.5px!important}
+.msg.prospect{border-top-left-radius:5px!important}
+.msg.admin,.msg.owner,.msg.follow-up{border-top-right-radius:5px!important}
+.msg.cont{border-radius:16px!important}
+.day{font-size:12.5px!important;padding:3px 12px!important}
+.note-line{font-size:13px!important}
+.item .last{font-size:14.5px!important}
+.item .tm{font-size:12.5px!important}
+.item b,.item .nm{font-size:16px}
+.pill{font-size:11.5px!important;padding:2px 8px!important;border-radius:999px!important}
+.pane-head h2{font-size:17px!important}
+.chat-head .who b{font-size:17px!important}
+.chat-head .who small{font-size:13px!important}
+.compose{padding:10px 12px max(12px,env(safe-area-inset-bottom))!important}
+.compose textarea{font-size:16px!important;min-height:46px!important;border-radius:23px!important;padding:11px 16px!important}
+.compose .opt{font-size:13px!important}
+.sec h3{font-size:13px!important}
+.sum,.facts,.unitbox dl{font-size:14.5px!important}
+.feed li{font-size:14px!important}
+.feed .top span{font-size:12px!important}
+.lbl{font-size:13.5px!important}
+.empty,.welcome p{font-size:15px!important}
+#filter{overflow-x:auto;scrollbar-width:none;border-radius:999px}
+#filter::-webkit-scrollbar{display:none}
+#filter button{flex:1 0 auto!important;font-size:13px!important;padding:6px 10px!important}
+.chat-head .seg button{font-size:13px!important}
+.pane,.pane.list,.pane.chat,.pane.side{border-radius:var(--r-card)}
+@media (max-width:760px){.app.info .side{inset:calc(66px + env(safe-area-inset-top)) 8px 8px 8px!important}}
+
+/* ---- dashboard rail: the three other pages become icon buttons so nothing is cut off */
+.tabbar{justify-content:flex-start}
+.tabbar a.tab-btn{font-size:0!important;gap:0;padding:9px 11px!important;margin-left:0!important}
+.tabbar a.tab-btn svg{width:20px;height:20px}
+.tabbar a.tab-btn:first-of-type{margin-left:auto!important}
+@media (min-width:1700px){.tabbar a.tab-btn{font-size:14px!important;gap:8px;padding:9px 15px!important}}
+.tab-btn{padding:9px 12px!important}
