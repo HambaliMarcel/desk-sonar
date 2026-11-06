@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#e6e2da" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222428" media="(prefers-color-scheme: dark)">
 <title>Talk · Uranium</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,25 +16,25 @@
 :root{
   --body:#d9d5cc; --body-2:#cdc8be; --panel:#e6e2da; --edge:#b4ad9f; --hi:rgba(255,255,255,.55);
   --ink:#1c1e21; --ink-2:#55585d; --accent:#d4541b; --accent-ink:#9c3a0d;
-  --bub-agent:#f3f0ea; --bub-me:#d4541b; --bub-me-ink:#fff; --ok:#2f8a55; --bad:#b8352f;
+  --bub-agent:#f3f0ea; --bub-me:#d4541b; --bub-me-ink:#fff; --code:#e9e5dc; --ok:#2f8a55; --bad:#b8352f;
   --ui:"Archivo",system-ui,sans-serif; --num:"JetBrains Mono",ui-monospace,Consolas,monospace;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
   --body:#1b1d20; --body-2:#2a2d31; --panel:#222428; --edge:#363a3f; --hi:rgba(255,255,255,.04);
   --ink:#e6e2da; --ink-2:#a3a097; --accent:#ef6a2c; --accent-ink:#f39060;
-  --bub-agent:#2c3035; --bub-me:#c9541f; --bub-me-ink:#fff; --ok:#5fc48a; --bad:#ec6a62; color-scheme:dark;
+  --bub-agent:#2c3035; --bub-me:#c9541f; --bub-me-ink:#fff; --code:#1a1c1f; --ok:#5fc48a; --bad:#ec6a62; color-scheme:dark;
 }}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--body);color:var(--ink);font:15px/1.5 var(--ui);font-stretch:96%;-webkit-font-smoothing:antialiased;
-  display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+  display:flex;flex-direction:column;height:100dvh;overflow:hidden;overscroll-behavior:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button{font:inherit;color:inherit}
 a{color:var(--accent-ink);text-underline-offset:3px}
 
-.bar{display:flex;align-items:center;gap:10px 14px;padding:10px max(14px,env(safe-area-inset-left));border-bottom:1px solid var(--edge);
-  background:var(--panel);flex:none;flex-wrap:wrap}
+.bar{display:flex;align-items:center;gap:8px 14px;padding:9px max(14px,env(safe-area-inset-left));padding-top:max(9px,env(safe-area-inset-top));
+  border-bottom:1px solid var(--edge);background:var(--panel);flex:none;flex-wrap:wrap}
 .bar .back{color:var(--ink-2);text-decoration:none;font-size:13px}
 .bar h1{font:700 19px/1 var(--ui);font-stretch:82%;margin:0;letter-spacing:-.01em}
 .bar .right{margin-left:auto;display:flex;align-items:center;gap:10px}
@@ -42,26 +46,72 @@ a{color:var(--accent-ink);text-underline-offset:3px}
 .seg button{appearance:none;border:0;background:var(--body);padding:6px 12px;font:600 13px var(--ui);cursor:pointer;color:var(--ink-2)}
 .seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
 
-main{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width:860px;margin:0 auto}
-#list{flex:1;min-height:0;overflow-y:auto;padding:14px max(14px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:8px;
-  overscroll-behavior:contain}
-.m{max-width:86%;padding:9px 13px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--edge)}
-.m.me,.m.phone,.m.user{align-self:flex-end;background:var(--bub-me);border-color:var(--bub-me);color:var(--bub-me-ink)}
+main{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width:860px;margin:0 auto;position:relative}
+#list{flex:1;min-height:0;overflow-y:auto;padding:14px max(14px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:9px;
+  overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.m{max-width:88%;padding:9px 13px;border-radius:14px;overflow-wrap:anywhere;border:1px solid var(--edge);flex:none}
+.m.phone,.m.user{align-self:flex-end;background:var(--bub-me);border-color:var(--bub-me);color:var(--bub-me-ink)}
+.m.phone a,.m.user a{color:inherit}
 .m.agent,.m.assistant{align-self:flex-start;background:var(--bub-agent)}
 .m.system{align-self:center;border:0;background:none;color:var(--ink-2);font-size:13px}
+.m .who{display:block;font:600 11px var(--num);letter-spacing:.04em;text-transform:uppercase;opacity:.65;margin-bottom:2px}
 .m .ts{display:block;margin-top:3px;font:400 11px var(--num);opacity:.6}
-.empty{margin:auto;color:var(--ink-2);text-align:center;max-width:32ch}
-form{display:flex;gap:8px;align-items:flex-end;padding:10px max(14px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));
+.m p{margin:0} .m p+p,.m pre+p,.m p+pre{margin-top:.55em}
+.m code{font:13px var(--num);background:var(--code);padding:1px 5px;border-radius:5px}
+.m.phone code,.m.user code{background:rgba(0,0,0,.22)}
+.m pre{margin:.4em 0;padding:9px 11px;background:var(--code);border-radius:9px;overflow-x:auto;font:12.5px/1.45 var(--num);white-space:pre}
+.m pre code{background:none;padding:0}
+.atts{display:flex;flex-direction:column;gap:7px;margin-top:7px}
+.atts:first-child{margin-top:0}
+.atts img,.atts video{display:block;max-width:100%;border-radius:10px;background:#000}
+.atts img{max-height:52dvh;width:auto;object-fit:contain;cursor:zoom-in;background:var(--code)}
+.atts video{width:100%;max-height:60dvh}
+.atts audio{width:100%;min-width:230px}
+.file{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:10px;
+  text-decoration:none;color:inherit;font-size:14px;background:rgba(127,127,127,.1)}
+.file svg{flex:none;width:22px;height:22px}
+.file b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.file span{flex:none;font:12px var(--num);opacity:.7}
+.empty{margin:auto;color:var(--ink-2);text-align:center;max-width:34ch}
+#down{position:absolute;right:16px;bottom:12px;width:40px;height:40px;border-radius:50%;border:1px solid var(--edge);background:var(--panel);
+  box-shadow:0 2px 8px rgba(0,0,0,.2);display:none;align-items:center;justify-content:center;cursor:pointer;z-index:3}
+#down svg{width:18px;height:18px}
+
+#tray{display:none;gap:8px;overflow-x:auto;padding:8px max(14px,env(safe-area-inset-left)) 0;border-top:1px solid var(--edge);background:var(--panel)}
+#tray.on{display:flex}
+.chip{position:relative;flex:none;width:76px;height:76px;border-radius:10px;border:1px solid var(--edge);background:var(--body);overflow:hidden;
+  display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;padding:4px;color:var(--ink-2)}
+.chip img,.chip video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.chip .nm{position:relative;word-break:break-all;line-height:1.2;max-height:100%;overflow:hidden}
+.chip .x{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:14px;line-height:1;
+  cursor:pointer;z-index:2;padding:0}
+.chip .pg{position:absolute;left:0;bottom:0;height:4px;background:var(--accent);width:0;z-index:2}
+.chip.err{border-color:var(--bad)} .chip.err .nm{color:var(--bad)}
+
+form#f{display:flex;gap:6px;align-items:flex-end;padding:9px max(12px,env(safe-area-inset-left)) calc(9px + env(safe-area-inset-bottom));
   border-top:1px solid var(--edge);background:var(--panel)}
-textarea{flex:1;resize:none;max-height:32dvh;font:16px/1.4 var(--ui);color:var(--ink);background:var(--body);border:1px solid var(--edge);
-  border-radius:10px;padding:9px 11px;caret-color:var(--accent)}
-.btn{appearance:none;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:10px;padding:0 18px;height:42px;
-  font:600 15px var(--ui)}
-.btn:active{transform:translateY(1px)}
+form#f textarea{flex:1;min-width:0;resize:none;max-height:32dvh;font:16px/1.4 var(--ui);color:var(--ink);background:var(--body);border:1px solid var(--edge);
+  border-radius:12px;padding:9px 12px;caret-color:var(--accent)}
+.ib{appearance:none;flex:none;width:42px;height:42px;border-radius:12px;border:1px solid var(--edge);background:var(--body);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;color:var(--ink-2)}
+.ib svg{width:21px;height:21px}
+.ib:active{transform:translateY(1px)}
+.send{appearance:none;flex:none;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:12px;padding:0 16px;height:42px;font:600 15px var(--ui)}
+.send[disabled]{opacity:.5}
+#drop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);color:#fff;font:700 22px var(--ui);z-index:20;pointer-events:none}
+#drop.on{display:flex}
+#lb{position:fixed;inset:0;display:none;flex-direction:column;background:rgba(0,0,0,.92);z-index:30}
+#lb.on{display:flex}
+#lb .top{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));color:#fff;font-size:14px}
+#lb .top a,#lb .top button{color:#fff;background:none;border:0;font-size:15px;cursor:pointer;text-decoration:underline}
+#lb img{flex:1;min-height:0;width:100%;object-fit:contain;touch-action:pinch-zoom}
 dialog{border:1px solid var(--edge);border-radius:12px;background:var(--panel);color:var(--ink);max-width:min(420px,92vw)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog input{width:100%;font:16px var(--num);padding:9px 11px;border-radius:8px;border:1px solid var(--edge);background:var(--body);color:var(--ink);margin:10px 0}
 .note{font-size:12.5px;color:var(--ink-2)}
+.toast{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);background:var(--ink);color:var(--body);padding:7px 14px;border-radius:99px;font-size:13px;
+  opacity:0;pointer-events:none;transition:opacity .2s;z-index:4;max-width:90%;text-align:center}
+.toast.on{opacity:.95}
 </style>
 </head>
 <body>
@@ -71,41 +121,54 @@ dialog input{width:100%;font:16px var(--num);padding:9px 11px;border-radius:8px;
   <a class="back" href="/cost">Claude cost</a>
   <div class="right">
     <span class="lamp" id="lamp" data-on="0"><i></i><span id="lampTxt">connecting</span></span>
+    <div class="seg" id="stepsSeg" role="group" aria-label="Working notes"><button type="button" id="bSteps" aria-pressed="false" title="Show the agent's working notes between answers">Steps</button></div>
     <div class="seg" role="group" aria-label="View">
-      <button type="button" id="vChat" aria-pressed="true">Chat</button>
-      <button type="button" id="vSess" aria-pressed="false">Cursor session</button>
+      <button type="button" id="vSess" aria-pressed="true">Session</button>
+      <button type="button" id="vChat" aria-pressed="false">Messages</button>
     </div>
   </div>
 </header>
 <main>
   <div id="list" aria-live="polite"></div>
+  <button id="down" type="button" aria-label="Jump to latest"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4v12M5 11l5 5 5-5"/></svg></button>
+  <div class="toast" id="toast" role="status"></div>
+  <div id="tray" aria-label="Attachments to send"></div>
   <form id="f" autocomplete="off">
+    <button class="ib" type="button" id="bAttach" aria-label="Attach files, photos or video" title="Attach">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5 12.5 20a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg></button>
+    <button class="ib" type="button" id="bCam" aria-label="Take a photo or video" title="Camera">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
     <textarea id="in" rows="1" placeholder="Message the agent on Uranium…" enterkeyhint="send"></textarea>
-    <button class="btn" type="submit">Send</button>
+    <button class="send" id="bSend" type="submit">Send</button>
   </form>
+  <input type="file" id="pick" multiple hidden>
+  <input type="file" id="cam" accept="image/*,video/*" capture hidden>
 </main>
+<div id="drop">Drop to attach</div>
+<div id="lb" role="dialog" aria-label="Image"><div class="top"><span id="lbName"></span><span><a id="lbOpen" target="_blank" rel="noopener">Open original</a> &nbsp; <button id="lbClose" type="button">Close</button></span></div><img id="lbImg" alt=""></div>
 
 <dialog id="dlg">
   <form method="dialog" id="tf" style="display:block;border:0;padding:6px;background:none">
     <b>Access token</b>
     <p class="note">Anyone with this token can give the agent commands on this PC. Paste the token once; this phone remembers it.</p>
     <input id="tokIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="token">
-    <button class="btn" style="height:38px" value="ok">Save</button>
+    <button class="send" style="height:38px" value="ok">Save</button>
   </form>
 </dialog>
 
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const list = $('list'), lamp = $('lamp'), lampTxt = $('lampTxt');
+  const list = $('list'), lamp = $('lamp'), lampTxt = $('lampTxt'), tray = $('tray'), down = $('down');
   // token travels in the URL fragment (#t=...), which browsers never send to any server
   const frag = new URLSearchParams(location.hash.slice(1));
   if (frag.get('t')) { localStorage.setItem('talkTok', frag.get('t')); history.replaceState(null, '', location.pathname); }
   let TOK = localStorage.getItem('talkTok') || '';
-  let view = 'chat', since = 0, gen = 0;
+  let view = localStorage.getItem('talkView') === 'chat' ? 'chat' : 'session', gen = 0, since = 0;
 
   const hdr = () => ({'X-Token': TOK, 'X-Uranium': '1', 'Content-Type': 'application/json'});
   const state = (on, txt) => { lamp.dataset.on = on; lampTxt.textContent = txt; };
+  function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3500); }
   async function api(path, opt) {
     const r = await fetch(path, Object.assign({headers: hdr(), cache: 'no-store'}, opt || {}));
     if (r.status === 403) { state(0, 'bad token'); askToken(); throw new Error('403'); }
@@ -115,64 +178,186 @@ dialog input{width:100%;font:16px var(--num);padding:9px 11px;border-radius:8px;
   function askToken() { const d = $('dlg'); if (!d.open) d.showModal(); }
   $('tf').addEventListener('submit', () => { TOK = $('tokIn').value.trim(); localStorage.setItem('talkTok', TOK); $('tokIn').value = ''; reload(); });
 
-  function bubble(cls, text, ts) {
-    const near = list.scrollHeight - list.scrollTop - list.clientHeight < 140;
-    const d = document.createElement('div'); d.className = 'm ' + cls;
-    d.appendChild(document.createTextNode(text));
-    if (ts) { const s = document.createElement('span'); s.className = 'ts'; s.textContent = ts; d.appendChild(s); }
-    list.appendChild(d); if (near) list.scrollTop = list.scrollHeight;
+  // ---------- rendering
+  const ICON_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
+  const size = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+
+  // small, safe markdown: code fences, `inline code`, **bold**, http(s) links; everything is built with textContent
+  function inline(parent, line) {
+    line = line.replace(/!\[([^\]]*)\]\([^)]*\)/g, (_, alt) => '[image' + (alt ? ': ' + alt : '') + ']');   // local screenshot paths mean nothing on a phone
+    const re = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(https?:\/\/[^\s<>)\]]+)/g; let last = 0, m;
+    while ((m = re.exec(line))) {
+      if (m.index > last) parent.appendChild(document.createTextNode(line.slice(last, m.index)));
+      if (m[1]) parent.appendChild(el('code', '', m[1].slice(1, -1)));
+      else if (m[2]) parent.appendChild(el('b', '', m[2].slice(2, -2)));
+      else { const a = el('a', '', m[3]); a.href = m[3]; a.target = '_blank'; a.rel = 'noopener noreferrer'; parent.appendChild(a); }
+      last = m.index + m[0].length;
+    }
+    if (last < line.length) parent.appendChild(document.createTextNode(line.slice(last)));
   }
-  function empty(t) { list.innerHTML = ''; const e = document.createElement('div'); e.className = 'empty'; e.textContent = t; list.appendChild(e); }
+  function md(text) {
+    const frag = document.createDocumentFragment();
+    text.split(/```[^\n]*\n?/).forEach((part, i) => {
+      if (i % 2) { const pre = el('pre'); pre.appendChild(el('code', '', part.replace(/\n$/, ''))); frag.appendChild(pre); return; }
+      part.split(/\n{2,}/).forEach(par => { if (!par.trim()) return; const p = el('p');
+        par.split('\n').forEach((ln, j) => { if (j) p.appendChild(document.createElement('br')); inline(p, ln); }); frag.appendChild(p); });
+    });
+    return frag;
+  }
+  function fileNode(f) {
+    const u = f.url;
+    if (f.kind === 'image') { const i = el('img'); i.src = u; i.alt = f.name; i.loading = 'lazy'; i.onclick = () => lightbox(f); return i; }
+    if (f.kind === 'video') { const v = el('video'); v.src = u; v.controls = true; v.playsInline = true; v.preload = 'metadata'; return v; }
+    if (f.kind === 'audio') { const a = el('audio'); a.src = u; a.controls = true; a.preload = 'metadata'; return a; }
+    const a = el('a', 'file'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; if (f.kind !== 'pdf') a.download = f.name;
+    a.insertAdjacentHTML('beforeend', ICON_FILE); a.appendChild(el('b', '', f.name)); a.appendChild(el('span', '', size(f.size))); return a;
+  }
+  function lightbox(f) { $('lbImg').src = f.url; $('lbName').textContent = f.name; $('lbOpen').href = f.url; $('lb').classList.add('on'); }
+  $('lbClose').onclick = () => $('lb').classList.remove('on');
+  $('lb').addEventListener('click', e => { if (e.target === $('lb') || e.target === $('lbImg')) $('lb').classList.remove('on'); });
+
+  const LABEL = {phone: 'You · phone', user: 'You', agent: 'Agent', assistant: ''};
+  function buildMsg(it) {
+    const d = el('div', 'm ' + it.kind);
+    if (LABEL[it.kind] && it.kind !== 'phone' && it.kind !== 'user') d.appendChild(el('span', 'who', LABEL[it.kind]));
+    if (it.text) d.appendChild(md(it.text));
+    if (it.files && it.files.length) { const a = el('div', 'atts'); it.files.forEach(f => a.appendChild(fileNode(f))); d.appendChild(a); }
+    if (it.ts) d.appendChild(el('span', 'ts', it.ts.slice(11, 16) + (it.kind === 'phone' ? ' · phone' : '')));
+    return d;
+  }
+  // Rebuilding a message that did not change would restart a playing video, so the list is reconciled by key.
+  const nodes = new Map();
+  const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+  function render(items, emptyText) {
+    const near = list.scrollHeight - list.scrollTop - list.clientHeight < 160;
+    if (!items.length) { nodes.clear(); list.innerHTML = ''; list.appendChild(el('div', 'empty', emptyText)); return; }
+    const emp = list.querySelector('.empty'); if (emp) emp.remove();
+    const seen = new Map(), keep = new Set(); let ref = list.firstChild;
+    for (const it of items) {
+      const base = it.seq ? 'q' + it.seq : it.kind + hash(it.text || '') ; const n = (seen.get(base) || 0) + 1; seen.set(base, n);
+      const key = base + ':' + n, sig = hash(JSON.stringify(it));
+      let node = nodes.get(key);
+      if (!node || node.dataset.sig !== sig) { const nn = buildMsg(it); nn.dataset.sig = sig; if (node) node.remove(); node = nn; nodes.set(key, node); }
+      keep.add(key);
+      if (node === ref) ref = ref.nextSibling; else list.insertBefore(node, ref);
+    }
+    for (const [k, n] of nodes) if (!keep.has(k)) { n.remove(); nodes.delete(k); }
+    if (near) list.scrollTop = list.scrollHeight;
+  }
+  list.addEventListener('scroll', () => { down.style.display = list.scrollHeight - list.scrollTop - list.clientHeight > 260 ? 'flex' : 'none'; }, {passive: true});
+  down.onclick = () => list.scrollTo({top: list.scrollHeight, behavior: 'smooth'});
+
+  // ---------- polling
+  let wake = null;
+  const nap = ms => new Promise(r => { const t = setTimeout(r, ms); wake = () => { clearTimeout(t); r(); }; });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && wake) wake(); });
+  async function waitVisible() { while (document.hidden) await nap(5000); }
 
   async function reload() {
-    const my = ++gen; list.innerHTML = ''; since = 0;
+    const my = ++gen; nodes.clear(); list.innerHTML = ''; since = 0;
     if (!TOK) { askToken(); return; }
-    try {
-      if (view === 'chat') {
-        const d = await api('/api/bridge/poll?since=0&wait=0');
-        if (my !== gen) return;
-        if (!d.messages.length) empty('Nothing yet. Type below: the agent on Uranium reads it and answers here.');
-        for (const m of d.messages) { since = Math.max(since, m.seq); bubble(m.from, m.text, m.ts); }
-        list.scrollTop = list.scrollHeight; state(1, 'live');
-        loopChat(my);
-      } else {
-        loopSession(my);
-      }
-    } catch (e) { if (my === gen) state(0, 'offline'); }
+    first = true;
+    if (view === 'chat') loopChat(my); else loopSession(my);
   }
-  async function loopChat(my) {
-    while (my === gen) {
-      try {
-        const d = await api('/api/bridge/poll?since=' + since + '&wait=20');
-        if (my !== gen) return; state(1, 'live');
-        if (d.messages.length && list.querySelector('.empty')) list.innerHTML = '';
-        for (const m of d.messages) { since = Math.max(since, m.seq); bubble(m.from, m.text, m.ts); }
-      } catch (e) { if (my !== gen) return; state(0, 'offline'); await new Promise(r => setTimeout(r, 3000)); }
-    }
-  }
+  let first = true;
+  let steps = localStorage.getItem('talkSteps') === '1', sessItems = [], sessSig = '';
+  const drawSession = () => { render(sessItems.filter(i => steps || !i.work), 'Nothing here yet.'); };
   async function loopSession(my) {
-    let last = '';
+    sessSig = '';
     while (my === gen) {
+      await waitVisible();
       try {
         const d = await api('/api/bridge/session');
         if (my !== gen) return; state(1, 'chat ' + (d.chat || '?'));
-        const sig = JSON.stringify(d.messages.slice(-4));
-        if (sig !== last) { last = sig; list.innerHTML = ''; for (const m of d.messages) bubble(m.role, m.text); list.scrollTop = list.scrollHeight; }
-      } catch (e) { if (my !== gen) return; state(0, 'offline'); }
-      await new Promise(r => setTimeout(r, 2500));
+        const sig = hash(JSON.stringify(d.items));
+        if (sig !== sessSig) { sessSig = sig; sessItems = d.items; drawSession(); if (first) { list.scrollTop = list.scrollHeight; first = false; } }
+      } catch (e) { if (my !== gen) return; if (String(e.message) !== '403') state(0, 'offline'); }
+      await nap(2500);
+    }
+  }
+  $('bSteps').setAttribute('aria-pressed', steps);
+  $('bSteps').onclick = () => { steps = !steps; localStorage.setItem('talkSteps', steps ? '1' : '0'); $('bSteps').setAttribute('aria-pressed', steps); drawSession(); };
+  const chatItems = [];
+  async function loopChat(my) {
+    chatItems.length = 0;
+    while (my === gen) {
+      await waitVisible();
+      try {
+        const d = await api('/api/bridge/poll?since=' + since + '&wait=20');
+        if (my !== gen) return; state(1, 'live');
+        for (const m of d.messages) { since = Math.max(since, m.seq); chatItems.push({kind: m.from, text: m.text, files: m.files, ts: m.ts, seq: m.seq}); }
+        if (d.messages.length || first) { render(chatItems, 'Nothing yet. Type below: the agent on Uranium reads it and answers here.'); if (first) { list.scrollTop = list.scrollHeight; first = false; } }
+      } catch (e) { if (my !== gen) return; if (String(e.message) !== '403') state(0, 'offline'); await new Promise(r => setTimeout(r, 3000)); }
     }
   }
   function setView(v) {
-    view = v; $('vChat').setAttribute('aria-pressed', v === 'chat'); $('vSess').setAttribute('aria-pressed', v === 'session');
-    $('f').style.display = v === 'chat' ? 'flex' : 'none'; reload();
+    view = v; localStorage.setItem('talkView', v);
+    $('vChat').setAttribute('aria-pressed', v === 'chat'); $('vSess').setAttribute('aria-pressed', v === 'session'); reload();
   }
   $('vChat').onclick = () => setView('chat'); $('vSess').onclick = () => setView('session');
+  $('vChat').setAttribute('aria-pressed', view === 'chat'); $('vSess').setAttribute('aria-pressed', view === 'session');
 
+  // ---------- attachments
+  const pending = [];                 // {file, id, meta, xhr, node, err}
+  const MAX = 200 * 1024 * 1024;
+  function addFiles(files) {
+    for (const file of files) {
+      if (file.size > MAX) { toast(file.name + ' is over 200 MB'); continue; }
+      if (pending.length >= 10) { toast('10 files at most per message'); break; }
+      const p = {file, id: null, meta: null, err: false};
+      const n = el('div', 'chip'); p.node = n;
+      if (/^image\//.test(file.type)) { const i = el('img'); i.src = URL.createObjectURL(file); i.alt = ''; n.appendChild(i); }
+      else if (/^video\//.test(file.type)) { const v = el('video'); v.src = URL.createObjectURL(file) + '#t=0.1'; v.muted = true; v.playsInline = true; n.appendChild(v); }
+      else n.appendChild(el('span', 'nm', file.name));
+      const x = el('button', 'x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + file.name);
+      x.onclick = () => { if (p.xhr) p.xhr.abort(); pending.splice(pending.indexOf(p), 1); n.remove(); sync(); };
+      const pg = el('div', 'pg'); n.append(x, pg); p.pg = pg; tray.appendChild(n); pending.push(p); upload(p);
+    }
+    sync();
+  }
+  function upload(p) {
+    const xhr = new XMLHttpRequest(); p.xhr = xhr;
+    xhr.open('POST', '/api/bridge/upload?from=phone&name=' + encodeURIComponent(p.file.name || 'file'));
+    xhr.setRequestHeader('X-Token', TOK); xhr.setRequestHeader('X-Uranium', '1');
+    xhr.upload.onprogress = e => { if (e.lengthComputable) p.pg.style.width = (100 * e.loaded / e.total) + '%'; };
+    xhr.onload = () => {
+      if (xhr.status === 200) { p.meta = JSON.parse(xhr.responseText); p.id = p.meta.id; p.pg.style.width = '100%'; setTimeout(() => p.pg.remove(), 400); }
+      else { p.err = true; p.node.classList.add('err'); toast('Upload failed: ' + p.file.name + ' (' + xhr.status + ')'); }
+      p.xhr = null; sync();
+    };
+    xhr.onerror = () => { p.err = true; p.node.classList.add('err'); toast('Upload failed: ' + p.file.name); p.xhr = null; sync(); };
+    xhr.send(p.file);
+  }
+  function sync() {
+    tray.classList.toggle('on', pending.length > 0);
+    const busy = pending.some(p => p.xhr), bad = pending.some(p => p.err);
+    $('bSend').disabled = busy; $('bSend').textContent = busy ? 'Uploading…' : 'Send';
+    if (bad && !busy) $('bSend').title = 'Remove the failed files first';
+  }
+  $('bAttach').onclick = () => $('pick').click(); $('bCam').onclick = () => $('cam').click();
+  for (const id of ['pick', 'cam']) $(id).addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
+  addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); addFiles(fs); } });
+  let dragDepth = 0;
+  addEventListener('dragenter', e => { if (e.dataTransfer?.types?.includes('Files')) { dragDepth++; $('drop').classList.add('on'); } });
+  addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('drop').classList.remove('on'); } });
+  addEventListener('dragover', e => e.preventDefault());
+  addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('drop').classList.remove('on'); if (e.dataTransfer?.files?.length) addFiles([...e.dataTransfer.files]); });
+
+  // ---------- send
   $('f').addEventListener('submit', async e => {
-    e.preventDefault(); const t = $('in'), v = t.value.trim(); if (!v) return;
-    t.value = ''; t.style.height = '';
-    try { await api('/api/bridge/send', {method: 'POST', body: JSON.stringify({text: v})}); }
-    catch (x) { bubble('system', 'Send failed. Check the connection and try again.'); t.value = v; }
+    e.preventDefault();
+    const t = $('in'), v = t.value.trim();
+    if (pending.some(p => p.xhr)) return;
+    const ok = pending.filter(p => p.id);
+    if (pending.some(p => p.err)) { toast('Remove the failed files first'); return; }
+    if (!v && !ok.length) return;
+    $('bSend').disabled = true;
+    try {
+      await api('/api/bridge/send', {method: 'POST', body: JSON.stringify({text: v, files: ok.map(p => p.id)})});
+      t.value = ''; t.style.height = ''; pending.length = 0; tray.innerHTML = ''; sync();
+      if (wake) wake(); setTimeout(() => list.scrollTo({top: list.scrollHeight, behavior: 'smooth'}), 400);
+    } catch (x) { toast('Send failed. Check the connection and try again.'); sync(); }
   });
   $('in').addEventListener('input', e => { const t = e.target; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, innerHeight * .32) + 'px'; });
   $('in').addEventListener('keydown', e => {

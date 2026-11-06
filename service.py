@@ -13,13 +13,14 @@ import logging
 import logging.handlers
 import math
 import queue
+import re
 import sqlite3
 import threading
 import time
 from collections import Counter, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 import numpy as np
 import psutil
@@ -818,6 +819,8 @@ class Handler(BaseHTTPRequestHandler):
                             "end": r[0][2], "gesture": r[0][3], "view_hz": VIEW_HZ})
             elif u.path == "/api/cost":                 # last Claude-cost scan (the Cost page's Run button makes a new one)
                 self._json(costpage.last() or costpage.run())
+            elif u.path.startswith("/api/bridge/f/"):   # Talk page attachments: the 128-bit id in the URL is the key
+                self._bridge_file(u.path.split("/")[4] if u.path.count("/") >= 4 else "")
             elif u.path in ("/api/bridge/poll", "/api/bridge/session"):     # Talk page: chat with the Cursor agent
                 if not self._bridge_ok():
                     self.send_error(403); return
@@ -876,8 +879,74 @@ class Handler(BaseHTTPRequestHandler):
         ip = (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
         return self.headers.get("X-Uranium") == "1" and bridge.check(self.headers.get("X-Token"), ip)
 
+    def _bridge_file(self, fid):
+        info = bridge.file_info(fid)
+        if info is None:
+            self.send_error(404); return
+        path, meta = info
+        size = meta["size"]
+        start, end, code = 0, size - 1, 200
+        rng = self.headers.get("Range")                     # iPhone Safari will not play a video without byte ranges
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", (rng or "").strip())
+        if m and (m.group(1) or m.group(2)):
+            if m.group(1):
+                start = int(m.group(1)); end = int(m.group(2)) if m.group(2) else size - 1
+            else:
+                start = max(0, size - int(m.group(2)))
+            end = min(end, size - 1)
+            if start > end or start >= size:
+                self.send_response(416); self.send_header("Content-Range", "bytes */%d" % size); self.end_headers(); return
+            code = 206
+        inline = meta["kind"] != "file"
+        self.send_response(code)
+        self.send_header("Content-Type", meta["mime"])
+        self.send_header("Content-Length", str(end - start + 1)); self.send_header("Accept-Ranges", "bytes")
+        if code == 206:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+        self.send_header("Content-Disposition", ("inline" if inline else "attachment") + "; filename*=UTF-8''" + quote(meta["name"]))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")   # an upload can never run as a page here
+        self.send_header("Cache-Control", "private, max-age=86400")
+        self.end_headers()
+        with path.open("rb") as f:
+            f.seek(start); left = end - start + 1
+            while left > 0:
+                chunk = f.read(min(1 << 20, left))
+                if not chunk:
+                    break
+                self.wfile.write(chunk); left -= len(chunk)
+
+    def _bridge_upload(self, qs):
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if n <= 0 or n > bridge.MAX_FILE:
+            self.send_error(413 if n > 0 else 400); return
+        started = bridge.begin_upload(qs.get("name", ["file"])[0], qs.get("from", ["phone"])[0])
+        if started is None:
+            self.send_error(400); return
+        fid, path = started
+        try:
+            with path.open("wb") as f:
+                left = n
+                while left > 0:
+                    chunk = self.rfile.read(min(1 << 20, left))
+                    if not chunk:
+                        raise ConnectionResetError("upload cut short")
+                    f.write(chunk); left -= len(chunk)
+            meta = bridge.finish_upload(fid, path, qs.get("from", ["phone"])[0])
+        except Exception:
+            bridge.abort_upload(fid)
+            self.send_error(500); return
+        self._json(meta)
+
     def do_POST(self):
         u = urlparse(self.path); qs = parse_qs(u.query)
+        if u.path == "/api/bridge/upload":
+            if not self._bridge_ok():
+                self.send_error(403); return
+            self._bridge_upload(qs); return
         if u.path == "/api/cost/run":
             if self.headers.get("X-Uranium") != "1":    # same CORS guard as Sewa
                 self.send_error(403); return
@@ -890,7 +959,9 @@ class Handler(BaseHTTPRequestHandler):
                 body = json.loads(self.rfile.read(min(n, 20000)) or b"{}")
             except ValueError:
                 self.send_error(400); return
-            rec = bridge.append("phone" if u.path.endswith("send") else "agent", str(body.get("text", "")) if isinstance(body, dict) else "")
+            body = body if isinstance(body, dict) else {}
+            rec = bridge.append("phone" if u.path.endswith("send") else "agent", str(body.get("text", "")),
+                                [str(x) for x in body.get("files", []) if isinstance(x, str)] if isinstance(body.get("files"), list) else [])
             if rec is None:
                 self.send_error(400); return
             self._json({"ok": True, "seq": rec["seq"]}); return
