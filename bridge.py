@@ -577,7 +577,7 @@ def chat_view(n=100):
     return {"items": items, "chat": None}
 
 
-def live(view="session", ver="", wait=0):
+def live(view="session", ver="", wait=0, steps=False):
     """Everything the Talk page shows, held open (long poll) until something changed or `wait` seconds passed."""
     end = time.time() + min(max(wait, 0), 25)
     while True:
@@ -586,12 +586,12 @@ def live(view="session", ver="", wait=0):
             break
         with _cond:
             _cond.wait(timeout=0.3)
-    d = chat_view() if view == "chat" else mirror()
+    d = chat_view() if view == "chat" else mirror(steps=steps)
     d.update(ver=v, status=agent_status(), now=time.time())
     return d
 
 
-def mirror(n=150):
+def mirror(n=150, steps=True):
     """The newest Cursor chat (your messages + my replies, no tool output) merged with the phone messages by time.
     Transcript entries only carry the minute of their turn, so a phone message sorts before the entries of its own minute."""
     p = _newest_transcript()
@@ -601,6 +601,8 @@ def mirror(n=150):
     answers = [i for i in allitems if not i.get("work")][-n:]
     # keep the working notes that sit inside the window of the answers we return, so "show steps" has something to show
     items = allitems[allitems.index(answers[0]):] if answers else allitems[-n:]
+    if not steps:                                       # narration is only sent when the page asks for it (5x smaller payload)
+        items = [it for it in items if not it.get("work")]
     first = items[0]["minute"] if items else ""
     merged = [(it["minute"], 1, i, it) for i, it in enumerate(items)]
     for m in _read():

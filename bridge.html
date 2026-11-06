@@ -400,7 +400,7 @@ dialog input{width:100%;font:16px var(--num);padding:10px 12px;border-radius:10p
   // ---------- live loop: one long-poll that answers the moment a message, a transcript line or a status changes
   let wake = null;
   const nap = ms => new Promise(r => { const t = setTimeout(r, ms); wake = () => { clearTimeout(t); r(); }; });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (wake) wake(); loadCost(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadCost(); });
   async function waitVisible() { while (document.hidden) await nap(5000); }
 
   let ver = '', items = [], S = null, conn = true, offset = 0, first = true, hadData = false;
@@ -410,19 +410,30 @@ dialog input{width:100%;font:16px var(--num);padding:10px 12px;border-radius:10p
     render(shown, view === 'chat' ? 'Nothing yet. Type below: the agent on Uranium reads it and answers here.' : 'Nothing here yet.');
     if (first && shown.length) { list.scrollTop = list.scrollHeight; first = false; }
   }
+  // The live poll can never hang: every request has a 35 s deadline (the server answers within 20 s), and it is restarted at
+  // once when the tab comes back, the network returns, the page is shown again from the back/forward cache, or Steps changes.
+  let ctl = null, fails = 0;
+  const kick = () => { if (ctl) ctl.abort('kick'); if (wake) wake(); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+  for (const ev of ['online', 'pageshow', 'focus']) addEventListener(ev, kick);
   async function loop(my) {
     while (my === gen) {
       await waitVisible();
+      if (my !== gen) return;
+      const c = ctl = new AbortController(), timer = setTimeout(() => c.abort('timeout'), 35000);
       try {
-        const d = await api('/api/bridge/live?view=' + view + '&ver=' + encodeURIComponent(ver) + '&wait=20');
+        const d = await api('/api/bridge/live?view=' + view + '&steps=' + (steps && view !== 'chat' ? 1 : 0) + '&ver=' + encodeURIComponent(ver) + '&wait=20', {signal: c.signal});
         if (my !== gen) return;
-        conn = true; hadData = true; state(1, 'live'); ver = d.ver; S = d.status; offset = d.now - Date.now() / 1000; items = d.items;
+        fails = 0; conn = true; hadData = true; state(1, 'live'); ver = d.ver; S = d.status; offset = d.now - Date.now() / 1000; items = d.items;
         draw();
       } catch (e) {
         if (my !== gen) return;
-        conn = false; if (String(e.message) !== '403') state(0, 'offline'); drawStatus();
-        await new Promise(r => setTimeout(r, 2000));
-      }
+        if (c.signal.aborted && c.signal.reason === 'kick') continue;                    // restarted on purpose: no flicker, no delay
+        fails++;
+        if (String(e && e.message) === '403') { await new Promise(r => setTimeout(r, 2000)); continue; }
+        if (fails >= 2 || !c.signal.aborted) { conn = false; state(0, 'offline'); drawStatus(); }
+        await new Promise(r => setTimeout(r, Math.min(4000, 700 * fails)));
+      } finally { clearTimeout(timer); }
     }
   }
   function reload() {
@@ -480,7 +491,7 @@ dialog input{width:100%;font:16px var(--num);padding:10px 12px;border-radius:10p
   setInterval(() => { if (!document.hidden) drawStatus(); }, 1000);
 
   $('bSteps').setAttribute('aria-pressed', steps);
-  $('bSteps').onclick = () => { steps = !steps; localStorage.setItem('talkSteps', steps ? '1' : '0'); $('bSteps').setAttribute('aria-pressed', steps); draw(); };
+  $('bSteps').onclick = () => { steps = !steps; localStorage.setItem('talkSteps', steps ? '1' : '0'); $('bSteps').setAttribute('aria-pressed', steps); ver = ''; kick(); };
   function setView(v) {
     view = v; localStorage.setItem('talkView', v);
     $('vChat').setAttribute('aria-pressed', v === 'chat'); $('vSess').setAttribute('aria-pressed', v === 'session');
@@ -564,9 +575,9 @@ dialog input{width:100%;font:16px var(--num);padding:10px 12px;border-radius:10p
     const keepText = v, keepFiles = ok.map(p => p.id);
     t.value = ''; t.style.height = '';       // the server pushes the new message to the live loop right away
     try {
-      await api('/api/bridge/send', {method: 'POST', body: JSON.stringify({text: keepText, files: keepFiles})});
+      await api('/api/bridge/send', {method: 'POST', body: JSON.stringify({text: keepText, files: keepFiles}), signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined});
       pending.length = 0; tray.innerHTML = ''; sync();
-      if (wake) wake(); setTimeout(() => list.scrollTo({top: list.scrollHeight, behavior: 'smooth'}), 150);
+      kick(); setTimeout(() => list.scrollTo({top: list.scrollHeight, behavior: 'smooth'}), 150);
     } catch (x) { t.value = keepText; toast('Send failed. Check the connection and try again.'); sync(); }
     if (!('ontouchstart' in window)) t.focus();
   });

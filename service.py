@@ -826,7 +826,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_error(403); return
                 if u.path == "/api/bridge/live":            # long poll: answers the moment a message/status/transcript changes
                     self._json(bridge.live("chat" if qs.get("view", [""])[0] == "chat" else "session",
-                                           qs.get("ver", [""])[0], int(qs.get("wait", ["0"])[0])))
+                                           qs.get("ver", [""])[0], int(qs.get("wait", ["0"])[0]),
+                                           qs.get("steps", ["0"])[0] == "1"))
                 elif u.path == "/api/bridge/session":
                     self._json(bridge.mirror())
                 else:
