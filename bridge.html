@@ -400,7 +400,7 @@ dialog input{width:100%;font:16px var(--num);padding:10px 12px;border-radius:10p
       const base = it.seq ? 'q' + it.seq : it.kind + hash(it.text || ''); const n = (seen.get(base) || 0) + 1; seen.set(base, n);
       const key = base + ':' + n, sig = hash(JSON.stringify(it));
       let node = nodes.get(key);
-      if (!node || node.dataset.sig !== sig) { const nn = buildMsg(it); nn.dataset.sig = sig; if (node) node.remove(); node = nn; nodes.set(key, node); }
+      if (!node || node.dataset.sig !== sig) { const nn = buildMsg(it); nn.dataset.sig = sig; if (node) { if (node === ref) ref = ref.nextSibling; node.remove(); } node = nn; nodes.set(key, node); }
       keep.add(key);
       if (node === ref) ref = ref.nextSibling; else list.insertBefore(node, ref);
     }
