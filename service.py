@@ -965,7 +965,7 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 self.send_error(400); return
             self._json(costpage.balance(usd)); return
-        if u.path in ("/api/bridge/send", "/api/bridge/say", "/api/bridge/ack", "/api/bridge/status"):
+        if u.path in ("/api/bridge/send", "/api/bridge/say", "/api/bridge/ack", "/api/bridge/status", "/api/bridge/clientlog"):
             if not self._bridge_ok():
                 self.send_error(403); return
             try:
@@ -974,6 +974,9 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 self.send_error(400); return
             body = body if isinstance(body, dict) else {}
+            if u.path == "/api/bridge/clientlog":           # the Talk page reports its own errors (phone browsers have no console)
+                bridge.clientlog(body)
+                self._json({"ok": True}); return
             if u.path == "/api/bridge/ack":                 # the watcher handed phone message `seq` to the agent
                 try:
                     bridge.ack(int(body.get("seq")))

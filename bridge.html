@@ -429,7 +429,14 @@ dialog input{width:100%;font:16px var(--num);padding:10px 12px;border-radius:10p
   }
   // The live poll can never hang: every request has a 35 s deadline (the server answers within 20 s), and it is restarted at
   // once when the tab comes back, the network returns, the page is shown again from the back/forward cache, or Steps changes.
-  let ctl = null, fails = 0;
+  let ctl = null, fails = 0, lastErr = '', lastRep = 0;
+  function report(kind, e, where) {
+    lastErr = String((e && e.message) || e || '').slice(0, 80);
+    if (Date.now() - lastRep < 4000) return; lastRep = Date.now();
+    fetch('/api/bridge/clientlog', {method: 'POST', headers: hdr(), body: JSON.stringify({kind, msg: String((e && e.message) || e), stack: (e && e.stack) || '', ua: navigator.userAgent, where: where || ''})}).catch(() => {});
+  }
+  addEventListener('error', e => report('error', e.error || e.message, (e.filename || '') + ':' + e.lineno));
+  addEventListener('unhandledrejection', e => report('rejection', e.reason));
   const kick = () => { if (ctl) ctl.abort('kick'); if (wake) wake(); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
   for (const ev of ['online', 'pageshow', 'focus']) addEventListener(ev, kick);
@@ -442,11 +449,11 @@ dialog input{width:100%;font:16px var(--num);padding:10px 12px;border-radius:10p
         const d = await api('/api/bridge/live?view=' + view + '&steps=' + (steps && view !== 'chat' ? 1 : 0) + '&ver=' + encodeURIComponent(ver) + '&wait=20', {signal: c.signal});
         if (my !== gen) return;
         fails = 0; conn = true; hadData = true; state(1, 'live'); ver = d.ver; S = d.status; offset = d.now - Date.now() / 1000; items = d.items;
-        draw();
+        try { draw(); } catch (x) { report('render', x, 'draw'); toast('Display error: ' + lastErr); }      // a render bug must never look like a dropped connection
       } catch (e) {
         if (my !== gen) return;
         if (c.signal.aborted && c.signal.reason === 'kick') continue;                    // restarted on purpose: no flicker, no delay
-        fails++;
+        fails++; if (!(c.signal.aborted && c.signal.reason === 'timeout')) report('net', e, 'poll');
         if (String(e && e.message) === '403') { await new Promise(r => setTimeout(r, 2000)); continue; }
         if (fails >= 2 || !c.signal.aborted) { conn = false; state(0, 'offline'); drawStatus(); }
         await new Promise(r => setTimeout(r, Math.min(4000, 700 * fails)));
@@ -466,7 +473,7 @@ dialog input{width:100%;font:16px var(--num);padding:10px 12px;border-radius:10p
   function drawStatus() {
     const strip = $('strip'), txt = $('stTxt'), tm = $('stTime');
     let k = 'idle', t = 'Idle', time = '', long = false, ty = '';
-    if (!conn) { k = 'bad'; t = 'Offline · reconnecting…'; }
+    if (!conn) { k = 'bad'; t = 'Offline · reconnecting…' + (lastErr ? ' (' + lastErr + ')' : ''); }
     else if (!S) { k = ''; t = 'Connecting…'; }
     else {
       const now = nowS();

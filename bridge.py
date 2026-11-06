@@ -298,6 +298,19 @@ def _load_acks():
         _acks = {}
 
 
+def clientlog(d):
+    """Append one error report from the Talk page to data/client-errors.log (size-capped)."""
+    line = "%s %s" % (time.strftime("%Y-%m-%d %H:%M:%S"), json.dumps({k: str(d.get(k, ""))[:700] for k in ("kind", "msg", "stack", "ua", "where")}, ensure_ascii=False))
+    f = DATA / "client-errors.log"
+    try:
+        if f.exists() and f.stat().st_size > 200_000:
+            f.write_text("", encoding="utf8")
+        with f.open("a", encoding="utf8") as fh:
+            fh.write(line + "\n")
+    except OSError:
+        pass
+
+
 def ack(seq):
     """The watcher printed this phone message, so the agent session has been woken up for it."""
     global _ack_ver
