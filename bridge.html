@@ -48,10 +48,10 @@ a{color:var(--accent-ink);text-underline-offset:3px}
 .lamp{width:9px;height:9px;border-radius:50%;background:#6b6f74;flex:none;margin-left:-3px}
 .lamp[data-on="1"]{background:#3aa66a;box-shadow:0 0 0 3px color-mix(in srgb,#3aa66a 25%,transparent)}
 .lamp[data-on="0"]{background:var(--bad)}
-.seg{display:inline-flex;margin-left:auto;padding:2px;border-radius:10px;background:var(--body)}
+.seg{display:none;margin-left:auto;padding:2px;border-radius:10px;background:var(--body)}
 .seg button{appearance:none;border:0;background:none;padding:6px 11px;border-radius:8px;font:600 13px/1.1 var(--ui);color:var(--ink-2);cursor:pointer;min-height:32px}
 .seg button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.18)}
-.cost{flex:none;display:inline-flex;align-items:center;min-height:32px;padding:0 10px;border-radius:99px;border:1px solid var(--edge);
+.cost{margin-left:auto;flex:none;display:inline-flex;align-items:center;min-height:32px;padding:0 10px;border-radius:99px;border:1px solid var(--edge);
   font:500 12px/1 var(--num);color:var(--ink);text-decoration:none;background:var(--body);white-space:nowrap}
 .cost.stale{color:var(--ink-2)}
 
@@ -237,7 +237,7 @@ dialog input{width:100%;font:16px var(--num);padding:10px 12px;border-radius:10p
   const frag = new URLSearchParams(location.hash.slice(1));
   if (frag.get('t')) { localStorage.setItem('talkTok', frag.get('t')); history.replaceState(null, '', location.pathname); }
   let TOK = localStorage.getItem('talkTok') || '';
-  let view = localStorage.getItem('talkView') === 'chat' ? 'chat' : 'session', gen = 0;
+  let view = 'session', gen = 0;                 // one view only: the Cursor chat with the phone messages in it
 
   const hdr = () => ({'X-Token': TOK, 'X-Uranium': '1', 'Content-Type': 'application/json'});
   const state = (on, txt) => { lamp.dataset.on = on; lamp.title = txt; lamp.setAttribute('aria-label', txt); };
