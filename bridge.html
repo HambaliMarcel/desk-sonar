@@ -113,6 +113,16 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width
 .m.phone code,.m.user code{background:rgba(0,0,0,.22)}
 .m pre{margin:.4em 0;padding:9px 11px;background:var(--code);border-radius:9px;overflow-x:auto;font:13.5px/1.5 var(--num);white-space:pre;-webkit-overflow-scrolling:touch}
 .m pre code{background:none;padding:0}
+.m .tag{display:inline-block;padding:1px 8px;border-radius:6px;font:700 .72em/1.5 var(--ui);letter-spacing:.05em;text-transform:uppercase;color:#fff;margin-right:2px;vertical-align:.08em}
+.m .tag.t-done{background:var(--ok)} .m .tag.t-next{background:#3b82c4} .m .tag.t-issue{background:var(--warn)}
+.m .body>ul,.m .body>ol{margin:.25em 0 .6em}
+/* WhatsApp look for the Phone view: dotted wallpaper, flat bubbles with a small tail corner, soft shadow */
+#list.wa{background-color:var(--body-2);background-image:radial-gradient(color-mix(in srgb,var(--ink) 9%,transparent) 1px,transparent 1.3px);background-size:20px 20px;gap:5px}
+#list.wa .m{border:0;border-radius:12px;padding:7px 10px 5px;max-width:88%;box-shadow:0 1px 1px rgba(0,0,0,.2)}
+#list.wa .m.agent,#list.wa .m.assistant{border-top-left-radius:3px;margin-right:auto}
+#list.wa .m.phone,#list.wa .m.user{border-top-right-radius:3px;margin-left:auto}
+#list.wa .m .who{display:none}
+#list.wa .m .ts{margin-top:2px;font-size:11px}
 .m.typing{display:flex;align-items:center;gap:9px;padding:9px 14px;color:var(--ink-2);font-size:13px}
 .dots{display:inline-flex;gap:4px}
 .dots i{width:6px;height:6px;border-radius:50%;background:var(--ink-2);animation:bounce 1.2s infinite ease-in-out}
@@ -353,7 +363,14 @@ dialog input{width:100%;font:16px var(--num);padding:10px 12px;border-radius:10p
     const d = el('div', 'm ' + it.kind);
     if (LABEL[it.kind]) d.appendChild(el('span', 'who', LABEL[it.kind]));
     if (it.text) {
-      const body = el('div', 'body'); body.appendChild(md(it.text)); d.appendChild(body);
+      const agentish = it.kind === 'agent' || it.kind === 'assistant';
+      const txt = agentish ? it.text.replace(/([.!?)\-])[ \t]+(Next|Issues?|Lanjut|Masalah)[ \t]*:/g, '$1\n\n$2:').replace(/^[ \t]*(Done|Next|Issues?|Selesai|Lanjut|Masalah)[ \t]*:[ \t]*/gim, '**$1:** ') : it.text;
+      const body = el('div', 'body'); body.appendChild(md(txt));
+      if (agentish) body.querySelectorAll('b').forEach(b => {
+        const k = /^(done|selesai)\s*:?$/i.test(b.textContent.trim()) ? 'done' : /^(next|lanjut)\s*:?$/i.test(b.textContent.trim()) ? 'next' : /^(issues?|masalah)\s*:?$/i.test(b.textContent.trim()) ? 'issue' : '';
+        if (k) { b.className = 'tag t-' + k; b.textContent = b.textContent.replace(/\s*:$/, ''); }
+      });
+      d.appendChild(body);
       if (it.text.length > 2400 || it.text.split('\n').length > 32) {          // a pasted stack trace must not eat the whole screen
         const key = it.kind + hash(it.text); d.classList.add('clamp'); if (opened.has(key)) d.classList.add('open');
         const tg = el('button', 'more', d.classList.contains('open') ? 'Show less' : 'Show more'); tg.type = 'button';
@@ -437,7 +454,7 @@ dialog input{width:100%;font:16px var(--num);padding:10px 12px;border-radius:10p
     }
   }
   function reload() {
-    const my = ++gen; nodes.clear(); list.innerHTML = ''; ver = ''; items = []; first = true;
+    const my = ++gen; list.classList.toggle('wa', view === 'chat'); nodes.clear(); list.innerHTML = ''; ver = ''; items = []; first = true;
     if (!TOK) { askToken(); return; }
     loop(my);
   }
