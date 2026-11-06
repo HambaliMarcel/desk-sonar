@@ -676,7 +676,11 @@ class Handler(BaseHTTPRequestHandler):
         global _last_manual
         u = urlparse(self.path); qs = parse_qs(u.query)
         try:
-            if u.path in ("/", "/sewa", "/talk", "/cost"):
+            if u.path == "/skin.css":                       # the look shared by dashboard, Sewa and Cost
+                body = (HERE / "skin.css").read_bytes()
+                self.send_response(200); self.send_header("Content-Type", "text/css; charset=utf-8"); self.send_header("Cache-Control", "no-cache")
+                self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+            elif u.path in ("/", "/sewa", "/talk", "/cost"):
                 body = (HERE / {"/": "dashboard.html", "/sewa": "sewa.html", "/talk": "bridge.html", "/cost": "cost.html"}[u.path]).read_bytes()
                 self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Cache-Control", "no-cache")        # a phone otherwise keeps an old page after updates
