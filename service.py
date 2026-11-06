@@ -821,10 +821,13 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(costpage.last() or costpage.run())
             elif u.path.startswith("/api/bridge/f/"):   # Talk page attachments: the 128-bit id in the URL is the key
                 self._bridge_file(u.path.split("/")[4] if u.path.count("/") >= 4 else "")
-            elif u.path in ("/api/bridge/poll", "/api/bridge/session"):     # Talk page: chat with the Cursor agent
+            elif u.path in ("/api/bridge/poll", "/api/bridge/session", "/api/bridge/live"):     # Talk page: chat with the Cursor agent
                 if not self._bridge_ok():
                     self.send_error(403); return
-                if u.path == "/api/bridge/session":
+                if u.path == "/api/bridge/live":            # long poll: answers the moment a message/status/transcript changes
+                    self._json(bridge.live("chat" if qs.get("view", [""])[0] == "chat" else "session",
+                                           qs.get("ver", [""])[0], int(qs.get("wait", ["0"])[0])))
+                elif u.path == "/api/bridge/session":
                     self._json(bridge.mirror())
                 else:
                     self._json(bridge.poll(int(qs.get("since", ["0"])[0]), int(qs.get("wait", ["0"])[0]), qs.get("from", [""])[0]))
@@ -951,7 +954,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("X-Uranium") != "1":    # same CORS guard as Sewa
                 self.send_error(403); return
             self._json(costpage.run(refresh_fx=qs.get("fx", ["0"])[0] == "1", exact=qs.get("exact", ["0"])[0] == "1")); return
-        if u.path in ("/api/bridge/send", "/api/bridge/say"):
+        if u.path in ("/api/bridge/send", "/api/bridge/say", "/api/bridge/ack", "/api/bridge/status"):
             if not self._bridge_ok():
                 self.send_error(403); return
             try:
@@ -960,6 +963,15 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 self.send_error(400); return
             body = body if isinstance(body, dict) else {}
+            if u.path == "/api/bridge/ack":                 # the watcher handed phone message `seq` to the agent
+                try:
+                    bridge.ack(int(body.get("seq")))
+                except (TypeError, ValueError):
+                    self.send_error(400); return
+                self._json({"ok": True}); return
+            if u.path == "/api/bridge/status":              # agent's free-text note for long tasks ("" clears it)
+                bridge.set_note(str(body.get("text", "")))
+                self._json({"ok": True}); return
             rec = bridge.append("phone" if u.path.endswith("send") else "agent", str(body.get("text", "")),
                                 [str(x) for x in body.get("files", []) if isinstance(x, str)] if isinstance(body.get("files"), list) else [])
             if rec is None:

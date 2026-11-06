@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Talk">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#e6e2da" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#222428" media="(prefers-color-scheme: dark)">
 <title>Talk · Uranium</title>
@@ -12,122 +15,168 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-/* Talk with the Cursor agent from the phone. Same bench palette as Sewa: light by default, dark when the system is dark. */
+/* Talk with the Cursor agent from the phone (built for an iPhone 11 in Safari: 414x896, notch, home bar, keyboard).
+   Same bench palette as Sewa: light by default, dark when the system is dark. */
 :root{
-  --body:#d9d5cc; --body-2:#cdc8be; --panel:#e6e2da; --edge:#b4ad9f; --hi:rgba(255,255,255,.55);
+  --body:#d9d5cc; --body-2:#cdc8be; --panel:#e6e2da; --edge:#b4ad9f;
   --ink:#1c1e21; --ink-2:#55585d; --accent:#d4541b; --accent-ink:#9c3a0d;
-  --bub-agent:#f3f0ea; --bub-me:#d4541b; --bub-me-ink:#fff; --code:#e9e5dc; --ok:#2f8a55; --bad:#b8352f;
-  --ui:"Archivo",system-ui,sans-serif; --num:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  --bub-agent:#f3f0ea; --bub-me:#d4541b; --bub-me-ink:#fff; --code:#e9e5dc; --ok:#2f8a55; --bad:#b8352f; --warn:#a86a00;
+  --ui:"Archivo",system-ui,-apple-system,sans-serif; --num:"JetBrains Mono",ui-monospace,Menlo,monospace;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
-  --body:#1b1d20; --body-2:#2a2d31; --panel:#222428; --edge:#363a3f; --hi:rgba(255,255,255,.04);
+  --body:#1b1d20; --body-2:#2a2d31; --panel:#222428; --edge:#363a3f;
   --ink:#e6e2da; --ink-2:#a3a097; --accent:#ef6a2c; --accent-ink:#f39060;
-  --bub-agent:#2c3035; --bub-me:#c9541f; --bub-me-ink:#fff; --code:#1a1c1f; --ok:#5fc48a; --bad:#ec6a62; color-scheme:dark;
+  --bub-agent:#2c3035; --bub-me:#c9541f; --bub-me-ink:#fff; --code:#1a1c1f; --ok:#5fc48a; --bad:#ec6a62; --warn:#e0a63a; color-scheme:dark;
 }}
-*{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;background:var(--body);color:var(--ink);font:15px/1.5 var(--ui);font-stretch:96%;-webkit-font-smoothing:antialiased;
-  display:flex;flex-direction:column;height:100dvh;overflow:hidden;overscroll-behavior:none}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{height:100%;-webkit-text-size-adjust:100%}
+/* fixed + a height we set from the visual viewport, so the composer rides above the iOS keyboard instead of hiding behind it */
+body{position:fixed;left:0;right:0;top:0;height:var(--app-h,100dvh);margin:0;background:var(--body);color:var(--ink);
+  font:15px/1.5 var(--ui);font-stretch:96%;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;overflow:hidden;
+  overscroll-behavior:none;touch-action:manipulation}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-button{font:inherit;color:inherit}
+button{font:inherit;color:inherit;touch-action:manipulation}
 a{color:var(--accent-ink);text-underline-offset:3px}
 
-.bar{display:flex;align-items:center;gap:8px 14px;padding:9px max(14px,env(safe-area-inset-left));padding-top:max(9px,env(safe-area-inset-top));
-  border-bottom:1px solid var(--edge);background:var(--panel);flex:none;flex-wrap:wrap}
-.bar .back{color:var(--ink-2);text-decoration:none;font-size:13px}
+/* ---- header: back · title · view switch · cost */
+.bar{display:flex;align-items:center;gap:9px;flex:none;background:var(--panel);border-bottom:1px solid var(--edge);
+  padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
+.back{display:flex;align-items:center;justify-content:center;width:30px;height:36px;margin-left:-6px;color:var(--ink-2);text-decoration:none}
+.back svg{width:20px;height:20px}
 .bar h1{font:700 19px/1 var(--ui);font-stretch:82%;margin:0;letter-spacing:-.01em}
-.bar .right{margin-left:auto;display:flex;align-items:center;gap:10px}
-.lamp{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:13px}
-.lamp i{width:10px;height:10px;border-radius:50%;background:#6b6f74}
-.lamp[data-on="1"] i{background:#3aa66a;box-shadow:0 0 0 3px color-mix(in srgb,#3aa66a 25%,transparent)}
-.lamp[data-on="0"] i{background:var(--bad)}
-.seg{display:inline-flex;border:1px solid var(--edge);border-radius:8px;overflow:hidden}
-.seg button{appearance:none;border:0;background:var(--body);padding:6px 12px;font:600 13px var(--ui);cursor:pointer;color:var(--ink-2)}
-.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.lamp{width:9px;height:9px;border-radius:50%;background:#6b6f74;flex:none;margin-left:-3px}
+.lamp[data-on="1"]{background:#3aa66a;box-shadow:0 0 0 3px color-mix(in srgb,#3aa66a 25%,transparent)}
+.lamp[data-on="0"]{background:var(--bad)}
+.seg{display:inline-flex;margin-left:auto;padding:2px;border-radius:10px;background:var(--body)}
+.seg button{appearance:none;border:0;background:none;padding:6px 11px;border-radius:8px;font:600 13px/1.1 var(--ui);color:var(--ink-2);cursor:pointer;min-height:32px}
+.seg button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.cost{flex:none;display:inline-flex;align-items:center;min-height:32px;padding:0 10px;border-radius:99px;border:1px solid var(--edge);
+  font:500 12px/1 var(--num);color:var(--ink);text-decoration:none;background:var(--body);white-space:nowrap}
+.cost.stale{color:var(--ink-2)}
+
+/* ---- status strip: what the agent is doing right now */
+.strip{flex:none;display:flex;align-items:center;gap:8px;padding:0 max(12px,env(safe-area-inset-left));min-height:38px;background:var(--panel);
+  border-bottom:1px solid var(--edge);font-size:13px}
+.strip .tap{appearance:none;border:0;background:none;display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:38px;padding:0;text-align:left;cursor:pointer}
+.sdot{flex:none;width:8px;height:8px;border-radius:50%;background:#8a8d92}
+.strip[data-k="busy"] .sdot{background:var(--accent);animation:pulse 1.2s ease-in-out infinite}
+.strip[data-k="wait"] .sdot{background:var(--warn);animation:pulse 1.2s ease-in-out infinite}
+.strip[data-k="bad"] .sdot{background:var(--bad)}
+.strip[data-k="idle"] .sdot{background:#3aa66a}
+.stxt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.strip[data-k="idle"] .stxt{font-weight:500;color:var(--ink-2)}
+.strip[data-k="bad"] .stxt{color:var(--bad)}
+.stime{flex:none;font:500 12px var(--num);color:var(--ink-2)}
+.stime.long{color:var(--warn)}
+.chev{flex:none;width:16px;height:16px;color:var(--ink-2);transition:transform .2s}
+.strip[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.chip-b{appearance:none;flex:none;border:1px solid var(--edge);background:var(--body);border-radius:99px;min-height:28px;padding:0 11px;font:600 12px var(--ui);color:var(--ink-2);cursor:pointer}
+.chip-b[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+@keyframes pulse{50%{opacity:.35;transform:scale(.8)}}
+#sheet{display:none;flex:none;padding:10px max(14px,env(safe-area-inset-left)) 12px;background:var(--panel);border-bottom:1px solid var(--edge);font-size:13px;max-height:38dvh;overflow-y:auto}
+#sheet.on{display:block}
+#sheet h3{margin:10px 0 4px;font:600 11px var(--num);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+#sheet h3:first-child{margin-top:0}
+#sheet .r{display:flex;gap:10px;justify-content:space-between;padding:3px 0}
+#sheet .r span:first-child{min-width:0;overflow-wrap:anywhere}
+#sheet .r span:last-child{flex:none;font:12px var(--num);color:var(--ink-2)}
+#sheet .none{color:var(--ink-2)}
+#sheet .ok{color:var(--ok)} #sheet .no{color:var(--bad)}
 
 main{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width:860px;margin:0 auto;position:relative}
-#list{flex:1;min-height:0;overflow-y:auto;padding:14px max(14px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:9px;
+#list{flex:1;min-height:0;overflow-y:auto;padding:12px max(12px,env(safe-area-inset-left)) 14px;display:flex;flex-direction:column;gap:8px;
   overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-.m{max-width:88%;padding:9px 13px;border-radius:14px;overflow-wrap:anywhere;border:1px solid var(--edge);flex:none}
-.m.phone,.m.user{align-self:flex-end;background:var(--bub-me);border-color:var(--bub-me);color:var(--bub-me-ink)}
+.m{max-width:90%;padding:8px 12px;border-radius:16px;overflow-wrap:anywhere;border:1px solid var(--edge);flex:none}
+.m.phone,.m.user{align-self:flex-end;background:var(--bub-me);border-color:var(--bub-me);color:var(--bub-me-ink);border-bottom-right-radius:5px}
 .m.phone a,.m.user a{color:inherit}
-.m.agent,.m.assistant{align-self:flex-start;background:var(--bub-agent)}
+.m.agent,.m.assistant{align-self:flex-start;background:var(--bub-agent);border-bottom-left-radius:5px}
 .m.system{align-self:center;border:0;background:none;color:var(--ink-2);font-size:13px}
 .m .who{display:block;font:600 11px var(--num);letter-spacing:.04em;text-transform:uppercase;opacity:.65;margin-bottom:2px}
-.m .ts{display:block;margin-top:3px;font:400 11px var(--num);opacity:.6}
+.m .ts{display:block;margin-top:3px;font:400 11px var(--num);opacity:.6;text-align:right}
 .m p{margin:0} .m p+p,.m pre+p,.m p+pre{margin-top:.55em}
 .m code{font:13px var(--num);background:var(--code);padding:1px 5px;border-radius:5px}
 .m.phone code,.m.user code{background:rgba(0,0,0,.22)}
-.m pre{margin:.4em 0;padding:9px 11px;background:var(--code);border-radius:9px;overflow-x:auto;font:12.5px/1.45 var(--num);white-space:pre}
+.m pre{margin:.4em 0;padding:9px 11px;background:var(--code);border-radius:9px;overflow-x:auto;font:12.5px/1.45 var(--num);white-space:pre;-webkit-overflow-scrolling:touch}
 .m pre code{background:none;padding:0}
+.m.typing{display:flex;align-items:center;gap:9px;padding:9px 14px;color:var(--ink-2);font-size:13px}
+.dots{display:inline-flex;gap:4px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--ink-2);animation:bounce 1.2s infinite ease-in-out}
+.dots i:nth-child(2){animation-delay:.15s} .dots i:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-4px);opacity:1}}
 .atts{display:flex;flex-direction:column;gap:7px;margin-top:7px}
 .atts:first-child{margin-top:0}
-.atts img,.atts video{display:block;max-width:100%;border-radius:10px;background:#000}
+.atts img,.atts video{display:block;max-width:100%;border-radius:11px;background:#000}
 .atts img{max-height:52dvh;width:auto;object-fit:contain;cursor:zoom-in;background:var(--code)}
 .atts video{width:100%;max-height:60dvh}
 .atts audio{width:100%;min-width:230px}
-.file{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:10px;
-  text-decoration:none;color:inherit;font-size:14px;background:rgba(127,127,127,.1)}
+.file{display:flex;align-items:center;gap:9px;padding:9px 10px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:10px;
+  text-decoration:none;color:inherit;font-size:14px;background:rgba(127,127,127,.1);min-height:44px}
 .file svg{flex:none;width:22px;height:22px}
 .file b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .file span{flex:none;font:12px var(--num);opacity:.7}
 .empty{margin:auto;color:var(--ink-2);text-align:center;max-width:34ch}
-#down{position:absolute;right:16px;bottom:12px;width:40px;height:40px;border-radius:50%;border:1px solid var(--edge);background:var(--panel);
+#down{position:absolute;right:14px;bottom:12px;width:42px;height:42px;border-radius:50%;border:1px solid var(--edge);background:var(--panel);
   box-shadow:0 2px 8px rgba(0,0,0,.2);display:none;align-items:center;justify-content:center;cursor:pointer;z-index:3}
 #down svg{width:18px;height:18px}
 
-#tray{display:none;gap:8px;overflow-x:auto;padding:8px max(14px,env(safe-area-inset-left)) 0;border-top:1px solid var(--edge);background:var(--panel)}
+#tray{display:none;gap:8px;overflow-x:auto;padding:8px max(12px,env(safe-area-inset-left)) 0;border-top:1px solid var(--edge);background:var(--panel)}
 #tray.on{display:flex}
 .chip{position:relative;flex:none;width:76px;height:76px;border-radius:10px;border:1px solid var(--edge);background:var(--body);overflow:hidden;
   display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;padding:4px;color:var(--ink-2)}
 .chip img,.chip video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .chip .nm{position:relative;word-break:break-all;line-height:1.2;max-height:100%;overflow:hidden}
-.chip .x{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:14px;line-height:1;
-  cursor:pointer;z-index:2;padding:0}
+.chip .x{position:absolute;top:2px;right:2px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:16px;line-height:1;cursor:pointer;z-index:2;padding:0}
 .chip .pg{position:absolute;left:0;bottom:0;height:4px;background:var(--accent);width:0;z-index:2}
 .chip.err{border-color:var(--bad)} .chip.err .nm{color:var(--bad)}
 
-form#f{display:flex;gap:6px;align-items:flex-end;padding:9px max(12px,env(safe-area-inset-left)) calc(9px + env(safe-area-inset-bottom));
+form#f{display:flex;gap:6px;align-items:flex-end;padding:8px max(10px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom));
   border-top:1px solid var(--edge);background:var(--panel)}
-form#f textarea{flex:1;min-width:0;resize:none;max-height:32dvh;font:16px/1.4 var(--ui);color:var(--ink);background:var(--body);border:1px solid var(--edge);
-  border-radius:12px;padding:9px 12px;caret-color:var(--accent)}
-.ib{appearance:none;flex:none;width:42px;height:42px;border-radius:12px;border:1px solid var(--edge);background:var(--body);cursor:pointer;
-  display:flex;align-items:center;justify-content:center;color:var(--ink-2)}
-.ib svg{width:21px;height:21px}
-.ib:active{transform:translateY(1px)}
-.send{appearance:none;flex:none;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:12px;padding:0 16px;height:42px;font:600 15px var(--ui)}
+body.kb form#f{padding-bottom:8px}                 /* keyboard up: the home-bar inset is gone */
+form#f textarea{flex:1;min-width:0;resize:none;max-height:32dvh;font:16px/1.35 var(--ui);color:var(--ink);background:var(--body);border:1px solid var(--edge);
+  border-radius:20px;padding:10px 14px;caret-color:var(--accent);-webkit-appearance:none}
+.ib{appearance:none;flex:none;width:44px;height:44px;border-radius:50%;border:0;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--ink-2)}
+.ib svg{width:24px;height:24px}
+.ib:active{background:var(--body)}
+.send{appearance:none;flex:none;cursor:pointer;border:0;background:var(--accent);color:#fff;border-radius:22px;padding:0 16px;height:44px;font:600 15px var(--ui)}
 .send[disabled]{opacity:.5}
 #drop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);color:#fff;font:700 22px var(--ui);z-index:20;pointer-events:none}
 #drop.on{display:flex}
 #lb{position:fixed;inset:0;display:none;flex-direction:column;background:rgba(0,0,0,.92);z-index:30}
 #lb.on{display:flex}
 #lb .top{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));color:#fff;font-size:14px}
-#lb .top a,#lb .top button{color:#fff;background:none;border:0;font-size:15px;cursor:pointer;text-decoration:underline}
+#lb .top a,#lb .top button{color:#fff;background:none;border:0;font-size:15px;cursor:pointer;text-decoration:underline;min-height:36px}
 #lb img{flex:1;min-height:0;width:100%;object-fit:contain;touch-action:pinch-zoom}
-dialog{border:1px solid var(--edge);border-radius:12px;background:var(--panel);color:var(--ink);max-width:min(420px,92vw)}
+dialog{border:1px solid var(--edge);border-radius:14px;background:var(--panel);color:var(--ink);max-width:min(420px,92vw)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
-dialog input{width:100%;font:16px var(--num);padding:9px 11px;border-radius:8px;border:1px solid var(--edge);background:var(--body);color:var(--ink);margin:10px 0}
+dialog input{width:100%;font:16px var(--num);padding:10px 12px;border-radius:10px;border:1px solid var(--edge);background:var(--body);color:var(--ink);margin:10px 0}
 .note{font-size:12.5px;color:var(--ink-2)}
 .toast{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);background:var(--ink);color:var(--body);padding:7px 14px;border-radius:99px;font-size:13px;
   opacity:0;pointer-events:none;transition:opacity .2s;z-index:4;max-width:90%;text-align:center}
 .toast.on{opacity:.95}
+@media (prefers-reduced-motion:reduce){.sdot,.dots i{animation:none!important}}
+@media (max-width:360px){.cost{padding:0 8px;font-size:11px}.seg button{padding:6px 9px}}
 </style>
 </head>
 <body>
 <header class="bar">
-  <a class="back" href="/">← Uranium</a>
+  <a class="back" href="/" aria-label="Back to Uranium"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
   <h1>Talk</h1>
-  <a class="back" href="/cost">Claude cost</a>
-  <div class="right">
-    <span class="lamp" id="lamp" data-on="0"><i></i><span id="lampTxt">connecting</span></span>
-    <div class="seg" id="stepsSeg" role="group" aria-label="Working notes"><button type="button" id="bSteps" aria-pressed="false" title="Show the agent's working notes between answers">Steps</button></div>
-    <div class="seg" role="group" aria-label="View">
-      <button type="button" id="vSess" aria-pressed="true">Session</button>
-      <button type="button" id="vChat" aria-pressed="false">Messages</button>
-    </div>
+  <span class="lamp" id="lamp" data-on="0" role="img" aria-label="connecting" title="connecting"></span>
+  <div class="seg" role="group" aria-label="View">
+    <button type="button" id="vSess" aria-pressed="true" title="This Cursor chat, with your phone messages in it">Session</button>
+    <button type="button" id="vChat" aria-pressed="false" title="Only the messages between this phone and the agent">Phone</button>
   </div>
+  <a class="cost stale" id="cost" href="/cost" title="Estimated Claude spend in Cursor (tap for details)">Rp …</a>
 </header>
+<div class="strip" id="strip" data-k="" aria-expanded="false">
+  <button class="tap" id="stTap" type="button" aria-controls="sheet" aria-label="Agent status, tap for details">
+    <span class="sdot"></span><span class="stxt" id="stTxt">Connecting…</span><span class="stime" id="stTime"></span>
+    <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+  </button>
+  <button type="button" class="chip-b" id="bSteps" aria-pressed="false" title="Show the agent's working notes between answers">Steps</button>
+</div>
+<div id="sheet" role="region" aria-label="Agent details"></div>
 <main>
   <div id="list" aria-live="polite"></div>
   <button id="down" type="button" aria-label="Jump to latest"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4v12M5 11l5 5 5-5"/></svg></button>
@@ -138,7 +187,7 @@ dialog input{width:100%;font:16px var(--num);padding:9px 11px;border-radius:8px;
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5 12.5 20a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg></button>
     <button class="ib" type="button" id="bCam" aria-label="Take a photo or video" title="Camera">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg></button>
-    <textarea id="in" rows="1" placeholder="Message the agent on Uranium…" enterkeyhint="send"></textarea>
+    <textarea id="in" rows="1" placeholder="Message the agent…" enterkeyhint="send" autocapitalize="sentences"></textarea>
     <button class="send" id="bSend" type="submit">Send</button>
   </form>
   <input type="file" id="pick" multiple hidden>
@@ -152,22 +201,22 @@ dialog input{width:100%;font:16px var(--num);padding:9px 11px;border-radius:8px;
     <b>Access token</b>
     <p class="note">Anyone with this token can give the agent commands on this PC. Paste the token once; this phone remembers it.</p>
     <input id="tokIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="token">
-    <button class="send" style="height:38px" value="ok">Save</button>
+    <button class="send" style="height:40px" value="ok">Save</button>
   </form>
 </dialog>
 
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const list = $('list'), lamp = $('lamp'), lampTxt = $('lampTxt'), tray = $('tray'), down = $('down');
+  const list = $('list'), lamp = $('lamp'), tray = $('tray'), down = $('down');
   // token travels in the URL fragment (#t=...), which browsers never send to any server
   const frag = new URLSearchParams(location.hash.slice(1));
   if (frag.get('t')) { localStorage.setItem('talkTok', frag.get('t')); history.replaceState(null, '', location.pathname); }
   let TOK = localStorage.getItem('talkTok') || '';
-  let view = localStorage.getItem('talkView') === 'chat' ? 'chat' : 'session', gen = 0, since = 0;
+  let view = localStorage.getItem('talkView') === 'chat' ? 'chat' : 'session', gen = 0;
 
   const hdr = () => ({'X-Token': TOK, 'X-Uranium': '1', 'Content-Type': 'application/json'});
-  const state = (on, txt) => { lamp.dataset.on = on; lampTxt.textContent = txt; };
+  const state = (on, txt) => { lamp.dataset.on = on; lamp.title = txt; lamp.setAttribute('aria-label', txt); };
   function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3500); }
   async function api(path, opt) {
     const r = await fetch(path, Object.assign({headers: hdr(), cache: 'no-store'}, opt || {}));
@@ -177,6 +226,18 @@ dialog input{width:100%;font:16px var(--num);padding:9px 11px;border-radius:8px;
   }
   function askToken() { const d = $('dlg'); if (!d.open) d.showModal(); }
   $('tf').addEventListener('submit', () => { TOK = $('tokIn').value.trim(); localStorage.setItem('talkTok', TOK); $('tokIn').value = ''; reload(); });
+
+  // ---------- iPhone: keep the layout glued to the *visual* viewport (keyboard, address bar)
+  const vv = window.visualViewport;
+  function fit() {
+    if (!vv) return;
+    document.documentElement.style.setProperty('--app-h', vv.height + 'px');
+    document.body.style.top = vv.offsetTop + 'px';
+    document.body.classList.toggle('kb', innerHeight - vv.height > 120);
+    if (document.body.classList.contains('kb') && document.activeElement === $('in')) $('in').scrollIntoView({block: 'nearest'});
+  }
+  if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
+  $('in').addEventListener('focus', () => setTimeout(() => { fit(); list.scrollTop = list.scrollHeight; }, 250));
 
   // ---------- rendering
   const ICON_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
@@ -217,25 +278,31 @@ dialog input{width:100%;font:16px var(--num);padding:9px 11px;border-radius:8px;
   $('lbClose').onclick = () => $('lb').classList.remove('on');
   $('lb').addEventListener('click', e => { if (e.target === $('lb') || e.target === $('lbImg')) $('lb').classList.remove('on'); });
 
-  const LABEL = {phone: 'You · phone', user: 'You', agent: 'Agent', assistant: ''};
+  const LABEL = {agent: 'Agent'};
   function buildMsg(it) {
     const d = el('div', 'm ' + it.kind);
-    if (LABEL[it.kind] && it.kind !== 'phone' && it.kind !== 'user') d.appendChild(el('span', 'who', LABEL[it.kind]));
+    if (LABEL[it.kind]) d.appendChild(el('span', 'who', LABEL[it.kind]));
     if (it.text) d.appendChild(md(it.text));
     if (it.files && it.files.length) { const a = el('div', 'atts'); it.files.forEach(f => a.appendChild(fileNode(f))); d.appendChild(a); }
-    if (it.ts) d.appendChild(el('span', 'ts', it.ts.slice(11, 16) + (it.kind === 'phone' ? ' · phone' : '')));
+    if (it.ts) {
+      const t = el('span', 'ts', it.ts.slice(11, 16) + (it.kind === 'phone' ? (it.ack ? ' · ✓✓ agent saw it' : ' · ✓ sent') : ''));
+      d.appendChild(t);
+    }
     return d;
   }
   // Rebuilding a message that did not change would restart a playing video, so the list is reconciled by key.
   const nodes = new Map();
   const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+  const typing = el('div', 'm assistant typing');
+  typing.innerHTML = '<span class="dots"><i></i><i></i><i></i></span><span id="tyTxt"></span>';
   function render(items, emptyText) {
     const near = list.scrollHeight - list.scrollTop - list.clientHeight < 160;
-    if (!items.length) { nodes.clear(); list.innerHTML = ''; list.appendChild(el('div', 'empty', emptyText)); return; }
+    if (typing.parentNode === list) list.removeChild(typing);
+    if (!items.length) { nodes.clear(); list.innerHTML = ''; list.appendChild(el('div', 'empty', emptyText)); drawStatus(); return; }
     const emp = list.querySelector('.empty'); if (emp) emp.remove();
     const seen = new Map(), keep = new Set(); let ref = list.firstChild;
     for (const it of items) {
-      const base = it.seq ? 'q' + it.seq : it.kind + hash(it.text || '') ; const n = (seen.get(base) || 0) + 1; seen.set(base, n);
+      const base = it.seq ? 'q' + it.seq : it.kind + hash(it.text || ''); const n = (seen.get(base) || 0) + 1; seen.set(base, n);
       const key = base + ':' + n, sig = hash(JSON.stringify(it));
       let node = nodes.get(key);
       if (!node || node.dataset.sig !== sig) { const nn = buildMsg(it); nn.dataset.sig = sig; if (node) node.remove(); node = nn; nodes.set(key, node); }
@@ -243,60 +310,120 @@ dialog input{width:100%;font:16px var(--num);padding:9px 11px;border-radius:8px;
       if (node === ref) ref = ref.nextSibling; else list.insertBefore(node, ref);
     }
     for (const [k, n] of nodes) if (!keep.has(k)) { n.remove(); nodes.delete(k); }
+    drawStatus();
     if (near) list.scrollTop = list.scrollHeight;
   }
   list.addEventListener('scroll', () => { down.style.display = list.scrollHeight - list.scrollTop - list.clientHeight > 260 ? 'flex' : 'none'; }, {passive: true});
   down.onclick = () => list.scrollTo({top: list.scrollHeight, behavior: 'smooth'});
 
-  // ---------- polling
+  // ---------- live loop: one long-poll that answers the moment a message, a transcript line or a status changes
   let wake = null;
   const nap = ms => new Promise(r => { const t = setTimeout(r, ms); wake = () => { clearTimeout(t); r(); }; });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && wake) wake(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (wake) wake(); loadCost(); } });
   async function waitVisible() { while (document.hidden) await nap(5000); }
 
-  async function reload() {
-    const my = ++gen; nodes.clear(); list.innerHTML = ''; since = 0;
+  let ver = '', items = [], S = null, conn = true, offset = 0, first = true, hadData = false;
+  let steps = localStorage.getItem('talkSteps') === '1';
+  function draw() {
+    const shown = view === 'chat' ? items : items.filter(i => steps || !i.work);
+    render(shown, view === 'chat' ? 'Nothing yet. Type below: the agent on Uranium reads it and answers here.' : 'Nothing here yet.');
+    if (first && shown.length) { list.scrollTop = list.scrollHeight; first = false; }
+  }
+  async function loop(my) {
+    while (my === gen) {
+      await waitVisible();
+      try {
+        const d = await api('/api/bridge/live?view=' + view + '&ver=' + encodeURIComponent(ver) + '&wait=20');
+        if (my !== gen) return;
+        conn = true; hadData = true; state(1, 'live'); ver = d.ver; S = d.status; offset = d.now - Date.now() / 1000; items = d.items;
+        draw();
+      } catch (e) {
+        if (my !== gen) return;
+        conn = false; if (String(e.message) !== '403') state(0, 'offline'); drawStatus();
+        await new Promise(r => setTimeout(r, 2000));
+      }
+    }
+  }
+  function reload() {
+    const my = ++gen; nodes.clear(); list.innerHTML = ''; ver = ''; items = []; first = true;
     if (!TOK) { askToken(); return; }
-    first = true;
-    if (view === 'chat') loopChat(my); else loopSession(my);
+    loop(my);
   }
-  let first = true;
-  let steps = localStorage.getItem('talkSteps') === '1', sessItems = [], sessSig = '';
-  const drawSession = () => { render(sessItems.filter(i => steps || !i.work), 'Nothing here yet.'); };
-  async function loopSession(my) {
-    sessSig = '';
-    while (my === gen) {
-      await waitVisible();
-      try {
-        const d = await api('/api/bridge/session');
-        if (my !== gen) return; state(1, 'chat ' + (d.chat || '?'));
-        const sig = hash(JSON.stringify(d.items));
-        if (sig !== sessSig) { sessSig = sig; sessItems = d.items; drawSession(); if (first) { list.scrollTop = list.scrollHeight; first = false; } }
-      } catch (e) { if (my !== gen) return; if (String(e.message) !== '403') state(0, 'offline'); }
-      await nap(2500);
+
+  // ---------- status strip, typing bubble, details sheet
+  const fmt = s => { s = Math.max(0, Math.floor(s)); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : Math.floor(s / 3600) + 'h ' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + 'm'; };
+  const ago = s => s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago' : s < 86400 ? Math.floor(s / 3600) + ' h ago' : Math.floor(s / 86400) + ' d ago';
+  const nowS = () => Date.now() / 1000 + offset;
+  function drawStatus() {
+    const strip = $('strip'), txt = $('stTxt'), tm = $('stTime');
+    let k = 'idle', t = 'Idle', time = '', long = false, ty = '';
+    if (!conn) { k = 'bad'; t = 'Offline · reconnecting…'; }
+    else if (!S) { k = ''; t = 'Connecting…'; }
+    else {
+      const now = nowS();
+      if (S.state !== 'idle') {
+        k = 'busy'; t = S.label || 'Working'; time = fmt(now - S.turn_since); ty = t;
+        const quiet = now - S.last; if (quiet > 90) { long = true; time += ' · quiet ' + fmt(quiet); }
+      } else if (S.inbox) {
+        k = 'wait'; t = S.inbox === 'seen' ? 'Agent saw your message · starting' : 'Delivered to the PC · waiting for the agent'; ty = t;
+      } else if (!S.watcher.on) {
+        k = 'bad'; t = 'Wake-up watcher is off · the agent won’t hear new messages';
+      } else {
+        t = S.last ? 'Idle · last active ' + ago(now - S.last) : 'Idle';
+      }
+      if (S.note && S.state !== 'idle') t = S.note + '  ·  ' + t;
     }
+    strip.dataset.k = k; txt.textContent = t; tm.textContent = time; tm.classList.toggle('long', long);
+    // typing bubble at the end of the conversation while the agent is working
+    if (ty) {
+      typing.querySelector('#tyTxt').textContent = ty + (time ? ' · ' + time.split(' ·')[0] : '');
+      if (typing.parentNode !== list) { const near = list.scrollHeight - list.scrollTop - list.clientHeight < 160; list.appendChild(typing); if (near) list.scrollTop = list.scrollHeight; }
+    } else if (typing.parentNode === list) list.removeChild(typing);
+    if ($('sheet').classList.contains('on')) drawSheet();
   }
+  function row(parent, a, b, cls) { const r = el('div', 'r'); r.appendChild(el('span', cls || '', a)); r.appendChild(el('span', '', b || '')); parent.appendChild(r); }
+  function drawSheet() {
+    const sh = $('sheet'); sh.textContent = ''; if (!S) return; const now = nowS();
+    sh.appendChild(el('h3', '', 'Agent'));
+    row(sh, S.state === 'idle' ? 'Idle' : S.label, S.state === 'idle' ? (S.last ? ago(now - S.last) : '') : fmt(now - S.step_since));
+    if (S.state !== 'idle') row(sh, 'This turn has been running', fmt(now - S.turn_since));
+    if (S.note) row(sh, S.note, '');
+    sh.appendChild(el('h3', '', 'Subagents running · ' + S.subagents.length));
+    if (!S.subagents.length) sh.appendChild(el('div', 'none', 'none')); S.subagents.forEach(a => row(sh, a.label, fmt(now - a.since)));
+    sh.appendChild(el('h3', '', 'Background tasks · ' + S.bg.length));
+    if (!S.bg.length) sh.appendChild(el('div', 'none', 'none')); S.bg.forEach(a => row(sh, a.title, fmt(now - a.since)));
+    sh.appendChild(el('h3', '', 'Phone link'));
+    row(sh, S.watcher.on ? 'Wake-up watcher is running' : 'Wake-up watcher is OFF: new messages will not wake the agent', S.watcher.on ? fmt(now - S.watcher.since) : '', S.watcher.on ? 'ok' : 'no');
+  }
+  $('stTap').onclick = () => { const on = $('sheet').classList.toggle('on'); $('strip').setAttribute('aria-expanded', on); if (on) drawSheet(); };
+  setInterval(() => { if (!document.hidden) drawStatus(); }, 1000);
+
   $('bSteps').setAttribute('aria-pressed', steps);
-  $('bSteps').onclick = () => { steps = !steps; localStorage.setItem('talkSteps', steps ? '1' : '0'); $('bSteps').setAttribute('aria-pressed', steps); drawSession(); };
-  const chatItems = [];
-  async function loopChat(my) {
-    chatItems.length = 0;
-    while (my === gen) {
-      await waitVisible();
-      try {
-        const d = await api('/api/bridge/poll?since=' + since + '&wait=20');
-        if (my !== gen) return; state(1, 'live');
-        for (const m of d.messages) { since = Math.max(since, m.seq); chatItems.push({kind: m.from, text: m.text, files: m.files, ts: m.ts, seq: m.seq}); }
-        if (d.messages.length || first) { render(chatItems, 'Nothing yet. Type below: the agent on Uranium reads it and answers here.'); if (first) { list.scrollTop = list.scrollHeight; first = false; } }
-      } catch (e) { if (my !== gen) return; if (String(e.message) !== '403') state(0, 'offline'); await new Promise(r => setTimeout(r, 3000)); }
-    }
-  }
+  $('bSteps').onclick = () => { steps = !steps; localStorage.setItem('talkSteps', steps ? '1' : '0'); $('bSteps').setAttribute('aria-pressed', steps); draw(); };
   function setView(v) {
     view = v; localStorage.setItem('talkView', v);
-    $('vChat').setAttribute('aria-pressed', v === 'chat'); $('vSess').setAttribute('aria-pressed', v === 'session'); reload();
+    $('vChat').setAttribute('aria-pressed', v === 'chat'); $('vSess').setAttribute('aria-pressed', v === 'session');
+    $('bSteps').style.display = v === 'chat' ? 'none' : ''; reload();
   }
   $('vChat').onclick = () => setView('chat'); $('vSess').onclick = () => setView('session');
   $('vChat').setAttribute('aria-pressed', view === 'chat'); $('vSess').setAttribute('aria-pressed', view === 'session');
+  $('bSteps').style.display = view === 'chat' ? 'none' : '';
+
+  // ---------- cost pill: the last scan (a new scan runs quietly when the last one is older than 10 minutes)
+  const idr = v => v >= 1e6 ? 'Rp ' + (v / 1e6).toFixed(2).replace('.', ',') + ' jt' : 'Rp ' + Math.round(v / 1e3).toLocaleString('id-ID') + ' rb';
+  let costBusy = false;
+  async function loadCost() {
+    if (costBusy) return; costBusy = true;
+    try {
+      let d = await (await fetch('/api/cost', {cache: 'no-store'})).json();
+      const age = d.ran_at ? (Date.now() - new Date(d.ran_at.replace(' ', 'T')).getTime()) / 1000 : 1e9;
+      if (age > 600) { try { d = await (await fetch('/api/cost/run', {method: 'POST', headers: {'X-Uranium': '1'}})).json(); } catch (e) {} }
+      const v = d.totals && d.totals.likely_idr;
+      if (typeof v === 'number') { $('cost').textContent = idr(v); $('cost').classList.remove('stale'); $('cost').title = 'Estimated Claude spend in Cursor (likely): ' + Math.round(v).toLocaleString('id-ID') + ' IDR · scanned ' + (d.ran_at || '?') + ' · tap for details'; }
+    } catch (e) { /* keep the previous value */ }
+    costBusy = false;
+  }
+  loadCost(); setInterval(loadCost, 300000);
 
   // ---------- attachments
   const pending = [];                 // {file, id, meta, xhr, node, err}
@@ -353,11 +480,14 @@ dialog input{width:100%;font:16px var(--num);padding:9px 11px;border-radius:8px;
     if (pending.some(p => p.err)) { toast('Remove the failed files first'); return; }
     if (!v && !ok.length) return;
     $('bSend').disabled = true;
+    const keepText = v, keepFiles = ok.map(p => p.id);
+    t.value = ''; t.style.height = '';       // the server pushes the new message to the live loop right away
     try {
-      await api('/api/bridge/send', {method: 'POST', body: JSON.stringify({text: v, files: ok.map(p => p.id)})});
-      t.value = ''; t.style.height = ''; pending.length = 0; tray.innerHTML = ''; sync();
-      if (wake) wake(); setTimeout(() => list.scrollTo({top: list.scrollHeight, behavior: 'smooth'}), 400);
-    } catch (x) { toast('Send failed. Check the connection and try again.'); sync(); }
+      await api('/api/bridge/send', {method: 'POST', body: JSON.stringify({text: keepText, files: keepFiles})});
+      pending.length = 0; tray.innerHTML = ''; sync();
+      if (wake) wake(); setTimeout(() => list.scrollTo({top: list.scrollHeight, behavior: 'smooth'}), 150);
+    } catch (x) { t.value = keepText; toast('Send failed. Check the connection and try again.'); sync(); }
+    if (!('ontouchstart' in window)) t.focus();
   });
   $('in').addEventListener('input', e => { const t = e.target; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, innerHeight * .32) + 'px'; });
   $('in').addEventListener('keydown', e => {
