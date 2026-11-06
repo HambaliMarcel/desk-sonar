@@ -418,7 +418,7 @@ dialog input{width:100%;font:16px var(--num);padding:10px 12px;border-radius:10p
       let d = await (await fetch('/api/cost', {cache: 'no-store'})).json();
       const age = d.ran_at ? (Date.now() - new Date(d.ran_at.replace(' ', 'T')).getTime()) / 1000 : 1e9;
       if (age > 600) { try { d = await (await fetch('/api/cost/run', {method: 'POST', headers: {'X-Uranium': '1'}})).json(); } catch (e) {} }
-      const v = d.totals && d.totals.likely_idr;
+      const v = d.calibration ? d.calibration.idr : d.totals && d.totals.likely_idr;
       if (typeof v === 'number') { $('cost').textContent = idr(v); $('cost').classList.remove('stale'); $('cost').title = 'Estimated Claude spend in Cursor (likely): ' + Math.round(v).toLocaleString('id-ID') + ' IDR · scanned ' + (d.ran_at || '?') + ' · tap for details'; }
     } catch (e) { /* keep the previous value */ }
     costBusy = false;

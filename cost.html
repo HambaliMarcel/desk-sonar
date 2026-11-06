@@ -64,6 +64,19 @@ th:first-child,td:first-child{text-align:left} th{color:var(--ink-2);font-weight
 <main>
   <div id="msg" role="status" aria-live="polite"></div>
   <section class="card">
+    <h2>Calibrated to your Claude Console</h2>
+    <p class="sub" id="calSub">Type the credit balance shown top-right on platform.claude.com. Two or more readings let the meter learn the real cache-hit rate.</p>
+    <div class="hero">
+      <div class="big main"><small id="calLabel">Calibrated estimate</small><b id="calIdr">—</b><em id="calUsd">—</em></div>
+      <div class="big"><small>Console balance (last reading)</small><b id="balUsd">—</b><em id="balAt">—</em></div>
+      <div class="big"><small>Balance used since first reading</small><b id="balDrop">—</b><em id="balNote">—</em></div>
+    </div>
+    <p style="display:flex;gap:8px;margin:12px 0 0;flex-wrap:wrap">
+      <input id="balIn" type="text" inputmode="decimal" placeholder="Balance in USD, e.g. 822.89" aria-label="Console credit balance in USD" style="flex:1;min-width:180px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #888;background:transparent;color:inherit;font-size:16px">
+      <button class="btn" id="balBtn" type="button">Log balance</button>
+    </p>
+  </section>
+  <section class="card">
     <h2>Spent so far through Cursor</h2>
     <p class="sub" id="scope">—</p>
     <div class="hero">
@@ -112,6 +125,15 @@ th:first-child,td:first-child{text-align:left} th{color:var(--ink-2);font-weight
     $('likelyIdr').textContent = idr(t.likely_idr); $('likelyUsd').textContent = usd(t.likely);
     $('lowIdr').textContent = idr(t.low_idr);       $('lowUsd').textContent = usd(t.low);
     $('highIdr').textContent = idr(t.high_idr);     $('highUsd').textContent = usd(t.high);
+    const c = d.calibration;
+    if (c) {
+      $('calIdr').textContent = idr(c.idr); $('calUsd').textContent = usd(c.usd);
+      $('calLabel').textContent = c.calibrated ? 'Calibrated (cache hit ' + Math.round(c.cache_hit_used * 100) + '%, learned from balance)' : 'Estimate (cache hit assumed ' + Math.round(c.cache_hit_used * 100) + '%)';
+      const n = c.balance_now;
+      $('balUsd').textContent = n ? usd(n.usd) : '—'; $('balAt').textContent = n ? n.ts.replace('T', ' ') : 'no reading yet';
+      $('balDrop').textContent = c.balance_spent_usd == null ? '—' : usd(c.balance_spent_usd);
+      $('balNote').textContent = c.balance_spent_usd == null ? 'needs a 2nd reading' : 'whole org, all keys';
+    }
     $('tin').textContent = fmt(t.in_tok); $('tout').textContent = fmt(t.out_tok); $('reqs').textContent = fmt(t.requests);
 
     const mb = $('byModel').tBodies[0]; mb.innerHTML = '';
@@ -149,6 +171,14 @@ th:first-child,td:first-child{text-align:left} th{color:var(--ink-2);font-weight
     catch (e) { $('msg').textContent = 'Could not run the meter: ' + e.message; }
     $('run').disabled = $('runFx').disabled = false;
   }
+  $('balBtn').onclick = async () => {
+    const v = parseFloat(($('balIn').value || '').replace(',', '.'));
+    if (!(v >= 0)) { $('msg').textContent = 'Enter the balance as a number, for example 822.89'; return; }
+    $('balBtn').disabled = true;
+    try { draw(await load('/api/cost/balance?usd=' + v, {method: 'POST', headers: {'X-Uranium': '1'}})); $('balIn').value = ''; }
+    catch (e) { $('msg').textContent = 'Could not log the balance: ' + e.message; }
+    $('balBtn').disabled = false;
+  };
   $('run').onclick = () => run(false); $('runFx').onclick = () => run(true);
   load('/api/cost').then(draw).catch(e => { $('msg').textContent = 'Could not load: ' + e.message; });
 })();

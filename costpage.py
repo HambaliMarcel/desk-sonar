@@ -30,6 +30,16 @@ def last():
         return None
 
 
+def balance(usd):
+    """Log a Console credit-balance reading (USD) next to the meter's totals; refits the cache-hit rate."""
+    with _lock:
+        res = _meter().record_balance(float(usd))
+        res["ran_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        LAST.parent.mkdir(exist_ok=True)
+        LAST.write_text(json.dumps(res), encoding="utf8")
+        return res
+
+
 def run(refresh_fx=False, exact=False):
     """Scan now. One scan at a time; a second click while one runs just gets the previous result."""
     if not _lock.acquire(blocking=False):

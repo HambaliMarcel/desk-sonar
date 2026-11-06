@@ -954,6 +954,16 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("X-Uranium") != "1":    # same CORS guard as Sewa
                 self.send_error(403); return
             self._json(costpage.run(refresh_fx=qs.get("fx", ["0"])[0] == "1", exact=qs.get("exact", ["0"])[0] == "1")); return
+        if u.path == "/api/cost/balance":
+            if self.headers.get("X-Uranium") != "1":
+                self.send_error(403); return
+            try:
+                usd = float(qs.get("usd", [""])[0])
+                if not (0 <= usd < 1e7):
+                    raise ValueError
+            except ValueError:
+                self.send_error(400); return
+            self._json(costpage.balance(usd)); return
         if u.path in ("/api/bridge/send", "/api/bridge/say", "/api/bridge/ack", "/api/bridge/status"):
             if not self._bridge_ok():
                 self.send_error(403); return
