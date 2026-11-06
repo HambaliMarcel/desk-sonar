@@ -600,7 +600,11 @@ def live(view="session", ver="", wait=0, steps=False):
         with _cond:
             _cond.wait(timeout=0.3)
     d = chat_view() if view == "chat" else mirror(steps=steps)
-    d.update(ver=v, status=agent_status(), now=time.time())
+    try:
+        build = (HERE / "bridge.html").stat().st_mtime_ns // 1000000
+    except OSError:
+        build = 0
+    d.update(ver=v, status=agent_status(), now=time.time(), build=build)
     return d
 
 

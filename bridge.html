@@ -429,7 +429,7 @@ dialog input{width:100%;font:16px var(--num);padding:10px 12px;border-radius:10p
   }
   // The live poll can never hang: every request has a 35 s deadline (the server answers within 20 s), and it is restarted at
   // once when the tab comes back, the network returns, the page is shown again from the back/forward cache, or Steps changes.
-  let ctl = null, fails = 0, lastErr = '', lastRep = 0;
+  let ctl = null, fails = 0, lastErr = '', lastRep = 0, build = 0;
   function report(kind, e, where) {
     lastErr = String((e && e.message) || e || '').slice(0, 80);
     if (Date.now() - lastRep < 4000) return; lastRep = Date.now();
@@ -449,7 +449,11 @@ dialog input{width:100%;font:16px var(--num);padding:10px 12px;border-radius:10p
         const d = await api('/api/bridge/live?view=' + view + '&steps=' + (steps && view !== 'chat' ? 1 : 0) + '&ver=' + encodeURIComponent(ver) + '&wait=20', {signal: c.signal});
         if (my !== gen) return;
         fails = 0; conn = true; hadData = true; state(1, 'live'); ver = d.ver; S = d.status; offset = d.now - Date.now() / 1000; items = d.items;
-        try { draw(); } catch (x) { report('render', x, 'draw'); toast('Display error: ' + lastErr); }      // a render bug must never look like a dropped connection
+        if (d.build) { if (!build) build = d.build; else if (d.build !== build) { location.reload(); return; } }     // a new page version was deployed: pick it up without the user doing anything
+        try { draw(); } catch (x) {                                             // a render bug must never look like a dropped connection
+          report('render', x, 'draw'); nodes.clear(); list.innerHTML = '';
+          try { draw(); } catch (y) { report('render2', y, 'draw'); toast('Display error: ' + lastErr); }
+        }
       } catch (e) {
         if (my !== gen) return;
         if (c.signal.aborted && c.signal.reason === 'kick') continue;                    // restarted on purpose: no flicker, no delay
