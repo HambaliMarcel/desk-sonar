@@ -262,6 +262,9 @@ def _transcript_items(p):
     for i, it in enumerate(items):
         if it["kind"] == "assistant" and not it.get("work"):
             last_answer[it["_turn"]] = i
+    # Cursor only writes {"type":"turn_ended"} for some turns, so every turn except the newest counts as finished;
+    # the newest one is open until its turn_ended arrives.
+    ended.update(range(turn))
     for i, it in enumerate(items):
         if it["kind"] == "assistant" and not it.get("work") and (it["_turn"] not in ended or last_answer.get(it["_turn"]) != i):
             it["work"] = True
@@ -588,7 +591,7 @@ def live(view="session", ver="", wait=0):
     return d
 
 
-def mirror(n=70):
+def mirror(n=150):
     """The newest Cursor chat (your messages + my replies, no tool output) merged with the phone messages by time.
     Transcript entries only carry the minute of their turn, so a phone message sorts before the entries of its own minute."""
     p = _newest_transcript()
