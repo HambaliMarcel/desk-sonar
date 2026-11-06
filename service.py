@@ -26,6 +26,7 @@ import psutil
 import sounddevice as sd
 
 import analysis
+import bridge
 import diagnose
 import echo
 import homeintel
@@ -673,8 +674,8 @@ class Handler(BaseHTTPRequestHandler):
         global _last_manual
         u = urlparse(self.path); qs = parse_qs(u.query)
         try:
-            if u.path in ("/", "/sewa"):
-                body = (HERE / ("sewa.html" if u.path == "/sewa" else "dashboard.html")).read_bytes()
+            if u.path in ("/", "/sewa", "/talk"):
+                body = (HERE / {"/": "dashboard.html", "/sewa": "sewa.html", "/talk": "bridge.html"}[u.path]).read_bytes()
                 self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Cache-Control", "no-cache")        # a phone otherwise keeps an old page after updates
                 self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
@@ -814,6 +815,13 @@ class Handler(BaseHTTPRequestHandler):
                 b = r[0][0]
                 self._json({"cols": SIG_COLS, "bins": len(b) // SIG_COLS, "data": list(b), "start": r[0][1],
                             "end": r[0][2], "gesture": r[0][3], "view_hz": VIEW_HZ})
+            elif u.path in ("/api/bridge/poll", "/api/bridge/session"):     # Talk page: chat with the Cursor agent
+                if not self._bridge_ok():
+                    self.send_error(403); return
+                if u.path == "/api/bridge/session":
+                    self._json(bridge.mirror())
+                else:
+                    self._json(bridge.poll(int(qs.get("since", ["0"])[0]), int(qs.get("wait", ["0"])[0]), qs.get("from", [""])[0]))
             elif u.path == "/api/sewa":                 # rental admin (Hermes profile `sewa`): leads, settings, trail
                 self._json(sewa.overview())
             elif u.path == "/api/sewa/rev":             # cheap "did anything change?" for the page's polling
@@ -859,8 +867,26 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
+    def _bridge_ok(self):
+        # same custom-header trick as Sewa (blocks other websites), plus the secret token from the Talk page.
+        # Behind `tailscale serve` every request comes from 127.0.0.1, so lockouts key on X-Forwarded-For.
+        ip = (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
+        return self.headers.get("X-Uranium") == "1" and bridge.check(self.headers.get("X-Token"), ip)
+
     def do_POST(self):
         u = urlparse(self.path); qs = parse_qs(u.query)
+        if u.path in ("/api/bridge/send", "/api/bridge/say"):
+            if not self._bridge_ok():
+                self.send_error(403); return
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(min(n, 20000)) or b"{}")
+            except ValueError:
+                self.send_error(400); return
+            rec = bridge.append("phone" if u.path.endswith("send") else "agent", str(body.get("text", "")) if isinstance(body, dict) else "")
+            if rec is None:
+                self.send_error(400); return
+            self._json({"ok": True, "seq": rec["seq"]}); return
         if u.path in ("/api/sewa/settings", "/api/sewa/lead", "/api/sewa/send", "/api/sewa/booking"):
             # a custom header forces a CORS preflight this server never answers, so another site open in the
             # browser can't make the bot message people through these endpoints
@@ -1022,6 +1048,7 @@ def main():
     pl = pulse.Pulse(store, engine, intel)
     pl.start()
     Handler.store, Handler.engine, Handler.mon, Handler.intel, Handler.pulse = store, engine, mon, intel, pl
+    bridge.init()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()

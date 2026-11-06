@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Talk · Uranium</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Talk with the Cursor agent from the phone. Same bench palette as Sewa: light by default, dark when the system is dark. */
+:root{
+  --body:#d9d5cc; --body-2:#cdc8be; --panel:#e6e2da; --edge:#b4ad9f; --hi:rgba(255,255,255,.55);
+  --ink:#1c1e21; --ink-2:#55585d; --accent:#d4541b; --accent-ink:#9c3a0d;
+  --bub-agent:#f3f0ea; --bub-me:#d4541b; --bub-me-ink:#fff; --ok:#2f8a55; --bad:#b8352f;
+  --ui:"Archivo",system-ui,sans-serif; --num:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --body:#1b1d20; --body-2:#2a2d31; --panel:#222428; --edge:#363a3f; --hi:rgba(255,255,255,.04);
+  --ink:#e6e2da; --ink-2:#a3a097; --accent:#ef6a2c; --accent-ink:#f39060;
+  --bub-agent:#2c3035; --bub-me:#c9541f; --bub-me-ink:#fff; --ok:#5fc48a; --bad:#ec6a62; color-scheme:dark;
+}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--body);color:var(--ink);font:15px/1.5 var(--ui);font-stretch:96%;-webkit-font-smoothing:antialiased;
+  display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{font:inherit;color:inherit}
+a{color:var(--accent-ink);text-underline-offset:3px}
+
+.bar{display:flex;align-items:center;gap:10px 14px;padding:10px max(14px,env(safe-area-inset-left));border-bottom:1px solid var(--edge);
+  background:var(--panel);flex:none;flex-wrap:wrap}
+.bar .back{color:var(--ink-2);text-decoration:none;font-size:13px}
+.bar h1{font:700 19px/1 var(--ui);font-stretch:82%;margin:0;letter-spacing:-.01em}
+.bar .right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.lamp{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:13px}
+.lamp i{width:10px;height:10px;border-radius:50%;background:#6b6f74}
+.lamp[data-on="1"] i{background:#3aa66a;box-shadow:0 0 0 3px color-mix(in srgb,#3aa66a 25%,transparent)}
+.lamp[data-on="0"] i{background:var(--bad)}
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:8px;overflow:hidden}
+.seg button{appearance:none;border:0;background:var(--body);padding:6px 12px;font:600 13px var(--ui);cursor:pointer;color:var(--ink-2)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+
+main{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width:860px;margin:0 auto}
+#list{flex:1;min-height:0;overflow-y:auto;padding:14px max(14px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:8px;
+  overscroll-behavior:contain}
+.m{max-width:86%;padding:9px 13px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--edge)}
+.m.me,.m.phone,.m.user{align-self:flex-end;background:var(--bub-me);border-color:var(--bub-me);color:var(--bub-me-ink)}
+.m.agent,.m.assistant{align-self:flex-start;background:var(--bub-agent)}
+.m.system{align-self:center;border:0;background:none;color:var(--ink-2);font-size:13px}
+.m .ts{display:block;margin-top:3px;font:400 11px var(--num);opacity:.6}
+.empty{margin:auto;color:var(--ink-2);text-align:center;max-width:32ch}
+form{display:flex;gap:8px;align-items:flex-end;padding:10px max(14px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));
+  border-top:1px solid var(--edge);background:var(--panel)}
+textarea{flex:1;resize:none;max-height:32dvh;font:16px/1.4 var(--ui);color:var(--ink);background:var(--body);border:1px solid var(--edge);
+  border-radius:10px;padding:9px 11px;caret-color:var(--accent)}
+.btn{appearance:none;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:10px;padding:0 18px;height:42px;
+  font:600 15px var(--ui)}
+.btn:active{transform:translateY(1px)}
+dialog{border:1px solid var(--edge);border-radius:12px;background:var(--panel);color:var(--ink);max-width:min(420px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog input{width:100%;font:16px var(--num);padding:9px 11px;border-radius:8px;border:1px solid var(--edge);background:var(--body);color:var(--ink);margin:10px 0}
+.note{font-size:12.5px;color:var(--ink-2)}
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="back" href="/">← Uranium</a>
+  <h1>Talk</h1>
+  <div class="right">
+    <span class="lamp" id="lamp" data-on="0"><i></i><span id="lampTxt">connecting</span></span>
+    <div class="seg" role="group" aria-label="View">
+      <button type="button" id="vChat" aria-pressed="true">Chat</button>
+      <button type="button" id="vSess" aria-pressed="false">Cursor session</button>
+    </div>
+  </div>
+</header>
+<main>
+  <div id="list" aria-live="polite"></div>
+  <form id="f" autocomplete="off">
+    <textarea id="in" rows="1" placeholder="Message the agent on Uranium…" enterkeyhint="send"></textarea>
+    <button class="btn" type="submit">Send</button>
+  </form>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="tf" style="display:block;border:0;padding:6px;background:none">
+    <b>Access token</b>
+    <p class="note">Anyone with this token can give the agent commands on this PC. Paste the token once; this phone remembers it.</p>
+    <input id="tokIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="token">
+    <button class="btn" style="height:38px" value="ok">Save</button>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const list = $('list'), lamp = $('lamp'), lampTxt = $('lampTxt');
+  // token travels in the URL fragment (#t=...), which browsers never send to any server
+  const frag = new URLSearchParams(location.hash.slice(1));
+  if (frag.get('t')) { localStorage.setItem('talkTok', frag.get('t')); history.replaceState(null, '', location.pathname); }
+  let TOK = localStorage.getItem('talkTok') || '';
+  let view = 'chat', since = 0, gen = 0;
+
+  const hdr = () => ({'X-Token': TOK, 'X-Uranium': '1', 'Content-Type': 'application/json'});
+  const state = (on, txt) => { lamp.dataset.on = on; lampTxt.textContent = txt; };
+  async function api(path, opt) {
+    const r = await fetch(path, Object.assign({headers: hdr(), cache: 'no-store'}, opt || {}));
+    if (r.status === 403) { state(0, 'bad token'); askToken(); throw new Error('403'); }
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }
+  function askToken() { const d = $('dlg'); if (!d.open) d.showModal(); }
+  $('tf').addEventListener('submit', () => { TOK = $('tokIn').value.trim(); localStorage.setItem('talkTok', TOK); $('tokIn').value = ''; reload(); });
+
+  function bubble(cls, text, ts) {
+    const near = list.scrollHeight - list.scrollTop - list.clientHeight < 140;
+    const d = document.createElement('div'); d.className = 'm ' + cls;
+    d.appendChild(document.createTextNode(text));
+    if (ts) { const s = document.createElement('span'); s.className = 'ts'; s.textContent = ts; d.appendChild(s); }
+    list.appendChild(d); if (near) list.scrollTop = list.scrollHeight;
+  }
+  function empty(t) { list.innerHTML = ''; const e = document.createElement('div'); e.className = 'empty'; e.textContent = t; list.appendChild(e); }
+
+  async function reload() {
+    const my = ++gen; list.innerHTML = ''; since = 0;
+    if (!TOK) { askToken(); return; }
+    try {
+      if (view === 'chat') {
+        const d = await api('/api/bridge/poll?since=0&wait=0');
+        if (my !== gen) return;
+        if (!d.messages.length) empty('Nothing yet. Type below: the agent on Uranium reads it and answers here.');
+        for (const m of d.messages) { since = Math.max(since, m.seq); bubble(m.from, m.text, m.ts); }
+        list.scrollTop = list.scrollHeight; state(1, 'live');
+        loopChat(my);
+      } else {
+        loopSession(my);
+      }
+    } catch (e) { if (my === gen) state(0, 'offline'); }
+  }
+  async function loopChat(my) {
+    while (my === gen) {
+      try {
+        const d = await api('/api/bridge/poll?since=' + since + '&wait=20');
+        if (my !== gen) return; state(1, 'live');
+        if (d.messages.length && list.querySelector('.empty')) list.innerHTML = '';
+        for (const m of d.messages) { since = Math.max(since, m.seq); bubble(m.from, m.text, m.ts); }
+      } catch (e) { if (my !== gen) return; state(0, 'offline'); await new Promise(r => setTimeout(r, 3000)); }
+    }
+  }
+  async function loopSession(my) {
+    let last = '';
+    while (my === gen) {
+      try {
+        const d = await api('/api/bridge/session');
+        if (my !== gen) return; state(1, 'chat ' + (d.chat || '?'));
+        const sig = JSON.stringify(d.messages.slice(-4));
+        if (sig !== last) { last = sig; list.innerHTML = ''; for (const m of d.messages) bubble(m.role, m.text); list.scrollTop = list.scrollHeight; }
+      } catch (e) { if (my !== gen) return; state(0, 'offline'); }
+      await new Promise(r => setTimeout(r, 2500));
+    }
+  }
+  function setView(v) {
+    view = v; $('vChat').setAttribute('aria-pressed', v === 'chat'); $('vSess').setAttribute('aria-pressed', v === 'session');
+    $('f').style.display = v === 'chat' ? 'flex' : 'none'; reload();
+  }
+  $('vChat').onclick = () => setView('chat'); $('vSess').onclick = () => setView('session');
+
+  $('f').addEventListener('submit', async e => {
+    e.preventDefault(); const t = $('in'), v = t.value.trim(); if (!v) return;
+    t.value = ''; t.style.height = '';
+    try { await api('/api/bridge/send', {method: 'POST', body: JSON.stringify({text: v})}); }
+    catch (x) { bubble('system', 'Send failed. Check the connection and try again.'); t.value = v; }
+  });
+  $('in').addEventListener('input', e => { const t = e.target; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, innerHeight * .32) + 'px'; });
+  $('in').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !/iPhone|iPad|Android/.test(navigator.userAgent)) { e.preventDefault(); $('f').requestSubmit(); }
+  });
+  reload();
+})();
+</script>
+</body>
+</html>
