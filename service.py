@@ -58,6 +58,7 @@ RECAL_DB, RECAL_S = 6, 10     # carrier this far off normal for this long = spea
 MUTED_DB = 30                 # ...unless it's this far below the first calibration (muted, not moved)
 GESTURE_MAX_S = 3.0           # longer events are activity, not gestures
 GLITCH_HOLD_S = (NFFT + cfg.AVG_FRAMES * HOP) / SR + 0.1    # ~0.6 s: FFT window + averaging after a dropout
+READERS = 4                   # read connections shared by the dashboard, notes and alerts
 FAR_JUMP_DB = 6               # broadband rise that marks a click/dropout
 SPIKE_MAX_S, BUSY_CPU = 1.0, 70   # a lone spike this short while the CPU is this busy is filed as an artifact
 SIG_COLS = 48                 # stored Doppler fingerprint: 48 time steps x ~42 frequency cells, 1 byte each
@@ -137,7 +138,12 @@ class Store:
                     self.db.execute(f"ALTER TABLE events ADD COLUMN {col}")
                 except sqlite3.OperationalError:
                     pass
+            self.db.execute("CREATE INDEX IF NOT EXISTS health_ts ON health(ts)")
         self.pending, self.pending_audio = [], []
+        # reads get their own connections: a slow dashboard query must never hold the lock the audio loop writes under
+        self.path, self.readers = path, queue.LifoQueue()
+        for _ in range(READERS):
+            self.readers.put(None)
 
     def setting(self, k, default=None):
         r = self.q("SELECT v FROM settings WHERE k=?", (k,))
@@ -185,8 +191,18 @@ class Store:
             self.db.execute("INSERT INTO health VALUES (?,?,?)", (time.time(), level, msg))
 
     def q(self, sql, args=()):
-        with self.lock:
-            return self.db.execute(sql, args).fetchall()
+        if not sql.lstrip()[:6].upper().startswith(("SELECT", "WITH")):
+            with self.lock:
+                return self.db.execute(sql, args).fetchall()
+        db = self.readers.get()
+        try:
+            if db is None:
+                db = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
+                db.execute("PRAGMA query_only=1")
+            return db.execute(sql, args).fetchall()
+        finally:
+            self.readers.put(db)
+
 
 
 # ---------------------------------------------------------------- engine
