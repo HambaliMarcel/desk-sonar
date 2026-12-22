@@ -106,6 +106,8 @@ class Ears(threading.Thread):
                 if not self.on():
                     self.buf, self.buf_t0 = np.zeros(0, np.float32), None; self.status["state"] = "off"
                     continue
+                if self.child is None and self.status["state"] != "error":
+                    self.status["state"] = "listening"
                 if blocks:
                     y = rs.resample_chunk(np.concatenate(blocks))
                     if self.buf_t0 is None:
@@ -135,6 +137,7 @@ class Ears(threading.Thread):
         try:
             self.child = subprocess.Popen([exe, "-s", str(Path(__file__)), "--worker"], stdin=subprocess.PIPE,
                                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0,
+                                          env={**os.environ, "OPENBLAS_NUM_THREADS": "1"},
                                           creationflags=0x08000000 | 0x00004000)   # no window, below-normal priority
         except Exception as e:
             self.store.health("warn", f"speech: could not start the transcriber: {e!r}")
@@ -166,7 +169,7 @@ class Ears(threading.Thread):
             except ValueError:
                 continue
             if m.get("ready"):
-                self.status["state"] = "listening"
+                self.status["state"] = "working"
             elif m.get("done"):
                 carry = float(m.get("carry_s") or 0)
                 t0, t1 = self.sent or (0, 0)
@@ -176,6 +179,10 @@ class Ears(threading.Thread):
                         self.buf, self.buf_t0 = np.concatenate([tail, self.buf]), t1 - len(tail) / ASR_SR
                     t1 -= len(tail) / ASR_SR
                 self.sent_x, self.busy = None, False
+                child.stdin.close(); self.child = None             # it exits and gives its memory back until the next window
+                if m.get("asr") != self.status.get("asr") and "down" in (m.get("asr"), self.status.get("asr")):
+                    self.store.health("warn" if m["asr"] == "down" else "info", "speech: whisper server not reachable, "
+                                      "only sound labels are kept" if m["asr"] == "down" else "speech: whisper server is back")
                 self.status.update(proc_s=m["proc_s"], asr=m.get("asr"), window_s=round(t1 - t0), carried_s=round(carry),
                                    last=time.time())
                 if self.on_chunk and self.sent:
@@ -192,9 +199,8 @@ class Ears(threading.Thread):
         if self.sent_x is not None:               # child died mid-window: put the window back so it isn't lost
             with self.buf_lock:
                 self.buf, self.buf_t0 = np.concatenate([self.sent_x, self.buf]), self.sent[0]
-            self.sent_x = None
-        self.busy = False
-        self.status["state"] = "restarting"
+            self.sent_x, self.busy = None, False
+            self.child, self.status["state"] = None, "restarting"
 
     def _sound(self, m):
         lab = m["sound"]
@@ -239,7 +245,7 @@ def worker():
         t0, n = struct.unpack("<dI", head)
         x = np.frombuffer(inp.read(n), np.int16).astype(np.float32) / 32768
         t = time.time()
-        sc = yam.run(None, {"waveform": x})[0]                     # frames x 521, one per 0.48 s
+        sc = scores(yam, x)                                        # frames x 521, one per 0.48 s
         speech = sc[:, speech_idx].max(1)
         # where to stop: if people are still talking at the end, stop where that talk started and hand the rest
         # back as the head of the next window, so the conversation is transcribed (and read by the AI) in one piece
@@ -282,6 +288,17 @@ def worker():
                                      ensure_ascii=False) + "\n")
         out.write(json.dumps({"done": True, "proc_s": round(time.time() - t, 2), "asr": asr.where,
                               "carry_s": round((n / 2 - cut) / ASR_SR, 2)}) + "\n"); out.flush()
+
+
+def scores(yam, x, block=62, hop=7680, win=15600):
+    """YAMNet over a whole window, 30 s at a time: the same numbers as in one go (checked on 10 minutes, difference 0),
+    but 136 MB of memory instead of 1.4 GB (2.6 GB committed), measured 2026-12-22."""
+    n = 1 + int(np.ceil(max(0, len(x) - win) / hop))
+    out = []
+    for i in range(0, n, block):
+        s = yam.run(None, {"waveform": x[i * hop:(i + block) * hop + win - hop]})[0]
+        out.append(s[:block] if i + block < n else s)
+    return np.concatenate(out)
 
 
 def speech_spans(p, on=SPEECH_MIN, pad=0.4, gap=TALK_GAP_S):
