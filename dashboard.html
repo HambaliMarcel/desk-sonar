@@ -994,7 +994,7 @@ function onLive(d) {
   $('mkDir').textContent = m ? (Math.abs(d.shift) < 3 ? 'moving, no clear direction' : d.shift > 0 ? 'coming toward the speaker' : 'going away from the speaker') : 'nothing moving';
   $('mkDir').className = m ? 'm' : '';
   $('snr').textContent = sign(d.snr_db, 1);
-  $('health').textContent = d.health === 'ok' ? 'vs calibration · healthy' : 'low: speaker muted or volume changed';
+  $('health').textContent = d.health === 'ok' ? 'vs calibration · healthy' : d.health === 'carrier-weak' ? 'weak: speaker volume too low' : 'low: speaker muted or volume changed';
   $('health').style.color = d.health === 'ok' ? '' : C.bad;
   if (d.audio) for (const [k, id] of [['low', 'aLow'], ['mid', 'aMid'], ['high', 'aHigh']]) {
     const v = d.audio[k], pct = Math.max(0, Math.min(100, (v + 90) / 70 * 100));   // -90..-20 dBFS
@@ -1766,6 +1766,7 @@ function drawScope() {
 let ECHO = null;
 async function loadEcho() {
   ECHO = await getJSON('/api/echo');
+  if (!ECHO.static) { const cv = $('echo'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }   // no room heard: don't leave an old one up
   drawEcho();
   const e = ECHO, list = [];
   if (e.mover_m != null) list.push(`<li class="mover"><span>Moving right now</span><span>~${e.mover_m.toFixed(1)} m</span></li>`);
@@ -1825,7 +1826,7 @@ async function init() {
   es.onopen = () => { if (dropped) { dropped = false; backfill(2).catch(() => {}); } };
   // phones pause background tabs; refill the gap when the page becomes visible again
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { backfill(2).catch(() => {}); refreshSlow(); if (TAB === 'scan') loadScan().catch(() => {}); } });
-  refreshSlow(); refreshDay().catch(() => {}); setInterval(refreshSlow, 10000); setInterval(() => { if (TAB === 'live') refreshDay().catch(() => {}); }, 60000);
+  refreshSlow(); refreshDay().catch(() => {}); setInterval(() => { if (!document.hidden) refreshSlow(); }, 10000); setInterval(() => { if (TAB === 'live') refreshDay().catch(() => {}); }, 60000);
   loadEcho().catch(() => {}); setInterval(() => { if (TAB === 'live' && !document.hidden) loadEcho().catch(() => {}); }, 2000);
   setInterval(() => $('clock').textContent = new Date().toLocaleTimeString(), 1000);
   setInterval(() => { if (TAB === 'scan') loadScan().catch(() => {}); if (TAB === 'daily') loadNotes(); if (TAB === 'sound') loadSound().catch(() => {}); }, 30000);
