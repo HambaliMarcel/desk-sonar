@@ -12,6 +12,7 @@ import json
 import logging
 import logging.handlers
 import math
+import os
 import queue
 import re
 import sqlite3
@@ -58,6 +59,7 @@ RECAL_DB, RECAL_S = 6, 10     # carrier this far off normal for this long = spea
 MUTED_DB = 30                 # ...unless it's this far below the first calibration (muted, not moved)
 GESTURE_MAX_S = 3.0           # longer events are activity, not gestures
 GLITCH_HOLD_S = (NFFT + cfg.AVG_FRAMES * HOP) / SR + 0.1    # ~0.6 s: FFT window + averaging after a dropout
+FROZEN_S = 6                  # no new microphone audio for this long = the stream is stuck, open it again
 READERS = 4                   # read connections shared by the dashboard, notes and alerts
 FAR_JUMP_DB = 6               # broadband rise that marks a click/dropout
 SPIKE_MAX_S, BUSY_CPU = 1.0, 70   # a lone spike this short while the CPU is this busy is filed as an artifact
@@ -259,6 +261,8 @@ class Engine(threading.Thread):
         self.started = time.time()
         self.echo = None                     # echo.Echo, attached in main()
         self.ears = None                     # transcribe.Ears, attached in main()
+        self.fed, self.last_block = time.time(), None      # when the microphone last delivered new audio
+        self.streaming = False
         self.carrier_first = None            # first calibration this run: the muted-speaker reference
         self._reset()
 
@@ -318,6 +322,11 @@ class Engine(threading.Thread):
     def _in(self, indata, frames, t, status):
         if status.input_overflow:
             self._glitch("overflow")
+        block = indata[:, 0]
+        # a stuck driver either stops calling or repeats its last buffer (digital silence repeats too, and is fine)
+        if self.last_block is None or not block.any() or not np.array_equal(block, self.last_block):
+            self.fed = time.time()
+        self.last_block = block.copy()
         with self.lock:
             self.ring.extend(indata[:, 0])
         if self.echo:
@@ -326,7 +335,17 @@ class Engine(threading.Thread):
             self.ears.feed(indata[:, 0])
 
     # loop --------------------------------------------------------------
+    def _watch(self):
+        """Closing a stuck stream can hang too. Then only a new process helps: health.ps1 starts it again."""
+        while True:
+            time.sleep(15)
+            if self.streaming and time.time() - self.fed > 90:
+                log.error("audio stuck and the stream does not close: exiting for a clean restart")
+                logging.shutdown()
+                os._exit(3)
+
     def run(self):
+        threading.Thread(target=self._watch, daemon=True).start()
         while True:
             try:
                 self._session()
@@ -335,6 +354,8 @@ class Engine(threading.Thread):
                 self._set_state("offline")
                 time.sleep(10)
                 self._reset()
+            finally:
+                self.streaming = False
 
     def _session(self):
         out = sd.OutputStream(device=cfg.find("Speakers (Realtek", "output"), samplerate=SR, channels=2,
@@ -344,10 +365,14 @@ class Engine(threading.Thread):
         self.store.health("info", "audio session started")
         sec_bucket, last_flush, frame_i = None, time.time(), 0
         with out, mic:
+            self.fed, self.streaming = time.time(), True
             while True:
                 time.sleep(HOP / SR)
                 if not (out.active and mic.active):
                     raise RuntimeError("stream inactive")
+                # 2026-12-19: the stream claimed to be active for 11 h without new audio, logged as a quiet room
+                if time.time() - self.fed > FROZEN_S:
+                    raise RuntimeError(f"no new microphone audio for {FROZEN_S} s")
                 el = time.time() - self.t0
                 if el < 0.8:
                     continue
