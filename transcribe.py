@@ -2,8 +2,7 @@
 
 The sonar mic (48 kHz) is resampled to 16 kHz in memory and handed to a child process in 20 s chunks over a
 pipe. The child runs YAMNet (AudioSet's 521 sound classes) on every chunk, which also finds the stretches
-with speech; only those go to Whisper (large-v3-turbo on the GPU through a whisper.cpp server, falling back
-to faster-whisper small on the CPU). Only labels (`sounds`) and text (`speech`) are stored, a few KB a day;
+with speech; only those go to Whisper (large-v3-turbo on the GPU through the shared whisper.cpp server). Only labels (`sounds`) and text (`speech`) are stored, a few KB a day;
 motion events are re-diagnosed with the labels, and the pulse notes read both. The owner asked for this (2026-11-01): transcripts may go to the AI
 notes, but no audio files and no growing disk use.
 
@@ -22,17 +21,12 @@ ASR_SR = 16000
 CHUNK_S = 600
 MAX_CARRY_S = 300
 MAX_BUF_S = 2400             # if the child stalls, keep at most 40 min of audio waiting, oldest dropped first
-MODEL = "small"              # CPU fallback: 15 s of speech in ~4 s on 4 threads of the Ryzen 5 7500F (2026-11-01)
-# GPU path (the owner's choice): whisper.cpp built with Vulkan for the RX 9060 XT, in its own copy so the Learning
-# Studio build in C:\AI\whisper.cpp is never touched
-GPU_SERVER = r"C:\AI\whisper-sonar\b\bin\Release\whisper-server.exe"
-GPU_MODEL = r"C:\AI\models\whisper\ggml-large-v3-turbo-q5_0.bin"
 GPU_PORT = 8790   # shared with the KMS STT gateway (single whisper-server); not spawned from here
 SPEECHY = ("speech", "conversation", "narration", "babbling", "whispering", "shout", "yell", "singing")
 SPEECH_MIN = 0.2             # YAMNet speech score that sends a stretch of audio to Whisper
+PIECE_S = 20                 # longest audio in one whisper request (~1.5 s of work on the shared server)
 TALK_GAP_S = 8               # pauses shorter than this are still the same conversation
 LANG = "id"                  # Indonesian with English mixed in; auto-detect picked English for Indonesian speech
-THREADS = 4
 YAMNET = ("zeropointnine/yamnet-onnx", "yamnet.onnx", "yamnet_class_map.csv")   # Google YAMNet, AudioSet 521 classes, 16 MB
 YAM_HOP, YAM_WIN = 0.48, 0.96                  # YAMNet frame step and window, seconds
 FRAME_MIN, ROW_MIN = 0.25, 0.35                # score for a frame to count / for a label to be logged at all
@@ -224,8 +218,14 @@ def worker():
     from huggingface_hub import hf_hub_download
     asr = Asr()
     opts = ort.SessionOptions(); opts.intra_op_num_threads = 2
-    yam = ort.InferenceSession(hf_hub_download(YAMNET[0], YAMNET[1]), opts, providers=["CPUExecutionProvider"])
-    with open(hf_hub_download(YAMNET[0], YAMNET[2]), encoding="utf-8") as f:
+    opts.enable_cpu_mem_arena = opts.enable_mem_pattern = False      # keeps the peak low, costs 0.2 s per window
+    def model(name):                                                 # from disk; only a missing file goes online
+        try:
+            return hf_hub_download(YAMNET[0], name, local_files_only=True)
+        except Exception:
+            return hf_hub_download(YAMNET[0], name)
+    yam = ort.InferenceSession(model(YAMNET[1]), opts, providers=["CPUExecutionProvider"])
+    with open(model(YAMNET[2]), encoding="utf-8") as f:
         names = [r["display_name"] for r in csv.DictReader(f)]
     speech_idx = [i for i, n in enumerate(names) if any(k in n.lower() for k in SPEECHY)]
     out = sys.stdout
@@ -297,45 +297,46 @@ def speech_spans(p, on=SPEECH_MIN, pad=0.4, gap=TALK_GAP_S):
     return [(a, b) for a, b in spans if b - a >= int(0.8 * ASR_SR)]
 
 
+def pieces(x, longest=PIECE_S, look=6.0, win=0.2):
+    """Cut a long conversation into parts of at most `longest` seconds, each at the quietest moment of its last `look` s."""
+    out, a, n, w = [], 0, int(longest * ASR_SR), int(win * ASR_SR)
+    while len(x) - a > n:
+        lo = a + n - int(look * ASR_SR)
+        k = (a + n - lo) // w
+        rms = np.square(x[lo:lo + k * w].reshape(k, w)).mean(1)
+        cut = lo + int(rms.argmin()) * w + w // 2
+        out.append((a, cut)); a = cut
+    return out + [(a, len(x))]
+
+
 class Asr:
-    """Whisper on the GPU (whisper.cpp server, Vulkan, large-v3-turbo) with faster-whisper on the CPU as the fallback.
-    Audio goes to the server as an in-memory WAV over HTTP on loopback; nothing touches the disk."""
+    """Whisper large-v3-turbo on the GPU, through the server that the another project STT gateway owns. Audio goes there as an
+    in-memory WAV over loopback; nothing touches the disk. If it is down the window only gets sound labels: loading a
+    second Whisper on the CPU would take memory this PC does not have to spare."""
 
     def __init__(self):
-        self.srv, self.cpu, self.where, self.fail_t = None, None, "gpu", 0.0
-
-    def _server(self):
-        import urllib.request
-        if time.time() - self.fail_t < 600:                   # GPU broke recently: stay on the CPU for 10 min
-            return False
-        try:                                                  # already up (ours, or one left over from a restart)
-            urllib.request.urlopen(f"http://127.0.0.1:{GPU_PORT}/", timeout=2); return True
-        except Exception:
-            pass
-        return False                                          # shared server is owned by another project; CPU fallback if down
-        self.srv = subprocess.Popen([GPU_SERVER, "-m", GPU_MODEL, "-l", LANG, "-t", "2", "--host", "127.0.0.1",
-                                     "--port", str(GPU_PORT)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                    creationflags=0x08000000 | 0x00004000)
-        for _ in range(120):                                  # model load onto the GPU
-            time.sleep(0.5)
-            try:
-                urllib.request.urlopen(f"http://127.0.0.1:{GPU_PORT}/", timeout=2); return True
-            except Exception:
-                if self.srv.poll() is not None:
-                    break
-        self.fail_t = time.time(); self.srv.kill(); return False
+        self.where = "gpu"
 
     def transcribe(self, x):
-        if self._server():
-            try:
-                return self._gpu(x)
-            except Exception:
-                self.fail_t = time.time()
-                if self.srv:
-                    self.srv.kill()
-        return self._cpu(x)
+        out = []
+        try:
+            self._gpu(x, out)
+        except Exception:
+            self.where = "down"                               # keep the pieces that did come back
+        return out
 
-    def _gpu(self, x):
+    def _gpu(self, x, out):
+        """The whisper server is shared with live dictation, and one request blocks it until it is done. So a long
+        conversation goes in short pieces, with a rest as long as the piece took, so live speech always gets in."""
+        for a, b in pieces(x):
+            t = time.time()
+            for s in self._gpu_piece(x[a:b]):
+                s["start"] += a / ASR_SR; s["end"] += a / ASR_SR
+                out.append(s)
+            if b < len(x):
+                time.sleep(min(5.0, max(0.3, time.time() - t)))
+
+    def _gpu_piece(self, x):
         import io, urllib.request, wave, uuid
         buf = io.BytesIO()
         with wave.open(buf, "wb") as w:
@@ -348,21 +349,11 @@ class Asr:
                                   f'Content-Type: audio/wav\r\n\r\n').encode() + buf.getvalue() + f"\r\n--{bd}--\r\n".encode()
         req = urllib.request.Request(f"http://127.0.0.1:{GPU_PORT}/inference", body,
                                      {"Content-Type": f"multipart/form-data; boundary={bd}"})
-        j = json.loads(urllib.request.urlopen(req, timeout=600).read())     # a whole 10-minute conversation
+        j = json.loads(urllib.request.urlopen(req, timeout=120).read())
         self.where = "gpu"
         return [{"start": float(s.get("start", 0)), "end": float(s.get("end", 0)), "text": s.get("text", "").strip(),
                  "logprob": float(s.get("avg_logprob", 0)), "nsp": float(s.get("no_speech_prob", 0)),
                  "cr": float(s.get("compression_ratio", 1))} for s in j.get("segments", [])]
-
-    def _cpu(self, x):
-        if self.cpu is None:
-            from faster_whisper import WhisperModel
-            self.cpu = WhisperModel(MODEL, device="cpu", compute_type="int8", cpu_threads=THREADS)
-        self.where = "cpu"
-        segs, _ = self.cpu.transcribe(x, language=LANG, beam_size=1, vad_filter=True, condition_on_previous_text=False,
-                                      vad_parameters={"min_silence_duration_ms": 500})
-        return [{"start": s.start, "end": s.end, "text": s.text.strip(), "logprob": s.avg_logprob,
-                 "nsp": s.no_speech_prob, "cr": s.compression_ratio} for s in segs]
 
 
 if __name__ == "__main__" and "--worker" in sys.argv:
