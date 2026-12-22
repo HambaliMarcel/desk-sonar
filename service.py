@@ -60,6 +60,7 @@ MUTED_DB = 30                 # ...unless it's this far below the first calibrat
 GESTURE_MAX_S = 3.0           # longer events are activity, not gestures
 GLITCH_HOLD_S = (NFFT + cfg.AVG_FRAMES * HOP) / SR + 0.1    # ~0.6 s: FFT window + averaging after a dropout
 FROZEN_S = 6                  # no new microphone audio for this long = the stream is stuck, open it again
+WEAK_DB = -34                 # calibrated carrier below this = speaker too quiet: small movements drown in noise
 READERS = 4                   # read connections shared by the dashboard, notes and alerts
 FAR_JUMP_DB = 6               # broadband rise that marks a click/dropout
 SPIKE_MAX_S, BUSY_CPU = 1.0, 70   # a lone spike this short while the CPU is this busy is filed as an artifact
@@ -619,6 +620,11 @@ class Engine(threading.Thread):
         except Exception as e:
             self.store.health("warn", f"wave action failed: {e!r}")
 
+    def health_now(self):
+        """What the dashboard shows next to the carrier: ok, carrier-low (gone) or carrier-weak (heard, but too quiet)."""
+        h = self.status.get("health", "ok")
+        return "carrier-weak" if h == "ok" and self.carrier_norm is not None and self.carrier_norm < WEAK_DB else h
+
     def _set_state(self, s):
         if self.status.get("state") != s:
             self.status["state"] = s
@@ -637,7 +643,7 @@ class Engine(threading.Thread):
         msg = {k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items() if k != "row"}
         msg["row"] = r["row"].tolist()
         msg["state"] = self.status["state"]; msg["since"] = self.status["since"]
-        msg["health"] = self.status.get("health", "ok")
+        msg["health"] = self.health_now()
         data = json.dumps(msg)
         for qq in list(self.subs):
             try:
@@ -680,7 +686,7 @@ def api_summary(store, engine):
     health = store.q("SELECT ts,level,msg FROM health ORDER BY ts DESC LIMIT 8")
     return {
         "now": now, "uptime_s": now - engine.started,
-        "state": engine.status.get("state"), "health": engine.status.get("health", "ok"),
+        "state": engine.status.get("state"), "health": engine.health_now(),
         "events_today": len(today), "active_s_today": sum(e - s for s, e, *_ in today),
         "sessions_7d": len(sessions), "sessions_today": sum(1 for s, _ in sessions if s >= day0),
         "last_motion": last, "longest_quiet_s": quiet_gap,
