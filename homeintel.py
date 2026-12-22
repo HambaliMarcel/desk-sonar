@@ -9,6 +9,7 @@
     private topic. Each rule can be switched off; every rule has a cooldown and there is a daily cap.
 """
 import calendar
+import ctypes
 import ipaddress
 import json
 import math
@@ -25,7 +26,7 @@ UA = {"User-Agent": "uranium-bench/1.0 (personal PC monitor)"}
 ALERT_RULES = {   # key: (default, description shown in the dashboard)
     "net_down": ("on", "Internet down for a minute or more, and when it comes back"),
     "pc_hot": ("on", "CPU at 95 °C or GPU hot spot at 100 °C for 2 minutes"),
-    "ram_full": ("on", "Memory at 95% or more for 5 minutes"),
+    "ram_full": ("on", "Memory at 95% or committed memory at 92% for 3 minutes"),
     "motion_away": ("on", "Motion at the desk while your phone is away (or at night if the phone is offline)"),
     "sensors_down": ("on", "Sonar audio or hardware sensors offline for 5 minutes"),
     "daily_note": ("on", "The automatic daily note, when it is written"),
@@ -42,6 +43,18 @@ def km(a_lat, a_lon, b_lat, b_lon):
     r = math.pi / 180
     h = math.sin((b_lat - a_lat) * r / 2) ** 2 + math.cos(a_lat * r) * math.cos(b_lat * r) * math.sin((b_lon - a_lon) * r / 2) ** 2
     return 2 * 6371 * math.asin(math.sqrt(h))
+
+
+def memory_now():
+    """RAM %, committed %, commit limit in GB, straight from Windows. The alert used to read RAM from the hardware
+    sensors, so it was blind while those are off. Committed memory is what froze this PC (99.7% on 2026-12-19)."""
+    class Status(ctypes.Structure):
+        _fields_ = [("size", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+            (k, ctypes.c_ulonglong) for k in ("phys", "phys_free", "commit", "commit_free", "virt", "virt_free", "ext")]
+    m = Status(); m.size = ctypes.sizeof(m)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+        return 0.0, 0.0, 0.0
+    return float(m.load), 100.0 * (1 - m.commit_free / m.commit), m.commit / 2 ** 30
 
 
 class HomeIntel:
@@ -228,8 +241,9 @@ class HomeIntel:
         if self._held("hot", hot, 120) and self._cool("pc_hot", 1800):
             self.notify("pc_hot", "Uranium: running hot", f"CPU {L.get('cpu_temp')} °C, GPU hot spot {L.get('gpu_hot')} °C, CPU busy {L.get('cpu_load')}%. "
                         f"Top program: {(self.mon.top or [{}])[0].get('name', '?')}.", "high", "fire")
-        if self._held("ram", (L.get("ram_pct") or 0) >= 95, 300) and self._cool("ram_full", 3600):
-            self.notify("ram_full", "Uranium: memory full", f"RAM {L.get('ram_pct')}% ({L.get('ram_gb')} of 16 GB). Top: "
+        ram, commit, limit_gb = memory_now()
+        if self._held("ram", ram >= 95 or commit >= 92, 180) and self._cool("ram_full", 3600):
+            self.notify("ram_full", "Uranium: memory full", f"RAM {ram:.0f}%, committed {commit:.0f}% of {limit_gb:.0f} GB (Windows freezes near 100%). Top: "
                         + ", ".join(f"{p['name']} {p['mb']} MB" for p in sorted(self.mon.top, key=lambda p: -p['mb'])[:3]), "high", "warning")
         # motion while away (or at night when the phone can't be seen)
         st = self.presence["state"]
