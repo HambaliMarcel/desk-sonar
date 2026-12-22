@@ -33,6 +33,8 @@ STATIC_TAU = 60                    # updates (~2 min) for the room baseline to f
 MOVED_CORR = 0.5                   # baseline this unlike the live profile for MOVED_N updates = gear was moved
 MOVED_N = 5
 SAVE_EVERY_S = 300
+MIN_SNR_DB = 9.0                   # folded chirp peak over the rest of the period; noise alone gives ~2 dB
+MOVED_LOG_S = 600                  # log a changed room at most this often
 
 
 def _chirp():
@@ -63,7 +65,8 @@ class Echo(threading.Thread):
         self.mover_m, self.mover_t = None, 0.0
         self.updated = 0.0
         self.direct_db = None
-        self.unlike = 0
+        self.unlike, self.moved_log = 0, 0.0
+        self.snr_db, self.deaf = None, 0
         self.last_save = 0.0
         self.status = "starting"
         self.on = store.setting("echo", "on") != "off"
@@ -121,6 +124,10 @@ class Echo(threading.Thread):
         x = np.fft.irfft(X, len(x))
         m = 1 << int(np.ceil(np.log2(len(x) + len(self.tpl))))
         mf = np.fft.ifft(np.fft.fft(x, m) * np.conj(np.fft.fft(self.tpl, m)))[:len(x) - len(self.tpl)]
+        # stack all periods: a chirp that is really heard stands out at one delay, noise averages flat
+        n = len(mf) // self.per
+        fold = np.mean(np.abs(mf[:n * self.per].reshape(n, self.per)) ** 2, axis=0)
+        self.snr_db = float(10 * np.log10(fold.max() / (np.median(fold) + 1e-30) + 1e-30))
         base = int(np.argmax(np.abs(mf[:self.per])))
         win, lead = int(WINDOW_S * SR), int(0.003 * SR)
         acc, cnt, direct = np.zeros(win, complex), 0, []
@@ -163,6 +170,19 @@ class Echo(threading.Thread):
         if a is None:
             self.status = "no chirp heard"
             return
+        # without this check the "room" was only noise, which looked like moved furniture every 10 s
+        # (215,000 log lines from November to 2026-12-22, last seen with the speaker volume at 7%)
+        if self.snr_db < MIN_SNR_DB:
+            self.deaf += 1
+            self.status = "chirp not heard: speaker volume too low?"
+            if self.deaf == MOVED_N:
+                self.live = self.static = self.diff = self.dnoise = self.direct_db = None
+                self.unlike = 0
+                self.store.health("warn", f"echo: chirp not heard ({self.snr_db:.1f} dB, needs {MIN_SNR_DB:.0f}), speaker volume too low?")
+            return
+        if self.deaf >= MOVED_N:
+            self.store.health("info", f"echo: chirp heard again ({self.snr_db:.1f} dB)")
+        self.deaf = 0
         ddb = 20 * np.log10(direct + 1e-12)
         if self.direct_db is not None and ddb < self.direct_db - 15:
             self.status = "no chirp heard (speaker muted?)"
@@ -179,7 +199,9 @@ class Echo(threading.Thread):
             self.unlike = self.unlike + 1 if cc < MOVED_CORR and not moving else 0
             if self.unlike >= MOVED_N:
                 self.static = live.copy(); self.unlike = 0
-                self.store.health("info", "echo: room profile changed a lot, new baseline (speaker or mic moved?)")
+                if now - self.moved_log > MOVED_LOG_S:
+                    self.moved_log = now
+                    self.store.health("info", "echo: room profile changed a lot, new baseline (speaker or mic moved?)")
             elif not moving:          # people moving around must not be baked into the room
                 p = 10 ** (self.static / 10) + (10 ** (live / 10) - 10 ** (self.static / 10)) / STATIC_TAU
                 self.static = np.maximum(FLOOR_DB, 10 * np.log10(p))
@@ -219,7 +241,8 @@ class Echo(threading.Thread):
     def snapshot(self):
         rnd = lambda v: None if v is None else [round(float(x), 1) for x in v]
         fresh = self.mover_m is not None and time.time() - self.mover_t < 6
-        return {"on": self.on, "status": self.status, "updated": self.updated, "bin_m": BIN_M, "near_m": NEAR_M,
+        return {"on": self.on, "status": self.status, "updated": self.updated,
+                "snr_db": None if self.snr_db is None else round(self.snr_db, 1), "bin_m": BIN_M, "near_m": NEAR_M,
                 "r": [round(float(x), 3) for x in self.r], "live": rnd(self.live), "static": rnd(self.static),
                 "diff": rnd(self.diff), "reflectors": self.reflectors(),
                 "mover_m": self.mover_m if fresh else None, "band": [F0, F1], "res_m": round(C / (2 * (F1 - F0)), 3)}
