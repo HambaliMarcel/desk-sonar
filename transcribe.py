@@ -27,7 +27,7 @@ MODEL = "small"              # CPU fallback: 15 s of speech in ~4 s on 4 threads
 # Studio build in C:\AI\whisper.cpp is never touched
 GPU_SERVER = r"C:\AI\whisper-sonar\b\bin\Release\whisper-server.exe"
 GPU_MODEL = r"C:\AI\models\whisper\ggml-large-v3-turbo-q5_0.bin"
-GPU_PORT = 8741
+GPU_PORT = 8790   # shared with the KMS STT gateway (single whisper-server); not spawned from here
 SPEECHY = ("speech", "conversation", "narration", "babbling", "whispering", "shout", "yell", "singing")
 SPEECH_MIN = 0.2             # YAMNet speech score that sends a stretch of audio to Whisper
 TALK_GAP_S = 8               # pauses shorter than this are still the same conversation
@@ -312,8 +312,7 @@ class Asr:
             urllib.request.urlopen(f"http://127.0.0.1:{GPU_PORT}/", timeout=2); return True
         except Exception:
             pass
-        if not (Path(GPU_SERVER).is_file() and Path(GPU_MODEL).is_file()):
-            return False
+        return False                                          # shared server is owned by another project; CPU fallback if down
         self.srv = subprocess.Popen([GPU_SERVER, "-m", GPU_MODEL, "-l", LANG, "-t", "2", "--host", "127.0.0.1",
                                      "--port", str(GPU_PORT)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                     creationflags=0x08000000 | 0x00004000)
@@ -370,3 +369,4 @@ if __name__ == "__main__" and "--worker" in sys.argv:
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
     sys.stdout.reconfigure(encoding="utf-8")
     worker()
+
