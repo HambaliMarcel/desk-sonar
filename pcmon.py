@@ -4,7 +4,7 @@ Runs as background threads inside service.py and shares its SQLite store.
   * sensors every 10 s from LibreHardwareMonitor's local JSON (http://127.0.0.1:8085/data.json),
     plus network throughput from psutil; wall power is estimated, not metered
   * ping every 5 s to the router, 1.1.1.1 and 8.8.8.8 (Windows ICMP API, no subprocess)
-  * a Cloudflare speed test every 10 min (interval is a setting; 0 turns it off)
+  * a Cloudflare speed test every 60 min (interval is a setting; 0 turns it off)
   * top processes every 60 s
   * location (Windows Location if allowed, else IP-based) every 6 h, outside weather every 30 min
 """
@@ -34,7 +34,7 @@ DEFAULTS = {                       # power model and tariff; all editable from t
     "overhead_w": "30",            # board, RAM, SSD, fans, USB - not reported by any sensor
     "psu_eff": "0.85",
     "extra_w": "0",                # monitors, speakers, router... on the same meter
-    "speedtest_min": "10",
+    "speedtest_min": "60",
 }
 
 # sensor id (regex) -> column. Ids come from LHM; regexes tolerate index shifts after hardware changes.
