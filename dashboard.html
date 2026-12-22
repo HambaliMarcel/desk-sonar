@@ -15,7 +15,7 @@
    ice = coming closer (blue shift), ember = going away (red shift). Everything else is ivory and grey. */
 :root{
   --body:#08080a; --body-2:#17171b; --card:#0e0e11; --card-2:#131317; --edge:rgba(255,255,255,.085); --edge-2:rgba(255,255,255,.16); --hi:rgba(255,255,255,.045);
-  --ink:#f4f1ea; --ink-2:#a09fa8; --ink-3:#85848e; --accent:#ff9d76; --accent-ink:#ffb497; --ice:#9dbcff; --ember:#ff9d76;
+  --ink:#f4f1ea; --ink-2:#b7b6c0; --ink-3:#a09fa9; --accent:#ff9d76; --accent-ink:#ffb497; --ice:#9dbcff; --ember:#ff9d76;
   --scr:#0b0b0e; --scr-2:#141419; --scr-grid:#1d1d23; --scr-ink:#c9c8cf; --scr-dim:#85848e;
   --trace:#9dbcff; --mot:#ff9d76; --ok:#8fd3ae; --warn:#e9c46f; --bad:#ff7f7f; --lilac:#c4a8f5;
   --ui:"Geist","Segoe UI",system-ui,sans-serif; --num:"Geist","Segoe UI",system-ui,sans-serif; --mono:"Geist Mono",ui-monospace,Consolas,monospace; --disp:"Unbounded","Geist","Segoe UI",sans-serif;
@@ -71,7 +71,7 @@ kbd{font:500 11.5px var(--ui);color:var(--ink-2);border:1px solid var(--edge);bo
 .isle-act{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ring{width:18px;height:18px;flex:none;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:2.4;stroke:rgba(255,255,255,.13)}
-.ring circle+circle{stroke:var(--c,var(--ink));stroke-linecap:round;stroke-dasharray:var(--p,0) 100;transition:stroke-dasharray .35s}
+.ring circle+circle{stroke:var(--c,var(--ink));stroke-linecap:round;stroke-dasharray:var(--p,0) 100}
 .glyph{display:grid;grid-template-columns:repeat(3,3px);gap:2.5px;flex:none}
 .glyph i{width:3px;height:3px;border-radius:50%;background:var(--c,var(--ink));opacity:.22;animation:gl 1.8s infinite;animation-delay:calc(var(--k)*.11s)}
 @keyframes gl{0%,60%,100%{opacity:.2}25%{opacity:1}}
@@ -262,8 +262,8 @@ table.diag td{vertical-align:top;white-space:normal} .snd-groups{display:flex;fl
 .org{position:relative;display:grid;gap:64px;transition:opacity .19s,filter .19s,transform .19s} .org.is-out{opacity:0;filter:blur(7px);transform:scale(.99)}
 .lvl{display:grid;gap:16px} .l0{justify-content:center} .l0 .oc{width:292px} .l1{grid-template-columns:repeat(var(--n),minmax(0,252px));justify-content:center} .l2{grid-template-columns:repeat(4,minmax(0,252px));justify-content:center}
 .org .oc{animation:pop .55s var(--ease) both} .l1 .oc{animation-delay:.22s} .l1 .oc:nth-child(2){animation-delay:.28s} .l1 .oc:nth-child(3){animation-delay:.34s} .l1 .oc:nth-child(4){animation-delay:.4s} .l2 .oc{animation-delay:.62s} .l2 .dim{animation-name:popd}
-@keyframes pop{from{opacity:0;transform:translateY(-10px) scale(.96);filter:blur(8px)}to{opacity:1;transform:none;filter:none}} @keyframes popd{from{opacity:0;transform:translateY(-10px) scale(.96);filter:blur(8px)}to{opacity:.5;transform:none;filter:none}}
-.root canvas.av{width:64px;height:40px;image-rendering:pixelated;background:var(--scr)} .dim{opacity:.5} .dim:hover{opacity:.9;animation:none}
+@keyframes pop{from{opacity:0;transform:translateY(-10px) scale(.96);filter:blur(8px)}to{opacity:1;transform:none;filter:none}} @keyframes popd{from{opacity:0;transform:translateY(-10px) scale(.96);filter:blur(8px)}to{opacity:.74;transform:none;filter:none}}
+.root canvas.av{width:64px;height:40px;image-rendering:pixelated;background:var(--scr)} .dim{opacity:.74} .dim:hover{opacity:.9;animation:none}
 .win{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 75%,transparent),0 0 60px -14px var(--c)} .win .oc-t{background:linear-gradient(130deg,color-mix(in srgb,var(--c) 26%,#222228),#1d1d22 78%)} .win b{font:400 23px/1.1 var(--disp);letter-spacing:-.01em} .win .av circle,.root .av circle{animation:tw 1.9s infinite;animation-delay:calc(var(--k)*.12s)} @keyframes tw{0%,100%{opacity:1}50%{opacity:.35}}
 .mini{flex:1;height:4px;border-radius:1px;background:rgba(255,255,255,.09);overflow:hidden} .mini u{display:block;height:100%;border-radius:1px;background:var(--c)}
 .org .wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible} .wires path{fill:none;stroke-linecap:round} .wires .w{stroke:#3b3b44;stroke-width:1.4;stroke-dasharray:100;animation:dr .55s var(--ease) both;animation-delay:calc(.12s + var(--k)*.09s)} .wires .w.on{stroke:var(--c);stroke-width:1.6} .wires .a{fill:#4a4a54;stroke:none;animation:fi .3s both;animation-delay:calc(.5s + var(--k)*.09s)} .wires .a.on{fill:var(--c)}
@@ -381,74 +381,113 @@ th{background:#08080b} .seg{background:rgba(0,0,0,.5)!important} .skel i{backgro
 .switch input::after{border-radius:1px} .bars i{border-radius:1px 1px 0 0}
 @media (max-width:820px){.amb::before{opacity:.55} .dots24{gap:7px 4px} .dots24 i{width:7px;height:7px} .evr span,.evr small{min-width:0} .evr small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 .marker .in{color:var(--ice)} .marker .out{color:var(--ember)}
+
+/* audit fixes */
+.nv,.nv *,.nv::before,.nv::after,.nv *::before,.nv *::after{animation-play-state:paused!important}
+.meter i{width:100%;transform:scaleX(0);transform-origin:0 50%;transition:none} .meter i.hot{box-shadow:none}
+.skip{position:fixed;left:12px;top:-60px;z-index:200;background:var(--ink);color:#0b0b0e;padding:12px 16px;border-radius:1px;font-weight:550} .skip:focus{top:12px} #main:focus{outline:none}
+.tipd{padding:4px 0} details.how>summary{min-height:28px} .seg button{min-height:32px}
+td.lvl-info,td.lvl-warn,td.lvl-error{max-width:88ch}
+@media (max-width:820px),(pointer:coarse){.key,.key.mini,.key.plain.mini,.away .key,.more .key,.seg button,details.how>summary,select,.cmd,.sys-btn,.isle-row{min-height:44px} .key.ic{min-width:44px;min-height:44px} .seg button{min-width:44px} .tipd{padding:13px 0;margin:-13px 0} .switch{min-height:44px} .leaflet-bar a{width:44px!important;height:44px!important;line-height:44px!important} .cmd{min-width:44px} .sys-btn{min-width:44px}}
+@media (prefers-reduced-transparency:reduce){.cmd,.isle,.sys-btn,.marker,.oc,.tip,.top::before{background:#0b0b10;-webkit-backdrop-filter:none;backdrop-filter:none}}
+
+/* ================= reshape: from the critique ================= */
+:root{--lilac:#c4a8f5}
+/* the one fault that needs a hand */
+.fault{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 22px;align-items:center;max-width:540px;margin:26px 0 0;padding:15px 18px 16px;border-radius:3px;background:linear-gradient(120deg,rgba(233,196,111,.13),rgba(233,196,111,.02) 60%),var(--glass);box-shadow:inset 0 0 0 1px rgba(233,196,111,.42)} .fault[hidden]{display:none}
+.fault p{margin:0} .fault b{display:block;font-weight:550;font-size:15px} .fault p span{display:block;color:var(--ink-2);font-size:14px;line-height:1.45;margin-top:2px}
+.fault-n{font:200 34px/1 var(--disp);color:var(--warn);font-variant-numeric:lining-nums tabular-nums;white-space:nowrap} .fault-n small{font:13px var(--ui);color:var(--ink-2);margin-left:5px}
+.fault-m{grid-column:1/-1;position:relative;height:5px;background:rgba(255,255,255,.1)} .fault-m i{position:absolute;inset:0;background:var(--warn);transform:scaleX(0);transform-origin:0 50%} .fault-m b{position:absolute;left:65%;top:-4px;width:2px;height:13px;background:var(--ink)}
+.hstats>div[hidden]{display:none}
+/* since you left: four doors in a row */
+.away{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px} .away li{display:block;padding:0;border:0} .away button{appearance:none;width:100%;height:100%;display:grid;grid-template-columns:22px minmax(0,1fr);gap:11px;align-items:start;text-align:left;padding:14px;border:0;border-radius:3px;background:rgba(255,255,255,.025);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);color:inherit;font:inherit;cursor:pointer;transition:background-color .2s,box-shadow .2s} .away button:hover{background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.24)}
+.away button>span:last-child{min-width:0} .away small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin-top:3px;line-height:1.4}
+.kpis.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.times{font-style:normal;color:var(--ink-2);font-weight:400;margin-left:7px;font-variant-numeric:tabular-nums}
+.l2 .dim .oc-f>span{color:var(--ink-3)}
+/* folded panels */
+.fold>summary{display:flex;align-items:baseline;gap:14px;cursor:pointer;padding:18px 20px;min-height:44px;border-radius:3px;background:var(--glass);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);transition:background-color .2s} .fold>summary>span{font-weight:550;font-size:16px} .fold>summary>small{color:var(--ink-2);font-size:13px} .fold>summary::after{content:"";margin-left:auto;align-self:center;width:8px;height:8px;border:solid var(--ink-2);border-width:0 1.6px 1.6px 0;transform:rotate(45deg) translate(-2px,-2px);transition:transform .3s var(--ease)} .fold[open]>summary::after{transform:rotate(225deg) translate(-2px,-2px)} .fold>summary:hover{background-color:rgba(255,255,255,.05)}
+.fold:not(.in){display:grid;gap:16px} .fold:not(.in)>section,.fold:not(.in)>.halves{margin-top:16px} .fold.in>summary{padding:0 0 12px;background:none;box-shadow:none}
+/* notes: a line each */
+.nbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;margin-bottom:16px} .nbar p{margin:0;font-size:13px;color:var(--ink-2)}
+.pn{border-bottom:1px solid var(--edge)} .pn>summary{display:grid;grid-template-columns:58px minmax(0,1fr) auto 12px;gap:4px 14px;align-items:baseline;padding:13px 4px;min-height:44px;cursor:pointer;transition:background-color .15s} .pn>summary:hover{background:var(--hi)} .pn>summary time{font-size:13.5px;color:var(--ink-2);font-variant-numeric:tabular-nums} .pn>summary b{font-weight:500;font-size:15px;line-height:1.4;grid-column:2} .pn>summary small{color:var(--ink-2);font-size:13px}
+.pn>summary::after{content:"";grid-column:4;align-self:center;width:7px;height:7px;border:solid var(--ink-3);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .25s var(--ease)} .pn[open]>summary::after{transform:rotate(225deg)} .pn[open]>summary b{font-size:18px}
+.pn-b{padding:0 4px 20px 76px;display:grid;gap:12px} .pn-b p{margin:0;max-width:72ch;color:var(--ink-2);font-size:14.5px;line-height:1.55} .pn-b .meta{font-size:12.5px;color:var(--ink-3)} .run>summary b{color:var(--ink-2);font-weight:400} .run>div{padding-left:18px;box-shadow:inset 1px 0 0 rgba(255,255,255,.14)} .run[open]>summary b{font-size:15px}
+.stand{padding:14px 16px;margin:0 0 12px;max-width:none;border-radius:3px;background:rgba(255,255,255,.025);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)} .stand small{display:block;color:var(--ink-3);font-size:12.5px;margin-top:1px}
+.lead{font-size:15px;line-height:1.5;margin:0 0 14px;max-width:44ch;color:var(--ink)}
+.brk i u{background:var(--lilac)!important} .up .ld i{background:var(--ink-3)!important} .mag{background:radial-gradient(circle,rgba(233,196,111,.3),rgba(233,196,111,.06))!important;box-shadow:inset 0 0 0 1px rgba(233,196,111,.5)!important}
+td .sw{margin-right:8px} .fr small{display:block;color:var(--ink-2);font-size:12.5px}
+/* a sleeping panel says so and gets out of the way */
+.blank.sm{grid-template-columns:auto minmax(0,1fr);justify-items:start;text-align:left;gap:2px 26px;min-height:0;padding:6px 4px} .blank.sm>svg{grid-row:1/4;align-self:center;width:112px;height:auto} .blank.sm b{margin-top:0} .blank.sm p{max-width:62ch;text-wrap:pretty} .blank.sm .chips{justify-content:flex-start;margin-top:8px}
+#outBox.slim{display:flex;align-items:baseline;gap:12px;padding-top:14px;padding-bottom:14px} #outBox.slim .sh{margin:0} #outBox.slim .sh p{display:none} .out0{margin:0;color:var(--ok);font-size:14px}
+.wx b{font-size:30px}
+/* phone dock: five labelled doors */
+.more-btn{display:none} #navMoreT{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+@media (max-width:1040px){.away{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:820px){
+  .tabbar{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:0!important;overflow:visible!important;-webkit-mask-image:none!important;mask-image:none!important}
+  .tab-btn,.tab-btn[aria-selected="true"]{display:none;flex-direction:column;justify-content:center;gap:3px;height:52px;min-width:0;padding:0 2px;font-size:11.5px;line-height:1.2;text-align:center;white-space:nowrap} .tab-btn[data-tab="live"],.tab-btn[data-tab="pc"],.tab-btn[data-tab="net"],.tab-btn[data-tab="daily"],.more-btn{display:flex}
+  .more-btn.on{background:rgba(255,255,255,.1);color:var(--ink);box-shadow:inset 0 0 0 1px var(--edge)} .tab-sep,a.tab-btn{display:none!important}
+  dialog.cm.sheet{margin:auto auto max(10px,env(safe-area-inset-bottom));width:calc(100vw - 20px)} dialog.cm.sheet input{order:2} .cm-i{min-height:46px} dialog.cm.sheet .cm-list{max-height:64vh}
+  .log{max-height:none!important;overflow:visible} .act .log{min-height:0;flex:none} #evLog:not(.all) #ev{max-height:540px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 86%,transparent);mask-image:linear-gradient(#000 86%,transparent)}
+  .away{grid-template-columns:minmax(0,1fr);gap:8px} .away button{padding:12px} .fault{padding:14px;gap:12px 14px} .fault-n{font-size:28px} .fold>summary{padding:15px} .fold:not(.in)>summary>small{display:none} .pn>summary{grid-template-columns:46px minmax(0,1fr) 12px;gap:3px 10px} .pn>summary small{grid-column:2} .pn>summary::after{grid-column:3;grid-row:1} .pn-b{padding-left:4px} .blank.sm{grid-template-columns:1fr} .blank.sm>svg{grid-row:auto} .run>div{padding-left:10px}
+}
+
+.rul #rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:0 36px;margin-bottom:18px} .rul .fold.in>summary{padding:14px 0;border-top:0} .rul .under{margin-top:4px}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to the page</a>
 <aside class="side"><div class="brand"><canvas id="mark" aria-hidden="true"></canvas>Uranium</div>
-<nav class="tabbar" role="tablist" aria-label="Pages" aria-orientation="vertical"><i id="navI" class="nav-i" aria-hidden="true"></i>
-  <button class="tab-btn" role="tab" data-tab="live" aria-selected="true"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><path d="M8 6.5a5 5 0 0 1 0 7M11.5 4a8.5 8.5 0 0 1 0 12M15 1.8a11.6 11.6 0 0 1 0 16.4"/></svg>Sonar</button>
-  <button class="tab-btn" role="tab" data-tab="gest" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10c2-5 4-5 6 0s4 5 6 0 3-4 4-2"/></svg>Gestures</button>
-  <button class="tab-btn" role="tab" data-tab="scan" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><circle cx="10" cy="10" r="3.5"/><path d="M10 10 15.3 4.7"/><circle cx="14" cy="13" r="1" class="fill"/></svg>Odd motion</button>
-  <button class="tab-btn" role="tab" data-tab="sound" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4M6.5 5v10M10 2.5v15M13.5 6v8M17 8.5v3"/></svg>Sound &amp; speech</button>
+<nav class="tabbar" aria-label="Pages"><i id="navI" class="nav-i" aria-hidden="true"></i>
+  <div role="tablist" aria-label="Pages" aria-orientation="vertical" style="display:contents"><button class="tab-btn" role="tab" data-tab="live" id="tb-live" aria-controls="tab-live" aria-selected="true"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><path d="M8 6.5a5 5 0 0 1 0 7M11.5 4a8.5 8.5 0 0 1 0 12M15 1.8a11.6 11.6 0 0 1 0 16.4"/></svg>Sonar</button>
+  <button class="tab-btn" role="tab" data-tab="gest" id="tb-gest" aria-controls="tab-gest" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10c2-5 4-5 6 0s4 5 6 0 3-4 4-2"/></svg>Gestures</button>
+  <button class="tab-btn" role="tab" data-tab="scan" id="tb-scan" aria-controls="tab-scan" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><circle cx="10" cy="10" r="3.5"/><path d="M10 10 15.3 4.7"/><circle cx="14" cy="13" r="1" class="fill"/></svg>Odd motion</button>
+  <button class="tab-btn" role="tab" data-tab="sound" id="tb-sound" aria-controls="tab-sound" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4M6.5 5v10M10 2.5v15M13.5 6v8M17 8.5v3"/></svg>Sound &amp; speech</button>
   <span class="tab-sep" aria-hidden="true"></span>
-  <button class="tab-btn" role="tab" data-tab="pc" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="1.5"/><rect x="8" y="8" width="4" height="4"/><path d="M8 2v3M12 2v3M8 15v3M12 15v3M2 8h3M2 12h3M15 8h3M15 12h3"/></svg>PC health</button>
-  <button class="tab-btn" role="tab" data-tab="power" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11.5 1.5 4.5 11h5l-1 7.5 7-9.5h-5z"/></svg>Power &amp; cost</button>
-  <button class="tab-btn" role="tab" data-tab="net" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17v-3M7.7 17v-6M12.3 17V8M17 17V4"/></svg>Network</button>
+  <button class="tab-btn" role="tab" data-tab="pc" id="tb-pc" aria-controls="tab-pc" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="1.5"/><rect x="8" y="8" width="4" height="4"/><path d="M8 2v3M12 2v3M8 15v3M12 15v3M2 8h3M2 12h3M15 8h3M15 12h3"/></svg>PC health</button>
+  <button class="tab-btn" role="tab" data-tab="power" id="tb-power" aria-controls="tab-power" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11.5 1.5 4.5 11h5l-1 7.5 7-9.5h-5z"/></svg>Power &amp; cost</button>
+  <button class="tab-btn" role="tab" data-tab="net" id="tb-net" aria-controls="tab-net" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17v-3M7.7 17v-6M12.3 17V8M17 17V4"/></svg>Network</button>
   <span class="tab-sep" aria-hidden="true"></span>
-  <button class="tab-btn" role="tab" data-tab="map" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s-5.5-5.2-5.5-9.3a5.5 5.5 0 0 1 11 0C15.5 12.8 10 18 10 18z"/><circle cx="10" cy="8.5" r="2"/></svg>Map</button>
-  <button class="tab-btn" role="tab" data-tab="alerts" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 2h-13zM8.5 18h3"/></svg>Alerts</button>
-  <button class="tab-btn" role="tab" data-tab="daily" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="2.5" width="13" height="15" rx="1.5"/><path d="M6.5 7h7M6.5 10h7M6.5 13h4"/></svg>AI notes</button>
-  <span class="tab-sep" aria-hidden="true"></span>
+  <button class="tab-btn" role="tab" data-tab="map" id="tb-map" aria-controls="tab-map" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s-5.5-5.2-5.5-9.3a5.5 5.5 0 0 1 11 0C15.5 12.8 10 18 10 18z"/><circle cx="10" cy="8.5" r="2"/></svg>Map</button>
+  <button class="tab-btn" role="tab" data-tab="alerts" id="tb-alerts" aria-controls="tab-alerts" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 2h-13zM8.5 18h3"/></svg>Alerts</button>
+  <button class="tab-btn" role="tab" data-tab="daily" id="tb-daily" aria-controls="tab-daily" aria-selected="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="2.5" width="13" height="15" rx="1.5"/><path d="M6.5 7h7M6.5 10h7M6.5 13h4"/></svg>AI notes</button>
+  </div><span class="tab-sep" aria-hidden="true"></span>
   <a class="tab-btn" href="/sewa"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.5 10 3.5l7 6V17H3z"/><path d="M8 17v-4.5h4V17"/></svg>Sewa</a>
   <a class="tab-btn" href="/talk"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h14v9H9l-4 3.5v-3.5H3z"/><path d="M6.5 8h7M6.5 10.8h4.5"/></svg>Talk</a>
   <a class="tab-btn" href="/cost"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M12.3 7.3c-.5-.8-1.3-1.1-2.3-1.1-1.3 0-2.2.7-2.2 1.7 0 2.3 4.6 1.1 4.6 3.5 0 1-.9 1.8-2.4 1.8-1.1 0-2-.4-2.5-1.3M10 4.7v1.5M10 13.8v1.5"/></svg>Claude cost</a>
-</nav></aside>
-<main class="main"><div class="wrap">
-<div class="top">
+<button class="tab-btn more-btn" id="navMore" type="button" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h12"/></svg><span id="navMoreT">More</span></button></nav></aside>
+<main class="main" id="main" tabindex="-1"><div class="wrap">
+<header class="top">
   <button class="cmd" id="cmdBtn" type="button" aria-label="Open the command menu"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="m10.5 10.5 3.4 3.4"/></svg><span>Go to or do</span><kbd>Ctrl K</kbd></button>
   <div class="isle-slot"><div class="isle" id="lamp" data-s="starting"><button class="isle-row" id="isleBtn" type="button" aria-expanded="false" aria-controls="isleBody"><span id="isleGlyph"></span><b id="lampTxt">Starting</b><span class="t n" id="isleT"></span><span id="isleRing"></span></button>
     <div class="isle-body" id="isleBody"><ul id="isleList"></ul><div class="isle-act"><button class="key mini" id="isleListen" type="button">Listen</button><button class="key mini" id="isleLog" type="button">Open activity</button></div></div></div></div>
   <div class="sys"><button class="sys-btn" id="sysBtn" type="button" aria-expanded="false" aria-controls="sysPop"><span class="pip" id="sysPip"></span><span id="sysTxt">Checking</span></button><div class="pop" id="sysPop" data-open="0"></div></div>
-</div>
+</header>
 <!-- LIVE -->
-<div class="tab" id="tab-live">
+<div class="tab" id="tab-live" role="tabpanel" aria-labelledby="tb-live">
   <div class="hero">
     <div>
       <h1 class="say" id="say">Listening <em>in.</em></h1>
       <p class="say-sub"><span id="since">—</span></p>
+      <div class="fault" id="fault" hidden>
+        <p role="status"><b id="faultT">Speaker too quiet</b><span id="faultS"></span></p>
+        <div class="fault-n"><span id="faultN">—</span><small>dB</small></div>
+        <div class="fault-m"><i id="faultB"></i><b id="faultM"></b></div>
+      </div>
       <dl class="hstats">
         <div><dt>At the desk</dt><dd><span id="desk">—</span><span class="sub" id="deskSub"></span></dd></div>
-        <div><dt>You</dt><dd><span id="youNow">—</span><span class="sub" id="youSub"></span></dd></div>
-        <div data-tip="How clearly the mic hears the speaker's own tone. Below about +10 dB the sonar goes half deaf." tabindex="0"><dt class="tipd">Carrier</dt><dd><span id="snr">—</span><small>dB</small><span class="sub" id="health"></span></dd></div>
+        <div><dt id="youL">You</dt><dd><span id="youNow">—</span><span class="sub" id="youSub"></span></dd></div>
+        <div id="carStat" data-tip="The speaker's own tone at the mic, against its usual level. Near 0 is normal." tabindex="0"><dt class="tipd">Carrier</dt><dd><span id="snr">—</span><small>dB</small><span class="sub" id="health"></span></dd></div>
       </dl>
     </div>
     <div class="disc"><canvas id="disc" role="img" aria-label="Live echo: centre is now, the edge is five seconds ago. Arcs in the top half are something coming closer, arcs in the bottom half are something going away; a wider arc is faster."></canvas><p>coming closer</p><p>going away</p></div>
   </div>
 
-  <div class="split">
-    <section>
-      <div class="sh"><h2>Echo spectrum</h2><p>last 60 seconds</p></div>
-      <div class="screen"><canvas id="wf" height="330"></canvas>
-        <div class="marker" id="marker"><b id="mkShift">0 Hz</b> · <b id="mkVel">0.00 m/s</b><br><span id="mkDir">nothing moving</span></div></div>
-      <div class="under"><button class="key" id="btnListen" type="button" aria-pressed="false">Listen to the echo</button><span id="listenNote">Live, shifted down so you can hear it.</span></div>
-    </section>
-    <section class="snd">
-      <div class="sh"><h2>Room sound</h2><p>levels only, never recorded</p></div>
-      <div class="lanes">
-        <div class="lane"><span>Low</span><canvas id="lnLow"></canvas><em id="aLowV">—</em></div>
-        <div class="lane"><span>Voice</span><canvas id="lnMid"></canvas><em id="aMidV">—</em></div>
-        <div class="lane"><span>High</span><canvas id="lnHigh"></canvas><em id="aHighV">—</em></div>
-        <i id="aLow" hidden></i><i id="aMid" hidden></i><i id="aHigh" hidden></i>
-      </div>
-      <div class="gate">
-        <div class="big"><span id="score">—</span><small class="tipd" tabindex="0" data-tip="How far the echo stands above the quiet room. Past the tick, it counts as motion.">dB motion</small><span class="chip" id="gateChip">quiet</span></div>
-        <div class="meter"><i id="scoreBar"></i><b id="limitMark"></b></div>
-        <span class="sub" id="limit">—</span>
-      </div>
-    </section>
-  </div>
-
-  <div class="kpis" id="kpis"></div>
+  <section class="awy">
+    <div class="sh"><h2 id="awayT">Since you left the desk</h2><p id="awayS"></p></div>
+    <ul class="away" id="away"></ul>
+  </section>
 
   <section id="tracePanel" data-sk="tree">
     <div class="sh"><h2>How the PC worked it out</h2><p class="stepper"><span id="treeWhen"></span><button class="key ic" id="evNewer" type="button" aria-label="Newer movement" data-tip="Newer movement"><svg viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button><button class="key ic" id="evOlder" type="button" aria-label="Older movement" data-tip="Older movement"><svg viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button></p></div>
@@ -463,10 +502,7 @@ th{background:#08080b} .seg{background:rgba(0,0,0,.5)!important} .skel i{backgro
       <div class="more"><button class="key mini" id="evMore" type="button">Show older</button><span id="evShown"></span></div>
     </section>
     <div class="stack">
-      <section>
-        <div class="sh"><h2 id="awayT">While you were away</h2><p id="awayS"></p></div>
-        <ul class="away" id="away"></ul>
-      </section>
+      <div class="kpis two" id="kpis"></div>
       <section data-sk="rows">
         <div class="sh"><h2>Where the motion comes from</h2></div>
         <div class="big"><span id="flowN">0</span><small id="flowSpan"></small></div>
@@ -477,44 +513,69 @@ th{background:#08080b} .seg{background:rgba(0,0,0,.5)!important} .skel i{backgro
 
   <section>
     <div class="sh"><h2>Last 24 hours</h2><p id="cov">—</p></div>
-    <div class="screen"><canvas id="day" height="190"></canvas></div>
+    <div class="screen"><canvas id="day" role="img" aria-label="Motion in each 15 minutes of the last 24 hours, with desk time as a line" height="250"></canvas></div>
   </section>
 
   <section>
-    <div class="sh"><h2>Motion score</h2><p>last 2 minutes · dashed line = where motion starts</p></div>
-    <div class="screen"><canvas id="trace" height="140"></canvas></div>
+    <div class="sh"><h2>Week by hour</h2><p>bigger dot = more motion</p></div>
+    <div class="screen"><canvas id="heat" role="img" aria-label="Motion for each hour of the week; a bigger dot is more motion" height="270"></canvas></div>
   </section>
 
-  <div class="halves">
+  <div class="split">
     <section>
-      <div class="sh"><h2>Week by hour</h2><p>bigger dot = more motion</p></div>
-      <div class="screen"><canvas id="heat" height="270"></canvas></div>
+      <div class="sh"><h2>Echo spectrum</h2><p>last 60 seconds</p></div>
+      <div class="screen"><canvas id="wf" role="img" aria-label="Echo spectrum, last 60 seconds: time runs left to right, up is toward the speaker" height="330"></canvas>
+        <div class="marker" id="marker"><b id="mkShift">0 Hz</b> · <b id="mkVel">0.00 m/s</b><br><span id="mkDir">nothing moving</span></div></div>
+      <div class="under"><button class="key" id="btnListen" type="button" aria-pressed="false">Listen to the echo</button><span id="listenNote">Live, shifted down so you can hear it.</span></div>
     </section>
-    <section>
-      <div class="sh"><h2>Room echo</h2><p><button class="key mini" id="echoToggle" type="button" aria-pressed="true" data-tip="A short rising chirp every 80 ms. The later the echo, the further the thing.">Chirp on</button></p></div>
-      <div id="echoBox"><div class="screen"><canvas id="echo" height="190"></canvas></div>
-        <div class="under"><span><i class="sw" style="background:var(--scr-ink)"></i>room now</span><span><i class="sw" style="background:var(--trace)"></i>last 2 s</span><span><i class="sw dash"></i><span id="echoThenLbl">24 h ago</span></span><span><i class="sw" style="background:var(--accent)"></i>moving</span></div>
-        <ul class="facts" id="echoList"></ul></div>
-      <div id="echoQuiet" hidden></div>
-      <p class="note" id="echoStatus"></p>
+    <section class="snd">
+      <div class="sh"><h2>Room sound</h2><p>levels only, never recorded</p></div>
+      <div class="lanes">
+        <div class="lane"><span>Low</span><canvas id="lnLow" role="img" aria-label="Low sounds, recent level"></canvas><em id="aLowV">—</em></div>
+        <div class="lane"><span>Voice</span><canvas id="lnMid" role="img" aria-label="Voice range, recent level"></canvas><em id="aMidV">—</em></div>
+        <div class="lane"><span>High</span><canvas id="lnHigh" role="img" aria-label="High sounds, recent level"></canvas><em id="aHighV">—</em></div>
+        <i id="aLow" hidden></i><i id="aMid" hidden></i><i id="aHigh" hidden></i>
+      </div>
+      <div class="gate">
+        <div class="big"><span id="score">—</span><small class="tipd" tabindex="0" data-tip="How far the echo stands above the quiet room. Past the tick, it counts as motion.">dB motion</small><span class="chip" id="gateChip">quiet</span></div>
+        <div class="meter"><i id="scoreBar"></i><b id="limitMark"></b></div>
+        <span class="sub" id="limit">—</span>
+      </div>
     </section>
   </div>
-  <ul id="ins" hidden></ul>
 
-  <section>
-    <div class="sh"><h2>Instrument log</h2></div>
-    <div class="tbl"><table><tbody id="hl"></tbody></table></div>
-  </section>
+  <details class="fold" id="raw">
+    <summary><span>More raw signal</span><small>motion score, room echo, instrument log</small></summary>
+    <section>
+      <div class="sh"><h2>Motion score</h2><p>last 2 minutes · dashed line = where motion starts</p></div>
+      <div class="screen"><canvas id="trace" role="img" aria-label="Motion score over the last 2 minutes; the dashed line is where motion starts" height="140"></canvas></div>
+    </section>
+    <div class="halves">
+      <section>
+        <div class="sh"><h2>Room echo</h2><p><button class="key mini" id="echoToggle" type="button" aria-pressed="true" data-tip="A short rising chirp every 80 ms. The later the echo, the further the thing.">Chirp on</button></p></div>
+        <div id="echoBox"><div class="screen"><canvas id="echo" role="img" aria-label="Room echo by distance, now against 24 hours ago" height="190"></canvas></div>
+          <div class="under"><span><i class="sw" style="background:var(--scr-ink)"></i>room now</span><span><i class="sw" style="background:var(--trace)"></i>last 2 s</span><span><i class="sw dash"></i><span id="echoThenLbl">24 h ago</span></span><span><i class="sw" style="background:var(--accent)"></i>moving</span></div>
+          <ul class="facts" id="echoList"></ul></div>
+        <div id="echoQuiet" hidden></div>
+        <p class="note" id="echoStatus"></p>
+      </section>
+      <section>
+        <div class="sh"><h2>Instrument log</h2></div>
+        <div class="tbl"><table><tbody id="hl"></tbody></table></div>
+      </section>
+    </div>
+  </details>
+  <ul id="ins" hidden></ul>
   <span hidden><span id="lastG"></span><span id="lastGSub"></span></span>
 </div>
 
 <!-- GESTURES -->
-<div class="tab" id="tab-gest" hidden>
+<div class="tab" id="tab-gest" role="tabpanel" aria-labelledby="tb-gest" hidden>
   <h1 class="pg">Gestures</h1>
   <div class="halves">
     <section>
       <div class="sh"><h2>Last gesture</h2><p>time runs left to right · up = toward the speaker</p></div>
-      <div class="screen"><canvas id="gfp" height="300"></canvas></div>
+      <div class="screen"><canvas id="gfp" role="img" aria-label="Echo picture of the last gesture" height="300"></canvas></div>
       <div class="gname" id="gName">—</div>
       <div class="gwhen" id="gWhen">Move a hand toward or away from the speaker, or wave at it.</div>
     </section>
@@ -525,8 +586,8 @@ th{background:#08080b} .seg{background:rgba(0,0,0,.5)!important} .skel i{backgro
   </div>
   <div class="halves">
     <section>
-      <div class="sh"><h2>Recent gestures</h2><p>short motions only, under 3 s</p></div>
-      <div class="film" id="gHist"></div><div class="empty" id="gEmpty">No gestures yet.</div>
+      <div class="sh"><h2>Recent gestures</h2><p class="stepper"><span id="gNote"></span><button class="key mini" id="gAll" type="button">Show the others</button></p></div>
+      <div class="film" id="gHist"></div><div class="empty" id="gEmpty">No gesture by a person in the recent log. Move a hand toward the speaker to make one.</div>
     </section>
     <section>
       <div class="sh"><h2>Wave to play or pause</h2></div>
@@ -541,7 +602,7 @@ th{background:#08080b} .seg{background:rgba(0,0,0,.5)!important} .skel i{backgro
 </div>
 
 <!-- PC HEALTH -->
-<div class="tab" id="tab-pc" hidden>
+<div class="tab" id="tab-pc" role="tabpanel" aria-labelledby="tb-pc" hidden>
   <h1 class="pg">PC health</h1>
   <section>
     <div class="sh"><h2>Right now</h2><p id="pcStamp">—</p></div>
@@ -549,11 +610,11 @@ th{background:#08080b} .seg{background:rgba(0,0,0,.5)!important} .skel i{backgro
   </section>
   <section>
     <div class="sh"><h2>Temperatures, last 24 hours</h2><p>per-minute average</p></div>
-    <div class="screen"><canvas id="pcTemp" height="190"></canvas></div>
+    <div class="screen"><canvas id="pcTemp" role="img" aria-label="Temperatures over the last 24 hours" height="190"></canvas></div>
   </section>
   <section>
     <div class="sh"><h2>Load, last 24 hours</h2><p>CPU and GPU busy %, memory in use %</p></div>
-    <div class="screen"><canvas id="pcLoad" height="150"></canvas></div>
+    <div class="screen"><canvas id="pcLoad" role="img" aria-label="Load over the last 24 hours" height="150"></canvas></div>
   </section>
   <div class="halves">
     <section>
@@ -575,13 +636,13 @@ th{background:#08080b} .seg{background:rgba(0,0,0,.5)!important} .skel i{backgro
 </div>
 
 <!-- POWER -->
-<div class="tab" id="tab-power" hidden>
+<div class="tab" id="tab-power" role="tabpanel" aria-labelledby="tb-power" hidden>
   <h1 class="pg">Power</h1>
   <section id="pwOff" hidden></section>
   <div class="split" id="pwOn">
     <section>
       <div class="sh"><h2>Power from the wall, last 24 hours</h2><p>estimate · ember = CPU, blue = GPU, grey = the rest</p></div>
-      <div class="screen"><canvas id="pwChart" height="260"></canvas></div>
+      <div class="screen"><canvas id="pwChart" role="img" aria-label="Power use over time" height="260"></canvas></div>
     </section>
     <section>
       <div class="sh"><h2>Drawing now</h2></div>
@@ -602,7 +663,7 @@ th{background:#08080b} .seg{background:rgba(0,0,0,.5)!important} .skel i{backgro
     <section>
       <div class="sh"><h2>How it's worked out</h2></div>
       <details class="how"><summary>How this works</summary><p class="note" style="margin-top:0">Wall power = (CPU package + GPU package + everything else) ÷ PSU efficiency + extra devices. CPU and GPU watts come from their own sensors; the rest is a fixed guess. Expect it to be off by 15–25% against the PLN meter. A smart plug with energy monitoring would make it exact.</p></details>
-      <form id="pwForm" class="form">
+      <details class="how"><summary>Tariff and assumptions</summary><form id="pwForm" class="form">
         <label>Tariff (Rp per kWh)<input name="tariff_rp" inputmode="decimal" required></label>
         <label>Tariff name<input name="tariff_label"></label>
         <label>Board, RAM, SSD, fans (W)<input name="overhead_w" inputmode="decimal" required></label>
@@ -613,13 +674,13 @@ th{background:#08080b} .seg{background:rgba(0,0,0,.5)!important} .skel i{backgro
           <button type="button" class="key mini" data-t="605" data-l="R-1 900 VA subsidised">900 VA subsidised</button>
           <button type="button" class="key mini" data-t="1444.70" data-l="R-1 1300 VA">1300 VA+</button></div>
         <div><button class="key" type="submit">Save</button> <span class="note" id="pwSaved"></span></div>
-      </form>
+      </form></details>
     </section>
   </div>
 </div>
 
 <!-- NETWORK -->
-<div class="tab" id="tab-net" hidden>
+<div class="tab" id="tab-net" role="tabpanel" aria-labelledby="tb-net" hidden>
   <h1 class="pg">Network</h1>
   <section data-sk="tree">
     <div class="sh"><h2>The road to the internet</h2><p>the light moves at the speed of the ping</p></div>
@@ -637,31 +698,28 @@ th{background:#08080b} .seg{background:rgba(0,0,0,.5)!important} .skel i{backgro
   <div class="split">
     <section>
       <div class="sh"><h2>Ping, last 24 hours</h2><p>red = lost pings</p></div>
-      <div class="screen"><canvas id="netPing" height="230"></canvas></div>
+      <div class="screen"><canvas id="netPing" role="img" aria-label="Ping to the router and the internet, last 24 hours" height="230"></canvas></div>
     </section>
     <section class="spd">
       <div class="sh"><h2>Speed</h2><p id="spEvery">—</p></div>
       <div class="duo"><div><span>Down</span><b id="nSpeed">—</b><small>Mbit/s</small></div><div><span>Up</span><b id="nUp">—</b><small>Mbit/s</small></div></div>
       <p class="note" id="nSpeedSub"></p>
       <div class="under"><button class="key" id="btnSpeed" type="button">Run a speed test</button><span id="spNote"></span></div>
-      <div class="wx"><span>Outside</span><b id="nWx">—</b><small id="nWxSub"></small></div>
     </section>
   </div>
-  <div class="halves">
+  <section id="outBox">
+      <div class="sh"><h2>Internet drop-outs</h2><p>both 1.1.1.1 and 8.8.8.8 silent for 15 s or more · 7 days</p></div>
+      <div class="tbl" id="outTbl"><table><thead><tr><th>Started</th><th>Lasted</th></tr></thead><tbody id="outRows"></tbody></table></div><p class="out0" id="outEmpty"></p>
+    </section>
     <section>
       <div class="sh"><h2>Recent speed tests</h2><p>Cloudflare, nearest server · last 48 h</p></div>
       <div class="tbl"><table><thead><tr><th>When</th><th>Down</th><th>Up</th><th>Latency</th><th>Jitter</th><th>Server</th></tr></thead><tbody id="spRows"></tbody></table>
       <div class="empty" id="spEmpty">The first test runs a minute after the service starts.</div></div>
     </section>
-    <section>
-      <div class="sh"><h2>Internet drop-outs</h2><p>both 1.1.1.1 and 8.8.8.8 silent for 15 s or more · 7 days</p></div>
-      <div class="tbl" id="outTbl"><table><thead><tr><th>Started</th><th>Lasted</th></tr></thead><tbody id="outRows"></tbody></table></div><div id="outEmpty"></div>
-    </section>
-  </div>
 </div>
 
 <!-- MAP -->
-<div class="tab" id="tab-map" hidden>
+<div class="tab" id="tab-map" role="tabpanel" aria-labelledby="tb-map" hidden>
   <h1 class="pg">Map</h1>
   <div class="split">
     <section>
@@ -681,16 +739,17 @@ th{background:#08080b} .seg{background:rgba(0,0,0,.5)!important} .skel i{backgro
       <details class="how"><summary>Reading the map</summary><p class="note" id="pinNote">Filled dot = position used · ring = accuracy · dashed = ISP's guess · circles = earthquakes (size = magnitude) · line = route your internet traffic takes. Tiles: OpenStreetMap, rain: RainViewer, quakes: BMKG.</p></details>
     </section>
     <section>
-      <div class="sh"><h2>Set the exact spot</h2></div>
+      <details class="fold in" id="spotBox"><summary><span>Set the exact spot</span></summary>
       <form class="find" id="findForm">
         <label for="findQ">Search an address, or paste coordinates / a Google Maps link</label>
         <div><input id="findQ" autocomplete="off" placeholder="Jl. Merdeka 1, Jakarta  ·  -6.17, 106.82  ·  maps.app.goo.gl/…"><button class="key" type="submit">Find</button></div>
         <ul class="find-res" id="findRes"></ul>
-      </form>
+      </form></details>
       <div class="sh" style="margin-top:18px"><h2>Position</h2></div>
       <ul class="facts" id="geo"></ul>
       <p class="note" id="geoNote"></p>
-      <div class="sh" style="margin-top:18px"><h2>Air outside</h2><p id="aqWhen"></p></div>
+      <div class="sh" style="margin-top:18px"><h2>Outside</h2><p id="aqWhen"></p></div>
+      <div class="wx"><b id="nWx">—</b><small id="nWxSub"></small></div>
       <dl class="ro" id="aq"></dl>
     </section>
   </div>
@@ -709,21 +768,13 @@ th{background:#08080b} .seg{background:rgba(0,0,0,.5)!important} .skel i{backgro
 </div>
 
 <!-- ALERTS -->
-<div class="tab" id="tab-alerts" hidden>
+<div class="tab" id="tab-alerts" role="tabpanel" aria-labelledby="tb-alerts" hidden>
   <h1 class="pg">Alerts</h1>
   <div class="halves">
     <section>
-      <div class="sh"><h2>Alerts on your phone</h2><p>through ntfy, free, no account</p></div>
-      <ol class="steps">
-        <li>Install <b>ntfy</b> from the App Store or Play Store.</li>
-        <li>Tap <b>+</b>, keep the server <span class="n">ntfy.sh</span>, and subscribe to this topic:
-          <div class="topic"><code class="n" id="topic">—</code><button class="key mini" id="btnCopyTopic" type="button">Copy</button></div></li>
-        <li>Press <b>Send a test</b> below. It should arrive within seconds.</li>
-      </ol>
-      <p class="note">The topic name is the only key: anyone who knows it can read these alerts, so keep it to yourself. Alerts never contain audio, coordinates or passwords.</p>
-      <div class="under"><button class="key" id="btnTestAlert" type="button">Send a test</button><span id="testNote"></span></div>
-      <div class="sh" style="margin-top:22px"><h2>What to alert on</h2><p>each has a cooldown · at most 40 a day</p></div>
-      <div id="rules"></div>
+      <div class="sh"><h2>Sent recently</h2></div>
+      <div><ul class="stk" id="alertRows"></ul><div class="more"><button class="key mini" id="alertAll" type="button" aria-expanded="false">Show all</button></div>
+      <div class="empty" id="alertEmpty">Nothing sent yet.</div></div>
     </section>
     <section>
       <div class="sh"><h2>Who's home</h2><p>your phone on Tailscale, checked every minute</p></div>
@@ -733,33 +784,37 @@ th{background:#08080b} .seg{background:rgba(0,0,0,.5)!important} .skel i{backgro
       <label class="pick">Phone to follow <select id="presDev"></select></label>
       <details class="how"><summary>How it knows</summary><p class="note">Home = the phone is on this house's Wi-Fi (Tailscale sees it on the same network as the PC). Away = online somewhere else. Phone offline = Tailscale can't see it, e.g. the app is closed.</p></details>
       <div id="presBand"></div>
-      <div class="sh" style="margin-top:22px"><h2>Sent recently</h2></div>
-      <div><ul class="stk" id="alertRows"></ul><div class="more"><button class="key mini" id="alertAll" type="button" aria-expanded="false">Show all</button></div>
-      <div class="empty" id="alertEmpty">Nothing sent yet.</div></div>
     </section>
   </div>
+  <section class="rul">
+      <div class="sh"><h2>What to alert on</h2><p>each has a cooldown · at most 40 a day</p></div>
+      <div id="rules"></div>
+      <details class="fold in" id="ntfySetup"><summary><span>Set up your phone</span><small>through ntfy, free, no account</small></summary>
+      <ol class="steps">
+        <li>Install <b>ntfy</b> from the App Store or Play Store.</li>
+        <li>Tap <b>+</b>, keep the server <span class="n">ntfy.sh</span>, and subscribe to this topic:
+          <div class="topic"><code class="n" id="topic">—</code><button class="key mini" id="btnCopyTopic" type="button">Copy</button></div></li>
+        <li>Press <b>Send a test</b> below. It should arrive within seconds.</li>
+      </ol>
+      <p class="note">The topic name is the only key: anyone who knows it can read these alerts, so keep it to yourself. Alerts never contain audio, coordinates or passwords.</p>
+      </details>
+      <div class="under"><button class="key" id="btnTestAlert" type="button">Send a test</button><span id="testNote"></span></div>
+  </section>
 </div>
 
 <!-- DAILY -->
-<div class="tab" id="tab-daily" hidden>
+<div class="tab" id="tab-daily" role="tabpanel" aria-labelledby="tb-daily" hidden>
   <h1 class="pg">AI notes</h1>
-  <section>
-    <div class="sh"><h2>Notes from Claude Haiku 5.5</h2><p id="notesCost">—</p></div>
-    <div class="seg notes-seg" id="noteScope" role="group" aria-label="Which notes">
+  <div class="nbar"><div class="seg notes-seg" id="noteScope" role="group" aria-label="Which notes">
       <button type="button" data-s="pulse" aria-pressed="true">Live · every 10 min</button><button type="button" data-s="day" aria-pressed="false">Daily</button><button type="button" data-s="month" aria-pressed="false">Monthly</button><button type="button" data-s="all" aria-pressed="false">All time</button><button type="button" data-s="legacy" aria-pressed="false">Earlier format</button>
-    </div>
-  </section>
+    </div><p id="notesCost">—</p></div>
 
   <section id="pane-pulse">
-    <div class="pulse-bar">
-      <span id="pulseStat" class="n">—</span>
-      <button class="key mini" id="btnPulse" type="button">Read the last 10 min now</button>
-      <button class="key mini" id="pulseToggle" type="button" aria-pressed="true">Live notes on</button>
-      <label class="pulse-cap">Daily cap Rp <input id="pulseCap" type="number" min="0" max="20000" step="100" inputmode="numeric"></label>
-    </div>
-    <p class="note" id="pulseNote">Every 10 minutes the PC hands Claude everything it logged in that window (sonar events with their diagnosed cause, room loudness, echo, PC sensors, power, network, phone presence, weather) next to what is usual for that hour. Windows where nothing changed are skipped without a call; a quiet day still gets a heartbeat note every 3 hours.</p>
+    <div class="sh"><h2>What changed, every 10 minutes</h2><p><button class="key mini" id="btnPulse" type="button">Read the last 10 min now</button></p></div>
+    <p class="note" id="pulseNote" role="status"></p>
     <div id="pulseFeed"><div class="empty">Loading…</div></div>
     <div class="more"><button class="key mini" id="pulseMore" type="button">Show older</button><span id="pulseShown"></span></div>
+    <details class="how"><summary>Settings and cost</summary><div class="pulse-bar"><button class="key mini" id="pulseToggle" type="button" aria-pressed="true">Live notes on</button><label class="pulse-cap">Daily cap Rp <input id="pulseCap" type="number" min="0" max="20000" step="100" inputmode="numeric"></label><span id="pulseStat" class="n">—</span></div><p class="note">Every 10 minutes the PC hands Claude everything it logged in that window (sonar events with their diagnosed cause, room loudness, echo, PC sensors, power, network, phone presence, weather) next to what is usual for that hour. Windows where nothing changed are skipped without a call; a quiet day still gets a heartbeat note every 3 hours.</p></details>
   </section>
 
   <section id="pane-deep" hidden>
@@ -781,8 +836,8 @@ th{background:#08080b} .seg{background:rgba(0,0,0,.5)!important} .skel i{backgro
 </div>
 
 <!-- SOUND -->
-<div class="tab" id="tab-sound" hidden>
-  <h1 class="pg">Sound</h1>
+<div class="tab" id="tab-sound" role="tabpanel" aria-labelledby="tb-sound" hidden>
+  <h1 class="pg">Sound &amp; speech</h1>
   <section>
     <div class="sh"><h2>What the desk mic heard</h2>
       <p><span class="seg" id="sndRange"><button type="button" data-h="1" aria-pressed="false">1 h</button><button type="button" data-h="6" aria-pressed="true">6 h</button><button type="button" data-h="24" aria-pressed="false">24 h</button><button type="button" data-h="168" aria-pressed="false">7 days</button></span></p></div>
@@ -810,17 +865,19 @@ th{background:#08080b} .seg{background:rgba(0,0,0,.5)!important} .skel i{backgro
 </div>
 
 <!-- ODD MOTION -->
-<div class="tab" id="tab-scan" hidden>
+<div class="tab" id="tab-scan" role="tabpanel" aria-labelledby="tb-scan" hidden>
   <h1 class="pg">Odd motion</h1>
   <div class="split">
     <section>
       <div class="sh"><h2 id="anTitle">Odd motion over 7 days</h2>
         <p><span class="seg" id="anRange"><button type="button" data-d="7" aria-pressed="true">7 days</button><button type="button" data-d="30" aria-pressed="false">30 days</button><button type="button" data-d="all" aria-pressed="false">All</button></span></p></div>
-      <p class="note" style="margin:-4px 0 8px">angle = time of day · distance from centre = speed · brighter = more recent</p>
-      <div class="screen"><canvas id="scope" height="460"></canvas></div>
+      <p class="note" style="margin:-4px 0 8px">angle = time of day · distance from centre = speed · brighter = more recent · ivory = a person</p>
+      <div class="screen"><canvas id="scope" role="img" aria-label="Odd movements by time of day (angle) and speed (distance from the centre)" height="460"></canvas></div>
     </section>
     <section>
       <div class="big"><span id="anCount">—</span><small id="anCountL"></small></div>
+      <p class="lead" id="anLead"></p>
+      <div class="seg" role="group" aria-label="Which movements"><button type="button" id="anOdd" aria-pressed="true">Odd only</button><button type="button" id="anEvery" aria-pressed="false">Everything flagged</button></div>
       <h3 class="h3">Why they stood out</h3>
       <ul class="brk" id="anWhy"></ul><p class="note" id="anWhyN"></p>
       <dl class="ro" style="margin-top:auto"><dt>Most recent</dt><dd style="font-size:14px" id="anLast">—</dd>
@@ -829,7 +886,7 @@ th{background:#08080b} .seg{background:rgba(0,0,0,.5)!important} .skel i{backgro
   </div>
   <section>
     <div class="sh"><h2>Log</h2><p id="anLogNote">newest first</p></div>
-    <div class="tbl" style="max-height:560px"><table><thead><tr><th>When</th><th>Why it stood out</th><th>Length</th><th>Speed</th><th>Likely causes</th></tr></thead><tbody id="anTable"></tbody></table>
+    <div class="tbl" style="max-height:560px"><table><thead><tr><th>When</th><th>Cause</th><th>Why it stood out</th><th>Length</th><th>Speed</th></tr></thead><tbody id="anTable"></tbody></table>
     <div class="empty" id="anEmpty">Nothing odd yet.</div></div>
     <div class="more"><button class="key mini" id="anMore" type="button" hidden>Show older</button><span id="anShown"></span></div>
   </section>
@@ -870,6 +927,7 @@ function pill(ctx, x, y, w, h) { const r = Math.min(w / 2, h, 1); ctx.beginPath(
 // 7x7 dot icons, one alphabet for everything that has a face
 const PX = {
   person: '..###..|..###..|..###..|.......|.#####.|#######|#######', bug: '#..#..#|.#.#.#.|..###..|#######|..###..|.#.#.#.|#..#..#', sound: '...#...|.#.#...|.#.#.#.|##.#.##|.#.#.#.|.#.#...|...#...',
+  air: '.......|.##...#|#..###.|.......|.##...#|#..###.|.......', faint: '.......|...#...|.......|.#.#.#.|.......|...#...|.......', pet: '.#...#.|.#.#.#.|...#...|..###..|.#####.|.#####.|..#.#..',
   what: '..###..|.#...#.|.....#.|...##..|...#...|.......|...#...', echo: '.#####.|#.....#|..###..|.#...#.|.......|...#...|.......', level: '......#|......#|...#..#|...#..#|#..#..#|#..#..#|#..#..#',
   keys: '.......|#######|#.#.#.#|#######|#.###.#|#######|.......', far: '.......|#.....#|#.....#|#.#.#.#|#.....#|#.....#|.......', phone: '.#####.|.#...#.|.#...#.|.#...#.|.#...#.|.#.#.#.|.#####.',
   pc: '#######|#.....#|#.....#|#######|...#...|.#####.|.......', router: '#.....#|#.....#|#.....#|#######|#.#.#.#|#######|.......', globe: '..###..|.#.#.#.|#..#..#|#######|#..#..#|.#.#.#.|..###..', tower: '#.....#|.#.#.#.|#..#..#|...#...|...#...|..###..|.#...#.',
@@ -910,7 +968,7 @@ function ready(t) { clearTimeout(loading[t]); panels(t).forEach((s, i) => { if (
 
 // panels come in as they reach the screen; pages leave before the next one arrives
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } }), { threshold: .06, rootMargin: '0px 0px -4% 0px' });
-const REV = 'section,.hero,.pg,.kpis';
+const REV = 'section,.hero,.pg,.kpis,.fold';
 function reveal(t) { $('tab-' + t).querySelectorAll(REV).forEach(s => { s.classList.remove('is-in'); io.unobserve(s); io.observe(s); }); }
 function navMark() { const b = document.querySelector('.tab-btn[aria-selected="true"]'), m = $('navI'); if (b && m) { m.style.translate = `0 ${b.offsetTop}px`; m.style.height = `${b.offsetHeight}px`; } }
 let going = 0;
@@ -940,6 +998,9 @@ document.body.prepend(Object.assign(document.createElement('div'), { className: 
 const ringAt = () => { const d = document.querySelector('#disc'), a = document.querySelector('.amb'); if (!d || !d.offsetWidth) return; let x = d.offsetWidth / 2, y = d.offsetHeight / 2; for (let e = d; e; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } a.style.setProperty('--rx', `${x}px`); a.style.setProperty('--ry', `${y}px`); };
 addEventListener('resize', ringAt); setTimeout(ringAt, 60); setTimeout(ringAt, 1200); document.fonts?.ready.then(ringAt);
 if (window.ResizeObserver) { const o = new ResizeObserver(ringAt); document.querySelectorAll('.hero, #disc').forEach(e => o.observe(e)); }
+// panels out of view hold their animation still, so an idle page costs next to nothing
+const seen = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('nv', !e.isIntersecting)), { rootMargin: '80px' });
+document.querySelectorAll('.tab section, .kpis, .hero').forEach(e => seen.observe(e));
 const DPR = Math.min(window.devicePixelRatio || 1, 2);
 const fmtDur = s => { if (s == null) return '—'; s = Math.max(0, s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = Math.floor(s % 60); return h ? `${h}h ${String(m).padStart(2,'0')}m` : m ? `${m}m ${String(x).padStart(2,'0')}s` : `${s.toFixed(s < 10 ? 1 : 0)}s`; };
 const hhmm = t => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -1046,7 +1107,7 @@ function drawDay(tl) {
     g.addColorStop(0, live ? '#9dbcff' : `rgba(244,241,234,${x.m ? .95 : .22})`); g.addColorStop(1, live ? 'rgba(157,188,255,.25)' : `rgba(196,168,245,${x.m ? .2 : .1})`);
     ctx.fillStyle = g; pill(ctx, X, base - bh, W, bh);
   });
-  for (const [s, e] of (S0 && S0.desk_24h) || []) { const x0 = Math.max(0, (s - start) / 86400 * pw), x1 = Math.min(pw, (e - start) / 86400 * pw); if (x1 < 0) continue; ctx.fillStyle = C.trace; ctx.beginPath(); ctx.roundRect(x0, 7, Math.max(3, x1 - x0), 4, 2); ctx.fill(); }
+  for (const [s, e] of S0 ? sittings(S0) : []) { const x0 = Math.max(0, (s - start) / 86400 * pw), x1 = Math.min(pw, (e - start) / 86400 * pw); if (x1 < 0) continue; ctx.fillStyle = C.trace; ctx.beginPath(); ctx.roundRect(x0, 7, Math.max(3, x1 - x0), 4, 2); ctx.fill(); }
   ctx.fillStyle = C['scr-dim']; const tk = pw < 520 ? 4 : 8;
   for (let k = 0; k <= tk; k++) ctx.fillText(k === tk ? 'now' : hhmm(start + k * 86400 / tk), Math.min(k / tk * pw, pw - 24), h - 3);
   ctx.fillText('desk', pw + 7, 13);
@@ -1067,7 +1128,7 @@ function drawHeat(s) {                               // a punch card: the dot gr
 }
 
 // time at the desk today, from presence sessions clipped to local midnight
-function deskToday(s) { return (s.desk_24h || []).reduce((a, [x, y]) => a + Math.max(0, y - Math.max(x, s.day0)), 0); }
+function deskToday(s) { return sittings(s).reduce((a, [x, y]) => a + Math.max(0, y - Math.max(x, s.day0)), 0); }
 
 function insights(s) {
   const ev = s.events.filter(e => !e.sim), durs = ev.map(e => e.end - e.start).sort((a, b) => a - b), speeds = ev.map(e => e.speed).sort((a, b) => a - b);
@@ -1087,8 +1148,7 @@ function insights(s) {
     $('youNow').textContent = P[s.presence.state] || '—';
     $('youSub').textContent = s.presence.state === 'unknown' ? 'phone is offline' : `for ${fmtAgo(s.now - s.presence.since)}` + (s.presence.asleep ? ', phone idle' : '');
   }
-  if (s.at_desk_since) { $('desk').textContent = fmtAgo(s.now - s.at_desk_since); $('deskSub').textContent = `since ${hhmm(s.at_desk_since)}`; }
-  else { $('desk').textContent = 'Empty'; $('deskSub').textContent = s.last_motion ? `last motion ${fmtAgo(s.now - s.last_motion)} ago` : 'nobody seen yet'; }
+  deskLine(s);
 }
 
 const GNAME = { push: 'Push', pull: 'Pull', 'push-pull': 'Push, pull', 'pull-push': 'Pull, push', wave: 'Wave', flick: 'Flick' };
@@ -1106,7 +1166,13 @@ $('laneKey').innerHTML = Object.values(LANES).map(([n, c]) => `<span><i style="b
 const evName = e => cap(CAUSE[e.kind] || e.kind || 'unexplained').replace(/\?$/, '');
 const evWay = e => laneOf(e) === 'sound' ? 'a burst, not a body' : e.gesture && e.gesture !== 'flick' ? (GNAME[e.gesture] || e.gesture) : e.approach > e.recede * 1.5 ? 'coming closer' : e.recede > e.approach * 1.5 ? 'going away' : 'no clear direction';
 let EV_KEY = '', EV_SEL = null, EV_PINNED = false, EV_ROWS = [], EV_SEEN = null, EV_WEEK = [];
-const evRow = e => `<button type="button" class="evr${EV_SEEN && !EV_SEEN.has(e.id) && e.start > Date.now() / 1000 - 120 ? ' new' : ''}" data-id="${e.id}" aria-pressed="${e.id === EV_SEL}"><span></span><span><b>${esc(evName(e))}${e.sim ? ' · test' : ''}</b><small>${fmtDur(e.end - e.start)} at ${e.speed.toFixed(2)} m/s · ${esc(evWay(e))}</small></span>${e.has_sig ? `<canvas class="fp" data-id="${e.id}" width="48" height="42"></canvas>` : '<span></span>'}<time>${hhmmss(e.start)}<br>${new Date(e.start * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' })}</time></button>`;
+const KICON = { flutter: 'air', faint: 'faint', insect: 'bug', 'pet-or-small': 'pet', typing: 'keys' }, face = e => KICON[e.kind] || LANES[laneOf(e)][3];
+// one story per movement: the diagnosed cause and how sure the PC was, looked up by start time on every page
+const KINDS = new Map(), CONF = new Map(), at10 = t => Math.round(t * 10), noteKinds = E => E.forEach(e => KINDS.set(at10(e.start), e.kind || 'unexplained')), sure = e => e.conf ?? CONF.get(at10(e.start));
+const paceOf = e => laneOf(e) === 'sound' ? fmtDur(e.end - e.start) : `${fmtDur(e.end - e.start)} at ${e.speed.toFixed(2)} m/s`;       // a knock has no speed worth reading
+// neighbours with the same cause become one row
+function bunch(rows) { const G = []; for (const e of rows) { const g = G[G.length - 1]; if (g && g.name === evName(e) && g.sim === !!e.sim && g.tail.start - e.start < 3600) { g.ids.push(e.id); g.tail = e; } else G.push({ e, kind: e.kind, name: evName(e), sim: !!e.sim, ids: [e.id], tail: e }); } return G; }
+const evRow = g => { const e = g.e, n = g.ids.length; return `<button type="button" class="evr${EV_SEEN && !EV_SEEN.has(e.id) && e.start > Date.now() / 1000 - 120 ? ' new' : ''}" data-id="${e.id}" data-ids="${g.ids.join()}" aria-pressed="${g.ids.includes(EV_SEL)}"><span></span><span><b>${esc(g.name)}${n > 1 ? `<i class="times">×${n}</i>` : ''}${e.sim ? ' · test' : ''}</b><small>${n > 1 ? hhmm(g.tail.start) === hhmm(e.start) ? 'within a minute' : `${hhmm(g.tail.start)} to ${hhmm(e.start)}` : `${paceOf(e)} · ${esc(evWay(e))}`}</small></span>${e.has_sig ? `<canvas aria-hidden="true" class="fp" data-id="${e.id}" width="48" height="42"></canvas>` : '<span></span>'}<time>${hhmm(e.start)}<br>${new Date(e.start * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' })}</time></button>`; };
 function rails(rows, first) {
   const H = 54, h = rows.length * H, runs = [], open = {};
   rows.forEach((e, i) => { const l = laneOf(e), r = open[l]; if (r && i - r.b <= 3) r.b = i; else runs.push(open[l] = { l, a: i, b: i }); });
@@ -1117,7 +1183,7 @@ function rails(rows, first) {
 function pickEvent(id, pinned) {
   const e = EV_ROWS.find(x => x.id === id); if (!e) return;
   EV_SEL = id; if (pinned) EV_PINNED = true;
-  document.querySelectorAll('.evr').forEach(b => b.setAttribute('aria-pressed', +b.dataset.id === id)); causeTree(e);
+  document.querySelectorAll('.evr').forEach(b => b.setAttribute('aria-pressed', b.dataset.ids.split(',').includes(String(id)))); causeTree(e);
   const i = EV_ROWS.indexOf(e); $('evNewer').disabled = i <= 0; $('evOlder').disabled = i >= EV_ROWS.length - 1;
 }
 $('ev').addEventListener('click', e => { const b = e.target.closest('.evr'); if (!b) return; pickEvent(+b.dataset.id, true); glideTo($('tracePanel'), 76); });
@@ -1139,11 +1205,11 @@ function signs(e) {
 const node = (cls, av, c, t, s, f, extra = '') => `<div class="oc ${cls}" style="--c:${c}"${extra}><div class="oc-t">${av}<span><b>${esc(t)}</b><small>${esc(s)}</small></span></div>${f ? `<div class="oc-f">${f}</div>` : ''}</div>`;
 let treeT = 0;
 function causeTree(e) {
-  const T = $('tree'), L = laneOf(e), S = signs(e), tot = EV_WEEK.length, share = l => tot ? EV_WEEK.filter(x => laneOf(x) === l).length / tot : 0;
+  const T = $('tree'), L = laneOf(e), S = signs(e), cf = sure(e), hits = l => S.filter(x => x[4] === l).length, fits = n => n ? `${n} sign${n > 1 ? 's' : ''} fit${n > 1 ? '' : 's'}` : 'no sign fits';
   $('treeWhen').textContent = dateTime(e.start);
-  const html = `<svg class="wires" aria-hidden="true"></svg><div class="lvl l0">${node('root', e.has_sig ? '<canvas class="av" width="48" height="42"></canvas>' : px('echo', LANES[L][1]), LANES[L][1], `${fmtDur(e.end - e.start)} at ${e.speed.toFixed(2)} m/s`, evWay(e), `<span>${S.length ? `${S.length} signs to go on` : 'No signs were noted'}</span>`)}</div>
+  const html = `<svg class="wires" aria-hidden="true"></svg><div class="lvl l0">${node('root', e.has_sig ? '<canvas aria-hidden="true" class="av" width="48" height="42"></canvas>' : px('echo', LANES[L][1]), LANES[L][1], paceOf(e), evWay(e), `<span>${S.length ? `${S.length} signs to go on` : 'No signs were noted'}</span>`)}</div>
     ${S.length ? `<div class="lvl l1" style="--n:${S.length}">${S.map(([i, t, s, f, to], n) => node(to === L ? 'hit' : '', px(i, to ? LANES[to][1] : '#85848e'), to ? LANES[to][1] : '#85848e', t, s, `<span>${esc(f)}</span>`, ` data-to="${to || ''}"`)).join('')}</div>` : ''}
-    <div class="lvl l2">${Object.entries(LANES).map(([l, [n, c, , i]]) => node(l === L ? 'win' : 'dim', px(i, c), c, l === L ? evName(e) : n, l === L ? 'most likely' : 'less likely', `<i class="mini"><u style="width:${Math.round(share(l) * 100)}%"></u></i><span>${Math.round(share(l) * 100)}% of recent</span>`, ` data-l="${l}" data-tip="Share of the last ${tot} movements"`)).join('')}</div>`;
+    <div class="lvl l2">${Object.entries(LANES).map(([l, [n, c, , i]]) => node(l === L ? 'win' : 'dim', px(l === L ? face(e) : i, c), c, l === L ? evName(e) : n, l === L ? 'most likely' : 'less likely', l === L && cf != null ? `<i class="mini"><u style="width:${Math.round(cf * 100)}%"></u></i><span>${Math.round(cf * 100)}% sure</span>` : `<span>${l === 'none' && l !== L ? 'if nothing else fits' : fits(hits(l))}</span>`, ` data-l="${l}"`)).join('')}</div>`;
   const put = () => { T.classList.remove('is-out'); T.innerHTML = html; if (e.has_sig) { const cv = T.querySelector('canvas'); sig(e.id).then(s => cv.isConnected && drawSig(cv, s)); } wires(); };
   clearTimeout(treeT); if (T.firstElementChild && !RM) { T.classList.add('is-out'); treeT = setTimeout(put, 190); } else put();
 }
@@ -1169,32 +1235,30 @@ function flow() {
   const E = EV_WEEK; if (!E.length) return; const by = {}; E.forEach(e => by[e.kind || 'unexplained'] = (by[e.kind || 'unexplained'] || 0) + 1);
   let R = Object.entries(by).sort((a, b) => b[1] - a[1]); if (R.length > 6) R = [...R.slice(0, 5), ['more', R.slice(5).reduce((q, x) => q + x[1], 0)]];
   const H = 46, h = R.length * H, y0 = h / 2; $('flowN').textContent = E.length; $('flowSpan').textContent = `movements in ${fmtAgo(E[0].start - E[E.length - 1].start)}`;
-  fill($('flow'), JSON.stringify(R), `<svg viewBox="0 0 200 ${h}" style="height:${h}px" preserveAspectRatio="none" aria-hidden="true">${R.map(([k, n], i) => { const c = k === 'more' ? '#85848e' : LANES[laneOf({ kind: k })][1], y = i * H + H / 2, d = `M2 ${y0}H34C92 ${y0} 78 ${y} 128 ${y}H198`, w = 1.5 + 9 * n / E.length; return `<path d="${d}" stroke="${c}" stroke-width="${w}" class="bm"/><path d="${d}" stroke="${c}" stroke-width="${Math.max(2, w * .7)}" class="fl" pathLength="100" style="--k:${i};--s:${(5.4 - 3 * n / R[0][1]).toFixed(1)}s"/>`; }).join('')}</svg><i class="src" style="top:${y0}px"></i><ul>${R.map(([k, n]) => { const l = laneOf({ kind: k }); return `<li style="--c:${k === 'more' ? '#85848e' : LANES[l][1]}">${px(k === 'more' ? 'what' : k === 'typing' ? 'keys' : LANES[l][3], k === 'more' ? '#85848e' : LANES[l][1])}<span><b>${k === 'more' ? 'Everything else' : esc(evName({ kind: k }))}</b><small>${n} time${n > 1 ? 's' : ''}</small></span><em>${Math.round(n / E.length * 100)}%</em></li>`; }).join('')}</ul>`);
+  fill($('flow'), JSON.stringify(R), `<svg viewBox="0 0 200 ${h}" style="height:${h}px" preserveAspectRatio="none" aria-hidden="true">${R.map(([k, n], i) => { const c = k === 'more' ? '#85848e' : LANES[laneOf({ kind: k })][1], y = i * H + H / 2, d = `M2 ${y0}H34C92 ${y0} 78 ${y} 128 ${y}H198`, w = 1.5 + 9 * n / E.length; return `<path d="${d}" stroke="${c}" stroke-width="${w}" class="bm"/><path d="${d}" stroke="${c}" stroke-width="${Math.max(2, w * .7)}" class="fl" pathLength="100" style="--k:${i};--s:${(5.4 - 3 * n / R[0][1]).toFixed(1)}s"/>`; }).join('')}</svg><i class="src" style="top:${y0}px"></i><ul>${R.map(([k, n]) => { const l = laneOf({ kind: k }); return `<li style="--c:${k === 'more' ? '#85848e' : LANES[l][1]}">${px(k === 'more' ? 'what' : face({ kind: k }), k === 'more' ? '#85848e' : LANES[l][1])}<span><b>${k === 'more' ? 'Everything else' : esc(evName({ kind: k }))}</b><small>${n} time${n > 1 ? 's' : ''}</small></span><em>${Math.round(n / E.length * 100)}%</em></li>`; }).join('')}</ul>`);
 }
 function tables(s) {
   const seen = new Set(s.events.map(e => e.id)), rows = [...s.events, ...EV_OLDER.filter(e => !seen.has(e.id))];
   EV_ROWS = rows; const key = rows.map(e => e.id + e.kind).join();
   if (key !== EV_KEY) {                               // redraw only when something changed, so the lanes stay put
-    $('ev').innerHTML = rails(rows, !EV_KEY) + rows.map(evRow).join(''); EV_KEY = key; EV_SEEN = new Set(rows.map(e => e.id)); paintFingerprints($('ev'));
+    noteKinds(rows); const G = bunch(rows); $('ev').innerHTML = rails(G, !EV_KEY) + G.map(evRow).join(''); EV_KEY = key; EV_SEEN = new Set(rows.map(e => e.id)); paintFingerprints($('ev'));
     if (rows.length && (!EV_PINNED || !rows.some(e => e.id === EV_SEL)) && EV_SEL !== rows[0].id) pickEvent(rows[0].id);
   }
   $('evEmpty').hidden = rows.length > 0;
   $('evShown').textContent = EV_TOTAL != null ? `showing ${rows.length} of ${EV_TOTAL.toLocaleString()}` : '';
   $('evNote').textContent = s.artifacts_7d ? `${s.artifacts_7d.toLocaleString()} audio glitches hidden this week` : 'newest first';
-  $('hl').innerHTML = s.health_log.map(h => `<tr><td class="n">${dayTime(h.ts)}</td><td class="lvl-${h.level}" style="white-space:normal">${esc(h.msg)}</td></tr>`).join('');
+  $('hl').innerHTML = healthLog(s.health_log);
   $('store').textContent = `${s.db_mb} MB`;
   $('uptime').textContent = `up ${fmtDur(s.uptime_s)}`;
   // gestures tab
-  const gk = s.gestures.map(g => g.id).join(); if ($('gHist')._k !== gk) { fill($('gHist'), gk, s.gestures.map(g => `<button type="button" class="fr" data-g="${g.id}"><canvas class="fp" data-id="${g.id}" width="48" height="42"></canvas><b>${GNAME[g.gesture] || esc(g.gesture)}${g.sim ? ' · test' : ''}</b><time>${dayTime(g.t)}</time></button>`).join('')); }
-  $('gEmpty').hidden = s.gestures.length > 0;
-  paintFingerprints($('gHist'));
-  if (s.gestures.length && !shownGesture) showGesture(s.gestures[0]);
+  gestures();
   $('waveSw').checked = s.wave_action === 'media';
   const g = s.gestures[0];
   $('lastG').textContent = g ? GNAME[g.gesture] || g.gesture : '—'; $('lastGSub').textContent = g ? `${fmtDur(s.now - g.t)} ago${g.sim ? ' · test' : ''}` : '';
 }
 
 $('evMore').addEventListener('click', async () => {
+  if (!$('evLog').classList.contains('all')) { $('evLog').classList.add('all'); if (innerWidth <= 820) return; }
   const b = $('evMore'), all = [...(window._sum?.events || []), ...EV_OLDER];
   const before = all.length ? Math.min(...all.map(e => e.start)) : Date.now() / 1000;
   b.disabled = true;
@@ -1229,8 +1293,8 @@ function paintFingerprints(root) { root.querySelectorAll('canvas.fp').forEach(cv
 let shownGesture = null;
 async function showGesture(g) {
   shownGesture = g;
-  $('gName').textContent = GNAME[g.gesture] || g.gesture;
-  $('gWhen').textContent = `${dayTime(g.t)}${g.sim ? ' · simulated test echo' : ''}`;
+  $('gName').textContent = g.name || GNAME[g.gesture] || g.gesture;
+  $('gWhen').textContent = `${dayTime(g.t)}${g.sim ? ' · simulated test echo' : g.name ? ` · shaped like a ${(GNAME[g.gesture] || g.gesture).toLowerCase()}, but not a person` : ''}`;
   const s = await sig(g.id); if (!s) return;
   const cv = $('gfp'); if (cv.getBoundingClientRect().width < 50) return;
   const { ctx, w, h } = fit(cv), off = document.createElement('canvas'); drawSig(off, s);
@@ -1263,7 +1327,7 @@ function onLive(d) {
   $('since').textContent = `${(STATE_TXT[d.state] || d.state).toLowerCase()} for ${fmtDur(Date.now() / 1000 - d.since)}`;
   $('score').textContent = sign(d.score, 1);
   const span = Math.max(20, d.limit * 2);
-  $('scoreBar').style.width = `${Math.min(100, Math.max(0, d.score / span * 100))}%`; $('scoreBar').className = d.motion ? 'hot' : '';
+  $('scoreBar').style.transform = `scaleX(${Math.min(1, Math.max(0, d.score / span)).toFixed(3)})`; $('scoreBar').className = d.motion ? 'hot' : '';
   $('limitMark').style.left = `${Math.min(100, d.limit / span * 100)}%`;
   $('limit').textContent = `Motion starts at +${d.limit.toFixed(1)} dB`;
   const m = d.motion;
@@ -1433,7 +1497,7 @@ $('proc24').addEventListener('click', () => { procMode = '24h'; drawProcs().catc
 // ---- power and cost
 async function loadPower(full) {
   const p = await getJSON('/api/pc/power'), st = p.settings;
-  const none = !p.logged_h_24h && !has(p.now_w); $('pwOff').hidden = !none; $('pwOn').hidden = none; if (none) fill($('pwOff'), 'x', empty('plug', 'No power readings', 'Watts come from the same sensors as the temperatures, and those are switched off. Your tariff below is kept.'));
+  const none = !p.logged_h_24h && !has(p.now_w); $('pwOff').hidden = !none; $('pwOn').hidden = none; if (none) fill($('pwOff'), 'x', emptyS('plug', 'No power readings', 'Watts come from the same sensors as the temperatures, and those are switched off. Your tariff below is kept.'));
   $('pwNow').textContent = f1(p.now_w, 0); if (has(p.now_w)) { const e = +st.psu_eff, c = p.cpu_w / e / p.now_w * 100, g = p.gpu_w / e / p.now_w * 100; $('pwBar').innerHTML = `<i style="width:${c}%;background:var(--ember)" data-tip="CPU ${f1(p.cpu_w, 0)} W"></i><i style="width:${g}%;background:var(--ice)" data-tip="GPU ${f1(p.gpu_w, 0)} W"></i><i style="width:${Math.max(0, 100 - c - g)}%;background:var(--ink-3)" data-tip="Everything else"></i>`; }
   $('pwSplit').textContent = `CPU ${f1(p.cpu_w, 0)} W + GPU ${f1(p.gpu_w, 0)} W + the rest`;
   $('pwToday').textContent = f1(p.today.kwh, 2); $('pwTodayRp').textContent = `${rp(p.today.rp)} since midnight`;
@@ -1475,14 +1539,12 @@ async function loadNet(full) {
   $('nSpeedSub').textContent = last ? `${fmtDur(Date.now() / 1000 - last.ts)} ago · ${f1(last.latency, 0)} ms to ${last.colo}` : s.speed_running ? 'running…' : 'none yet';
   const L = n.latest || {}; $('nTraffic').textContent = `↓ ${f1(L.net_rx)}  ↑ ${f1(L.net_tx)} Mbit/s`;
   $('nIsp').textContent = (last && last.isp) || (s.geo && s.geo.isp) || '—';
-  $('nWx').textContent = s.weather ? `${f1(s.weather.temp)}°` : '—';
-  $('nWxSub').textContent = s.weather ? `${WX(s.weather.code)}, feels ${f1(s.weather.feels)}°, humidity ${f1(s.weather.rh, 0)}%` : '';
   $('spEvery').textContent = s.speedtest_min > 0 ? s.speedtest_min >= 1440 ? 'tested once a day' : `tested every ${s.speedtest_min} min` : 'automatic tests are off';
   const spMax = Math.max(1, ...s.speedtests.map(x => Math.max(x.down || 0, x.up || 0)));
   $('spRows').innerHTML = s.speedtests.map(x => `<tr><td class="n">${dayTime(x.ts)}</td>${x.err ? `<td colspan="5" class="lvl-error" style="white-space:normal">failed: ${esc(x.err)}</td>` : `<td class="n">${load(x.down, spMax, f1(x.down, 0))}</td><td class="n up">${load(x.up, spMax, f1(x.up, 0))}</td><td class="n">${f1(x.latency, 0)} ms</td><td class="n">${f1(x.jitter, 1)} ms</td><td>${esc(x.colo)}</td>`}</tr>`).join('');
   $('spEmpty').hidden = s.speedtests.length > 0;
   $('outRows').innerHTML = s.outages.map(o => `<tr><td class="n">${dayTime(o.start)}</td><td class="n">${fmtDur(o.end - o.start)}${o.ongoing ? ' · ongoing' : ''}</td></tr>`).join('');
-  $('outEmpty').hidden = s.outages.length > 0; $('outTbl').hidden = !s.outages.length; if (!s.outages.length) fill($('outEmpty'), 'x', empty('line', 'Not one drop-out this week', ''));
+  $('outEmpty').hidden = s.outages.length > 0; $('outTbl').hidden = !s.outages.length; $('outBox').classList.toggle('slim', !s.outages.length); if (!s.outages.length) $('outEmpty').textContent = 'none this week';
   if (full) {
     const tl = await getJSON('/api/net/timeline?hours=24'), now = Date.now() / 1000, by = {};
     for (const [k, tgt, avg, mx, loss] of tl.ping) (by[tgt] ||= []).push([k + tl.bucket / 2, avg, loss, k]);
@@ -1597,6 +1659,8 @@ let RAIN_URL = null;
 async function loadMap(full) {
   const [s, i] = await Promise.all([getJSON('/api/net/summary'), getJSON('/api/intel')]);
   if (s.geo) showGeo(s.geo);
+  $('nWx').textContent = s.weather ? `${f1(s.weather.temp)}°` : '—'; $('nWxSub').textContent = s.weather ? `${WX(s.weather.code)}, feels ${f1(s.weather.feels)}°, humidity ${f1(s.weather.rh, 0)}%` : '';
+  if (!$('spotBox')._set) { $('spotBox')._set = true; $('spotBox').open = $('btnUnpin').hidden; }
   const m = geoMap.map;
   const a = i.airq;
   $('aq').innerHTML = a ? `<dt>PM2.5</dt><dd>${f1(a.pm25, 0)}<small>µg/m³</small></dd><dt>US AQI</dt><dd>${f1(a.aqi, 0)}<span class="sub">${RISK(a.aqi)}</span></dd>
@@ -1668,7 +1732,7 @@ async function loadAlerts() {
   const sel = $('presDev');
   if (document.activeElement !== sel) sel.innerHTML = pr.peers.map(p => `<option value="${esc(p.name)}"${p.name === pr.device ? ' selected' : ''}>${esc(p.name)} (${esc(p.os)}${p.online ? ', online' : ''})</option>`).join('') || '<option>no Tailscale devices</option>';
   presBand(i.presence_log);
-  alertStack(i.alerts);
+  alertStack(i.alerts); if (!$('ntfySetup')._set) { $('ntfySetup')._set = true; $('ntfySetup').open = !i.alerts.length; }
   $('alertEmpty').hidden = i.alerts.length > 0;
 }
 $('presDev').addEventListener('change', async e => {
@@ -1688,7 +1752,7 @@ $('btnTestAlert').addEventListener('click', async () => {
 });
 
 // ---- sound & speech
-const SGRP = { person: ['people', 'var(--accent)'], animal: ['animals', 'var(--warn)'], household: ['things moved / handled', 'var(--mot)'],
+const SGRP = { person: ['people', 'var(--accent)'], animal: ['animals', 'var(--warn)'], household: ['things moved / handled', 'var(--lilac)'],
   machine: ['machines', 'var(--scr-dim)'], media: ['music / TV', 'var(--trace)'], weather: ['weather / water', 'var(--ok)'], other: ['other', 'var(--edge)'] };
 let SND_H = 6;
 try { SND_H = +localStorage.getItem('sonarSndH') || 6; } catch (e) {}
@@ -1701,7 +1765,7 @@ async function loadSound() {
   const st = d.status || {};
   $('sndStat').textContent = !d.on ? 'Listening is off.' :
     `Listening (${st.state || '—'}) · Whisper on ${st.asr ? st.asr.toUpperCase() : '—'} · transcribed in 10-minute windows (:00, :10, :20…), a conversation running past the end goes whole into the next one · ${st.chunks || 0} windows since restart${st.window_s ? `, last ${Math.round(st.window_s / 60)} min in ${st.proc_s} s${st.carried_s ? `, ${st.carried_s} s of ongoing talk carried over` : ''}` : ''}${st.dropped ? ` · ${st.dropped} dropped while busy` : ''}.`;
-  $('tab-sound').classList.toggle('asleep', !d.on && !d.sounds.length && !d.speech.length); if (!d.on) fill($('sndOff'), 'x', empty('sleep', 'The mic is resting', 'Speech and sound labels are switched off. The sonar still hears its own tone, and motion is logged below.')); $('sndOff').hidden = d.on;
+  $('tab-sound').classList.toggle('asleep', !d.on && !d.sounds.length && !d.speech.length); if (!d.on) fill($('sndOff'), 'x', emptyS('sleep', 'The mic is resting', 'Speech and sound labels are switched off. The sonar still hears its own tone, and motion is logged below.')); $('sndOff').hidden = d.on;
   const g = Object.entries(d.groups).sort((a, b) => b[1] - a[1]);
   $('sndGroups').innerHTML = g.length ? g.map(([k, s]) => `<span>${sdot(k)}${esc((SGRP[k] || SGRP.other)[0])} <b>${fmtDur(s)}</b></span>`).join('') : '';
   drawSoundHours(d.hourly);
@@ -1747,7 +1811,7 @@ function showTab(t) {
   document.querySelectorAll('[role=tab]').forEach(b => { const on = b.dataset.tab === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
     if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
   for (const id of ['live', 'gest', 'pc', 'power', 'net', 'map', 'alerts', 'daily', 'scan', 'sound']) $('tab-' + id).hidden = id !== t;
-  if (!panels(t).every(s => s._ok)) loading(t); reveal(t); navMark();
+  if (!panels(t).every(s => s._ok)) loading(t); reveal(t); navMark(); moreMark();
   loadSystemTab(true);
   try { localStorage.setItem('sonarTab', t); } catch (e) {}
   if (t === 'live') { requestAnimationFrame(wires); if (!wf.ready || Math.abs(wf.cv.getBoundingClientRect().width - wf.w) > 1) setupWaterfall(); dirty = true; refreshDay().catch(() => {}); if (window._sum) drawHeat(window._sum); }
@@ -1889,23 +1953,22 @@ function loadNotes() {
 document.querySelectorAll('#noteScope button').forEach(b => b.addEventListener('click', () => {
   NOTE_SCOPE = b.dataset.s; try { localStorage.setItem('sonarNoteScope', NOTE_SCOPE); } catch (e) {} loadNotes();
 }));
-const pulseItem = n => {
+const pulseItem = (n, open) => {
   const m = n._meta || {}, ins = (n.insights || []).slice().sort((a, b) => LV_RANK[b.level] - LV_RANK[a.level]);
-  return `<article class="pl mood-${esc(n.mood)}"><time>${hhmm(n.ts)}<small>${esc(m.window || '')}</small></time><div>
-    <h3><i title="${esc(n.mood)}"></i>${esc(n.headline)}</h3>${n.summary ? `<p>${esc(n.summary)}</p>` : ''}
-    ${ins.length ? `<ul class="hl">${ins.map(i => `<li class="lv-${esc(i.level)}"><span>${AREA2[i.area] || esc(i.area)}</span>${esc(i.text)}</li>`).join('')}</ul>` : ''}
-    <div class="meta">${esc((m.why || []).join(' · '))} · ${(m.input_tokens || 0).toLocaleString()} in / ${(m.output_tokens || 0).toLocaleString()} out · ${rp1(m.cost_idr)}</div></div></article>`;
+  return `<details class="pn" data-k="n${n.ts}"${open ? ' open' : ''}><summary><time>${hhmm(n.ts)}</time><b>${esc(n.headline)}</b></summary><div class="pn-b">
+    ${n.summary ? `<p>${esc(n.summary)}</p>` : ''}${ins.length ? `<ul class="hl">${ins.map(i => `<li class="lv-${esc(i.level)}"><span>${AREA2[i.area] || esc(i.area)}</span>${esc(i.text)}</li>`).join('')}</ul>` : ''}
+    <div class="meta">${esc([m.window, ...(m.why || [])].filter(Boolean).join(' · '))} · ${(m.input_tokens || 0).toLocaleString()} in / ${(m.output_tokens || 0).toLocaleString()} out · ${rp1(m.cost_idr)}</div></div></details>`;
 };
 async function loadPulse() {
   const r = await getJSON(`/api/pulse?limit=${PULSE_ALL ? 200 : 30}`);
   PULSE = r.notes;
   const st = r.status || {};
   const stTxt = st.state === 'skipped' ? `last window skipped (${st.why})` : st.state === 'error' ? `last try failed: ${st.why}` : st.state === 'off' ? 'live notes are off' : '';
-  $('pulseStat').textContent = `today ${r.today.calls} notes · ${r.today.skipped} quiet windows skipped · ${rp1(r.today.spent_idr)} of ${rp1(r.cap_idr)}` + (stTxt ? ` · ${stTxt}` : '');
+  $('pulseStat').textContent = `today ${r.today.calls} notes · ${rp1(r.today.spent_idr)} of ${rp1(r.cap_idr)}` + (stTxt ? ` · ${stTxt}` : '');
   $('notesCost').textContent = `live notes so far: ${r.all_time.calls} · ${rp1(r.all_time.spent_idr)}`;
   $('pulseToggle').setAttribute('aria-pressed', r.on); $('pulseToggle').textContent = r.on ? 'Live notes on' : 'Live notes off';
   if (document.activeElement !== $('pulseCap')) $('pulseCap').value = r.cap_idr;
-  $('pulseFeed').innerHTML = PULSE.length ? PULSE.map(pulseItem).join('') : '<div class="empty">No live note yet. The first one comes at the next 10-minute mark when something changed, or press "Read the last 10 min now".</div>';
+  { const h = pulseFeed(PULSE); if ($('pulseFeed')._k !== h) { $('pulseFeed')._k = h; $('pulseFeed').innerHTML = h; } } 0 && ('<div class="empty">No live note yet. The first one comes at the next 10-minute mark when something changed, or press "Read the last 10 min now".</div>');
   $('pulseMore').hidden = PULSE_ALL || PULSE.length < 30; $('pulseShown').textContent = PULSE.length ? `${PULSE.length} shown` : '';
 }
 $('pulseMore').addEventListener('click', () => { PULSE_ALL = true; loadPulse(); });
@@ -1975,21 +2038,7 @@ $('btnDeep').addEventListener('click', async () => {
 let AN = [], AN_RANGE = '7', AN_LOG = [], AN_TOTAL = 0, AN_SPAN = 7 * 86400;
 try { AN_RANGE = localStorage.getItem('sonarAnRange') || '7'; } catch (e) {}
 const RANGE_TXT = { 7: '7 days', 30: '30 days', all: 'all time' };
-const anRow = a => `<tr><td class="n">${dateTime(a.start)}</td><td>${a.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</td><td class="n">${fmtDur(a.duration_s)}</td><td class="n">${a.speed_ms.toFixed(2)} m/s</td><td style="white-space:normal">${a.likely_causes.map(esc).join(' · ')}</td></tr>`;
-async function loadScan() {
-  const r = await getJSON(`/api/anomalies?days=${AN_RANGE}&limit=500`);
-  AN = r.anomalies; AN_TOTAL = r.total;
-  AN_SPAN = AN_RANGE === 'all' ? Math.max(86400, Date.now() / 1000 - (r.first_event || Date.now() / 1000)) : +AN_RANGE * 86400;
-  document.querySelectorAll('#anRange button').forEach(b => b.setAttribute('aria-pressed', b.dataset.d === AN_RANGE));
-  $('anTitle').textContent = `Odd motion over ${RANGE_TXT[AN_RANGE]}`; $('anCountL').textContent = `Odd events, ${RANGE_TXT[AN_RANGE]}`;
-  $('anCount').textContent = AN_TOTAL.toLocaleString();
-  $('anLast').textContent = AN.length ? dayTime(AN[0].start) : `none in ${RANGE_TXT[AN_RANGE]}`;
-  // keep however many rows the viewer already opened, refreshed from the newest
-  const want = Math.max(50, AN_LOG.length);
-  AN_LOG = AN.slice(0, want);
-  if (want > AN.length && AN_TOTAL > AN.length) AN_LOG = AN_LOG.concat((await getJSON(`/api/anomalies?days=${AN_RANGE}&offset=${AN.length}&limit=${want - AN.length}`)).anomalies);
-  anWhy(); drawAnLog();
-}
+const anRow = a => { const k = KINDS.get(at10(a.start)), e = { kind: k }; return `<tr><td class="n">${dateTime(a.start)}</td><td><i class="snd-dot" style="background:${LANES[laneOf(e)][1]}"></i>${esc(k ? evName(e) : 'Not checked')}</td><td>${a.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</td><td class="n">${fmtDur(a.duration_s)}</td><td class="n">${laneOf(e) === 'sound' ? '' : `${a.speed_ms.toFixed(2)} m/s`}</td></tr>`; };
 function drawAnLog() {
   $('anTable').innerHTML = AN_LOG.map(anRow).join('');
   $('anEmpty').hidden = AN_LOG.length > 0;
@@ -1997,24 +2046,22 @@ function drawAnLog() {
   $('anShown').textContent = AN_TOTAL ? `showing ${AN_LOG.length.toLocaleString()} of ${AN_TOTAL.toLocaleString()}` : '';
   $('anLogNote').textContent = `newest first · ${RANGE_TXT[AN_RANGE]}`;
 }
-$('anMore').addEventListener('click', async () => {
-  const b = $('anMore'); b.disabled = true;
-  try { AN_LOG = AN_LOG.concat((await getJSON(`/api/anomalies?days=${AN_RANGE}&offset=${AN_LOG.length}&limit=50`)).anomalies); drawAnLog(); }
-  catch (e) { $('anShown').textContent = `Could not load more: ${e.message}`; }
-  b.disabled = false;
-});
+$('anMore').addEventListener('click', () => { AN_LOG = AN.slice(0, AN_LOG.length + 50); drawAnLog(); });
 document.querySelectorAll('#anRange button').forEach(b => b.addEventListener('click', () => {
   AN_RANGE = b.dataset.d; AN_LOG = []; try { localStorage.setItem('sonarAnRange', AN_RANGE); } catch (e) {}
   loadScan().catch(e => { $('anShown').textContent = `Could not load: ${e.message}`; });
 }));
+// speed labels sit on the evening side, away from the night cluster
+function SPD(ctx, cx, cy, R) { const a = 19.4 / 24 * 2 * Math.PI - Math.PI / 2; ctx.fillStyle = C['scr-ink']; for (const f of [.5, 1]) { const x = cx + Math.cos(a) * R * f, y = cy + Math.sin(a) * R * f, t = `${(f * 1.2).toFixed(1)} m/s`, w = ctx.measureText(t).width + 8; ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillRect(x - w / 2, y - 8, w, 16); ctx.restore(); ctx.fillText(t, x, y); } }
 function drawScope() {
   const cv = $('scope'); if (!cv.width || cv._w !== cv.getBoundingClientRect().width || cv._theme !== C.scr) { cv._ctx = fit(cv).ctx; cv._w = cv.getBoundingClientRect().width; cv._theme = C.scr; }
   const ctx = cv._ctx, w = cv._w, h = +cv.dataset.h, cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 26;
   if (!(R > 20)) { cv.width = 0; return; }          // not laid out yet (tab just opened): refit next frame
   ctx.clearRect(0, 0, w, h);
   ctx.font = `11.5px ${C.num}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const f of [0.25, 0.5, 0.75, 1]) { ctx.strokeStyle = f === 1 ? 'rgba(244,241,234,.35)' : 'rgba(244,241,234,.12)'; ctx.beginPath(); ctx.arc(cx, cy, R * f, 0, 7); ctx.stroke(); ctx.fillStyle = C['scr-dim']; ctx.fillText(`${(f * 1.2).toFixed(1)} m/s`, cx + 4, cy - R * f + 9); }
+  for (const f of [0.25, 0.5, 0.75, 1]) { ctx.strokeStyle = f === 1 ? 'rgba(244,241,234,.35)' : 'rgba(244,241,234,.12)'; ctx.beginPath(); ctx.arc(cx, cy, R * f, 0, 7); ctx.stroke(); }
   for (let hr = 0; hr < 24; hr += 3) { const a = hr / 24 * 2 * Math.PI - Math.PI / 2; ctx.strokeStyle = 'rgba(244,241,234,.09)'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); ctx.stroke(); ctx.fillStyle = C['scr-ink']; ctx.fillText(String(hr).padStart(2, '0'), cx + Math.cos(a) * (R + 14), cy + Math.sin(a) * (R + 14)); }
+  SPD(ctx, cx, cy, R);
   const now = new Date(), tod = (now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()) / 86400;
   const sweep = tod * 2 * Math.PI - Math.PI / 2, wob = (performance.now() / 4000) % 1;
   const g = ctx.createConicGradient ? ctx.createConicGradient(sweep - 0.6, cx, cy) : null;
@@ -2025,8 +2072,8 @@ function drawScope() {
     const lt = new Date(a.start * 1000), ang = (lt.getHours() * 3600 + lt.getMinutes() * 60 + lt.getSeconds()) / 86400 * 2 * Math.PI - Math.PI / 2;
     const r = Math.min(1, a.speed_ms / 1.2) * R * 0.92 + R * 0.04, age = Math.min(1, (nowS - a.start) / AN_SPAN);
     const x = cx + Math.cos(ang) * r, y = cy + Math.sin(ang) * r, alpha = 0.25 + 0.75 * (1 - age);
-    ctx.fillStyle = `rgba(255,157,118,${alpha})`; ctx.beginPath(); ctx.arc(x, y, 3 + Math.min(4, a.duration_s), 0, 7); ctx.fill();
-    if (nowS - a.start < 86400) /* last 24 h pulses */ { ctx.strokeStyle = `rgba(255,157,118,${0.5 * (1 - wob)})`; ctx.beginPath(); ctx.arc(x, y, 6 + wob * 12, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = `rgba(${laneOf({ kind: KINDS.get(at10(a.start)) }) === 'people' ? IVORY : LILAC},${alpha})`; ctx.beginPath(); ctx.arc(x, y, 3 + Math.min(4, a.duration_s), 0, 7); ctx.fill();
+    if (nowS - a.start < 86400) /* last 24 h pulses */ { ctx.strokeStyle = `rgba(196,168,245,${0.5 * (1 - wob)})`; ctx.beginPath(); ctx.arc(x, y, 6 + wob * 12, 0, 7); ctx.stroke(); }
   }
   if (last && last.motion) { const r = Math.min(1, Math.abs(last.speed) / 1.2) * R; ctx.fillStyle = C.trace; ctx.beginPath(); ctx.arc(cx + Math.cos(sweep) * r, cy + Math.sin(sweep) * r, 4, 0, 7); ctx.fill(); }
   ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
@@ -2076,7 +2123,7 @@ $('echoToggle').addEventListener('click', async () => {
 
 let dirty = false;
 function frame() {
-  requestAnimationFrame(frame);                    // schedule first: one bad draw must never stop the instrument
+  setTimeout(() => requestAnimationFrame(frame), 26);                    // schedule first: one bad draw must never stop the instrument
   const nowMs = performance.now();
   try {
     if (TAB === 'live' && META && (dirty || nowMs - (frame.last || 0) > 1000)) { drawWaterfall(); drawTrace(); dirty = false; frame.last = nowMs; }
@@ -2110,22 +2157,32 @@ async function init() {
 }
 
 // ================= other pages: boards, hops, numbers with a shape =================
+const emptyS = (...a) => empty(...a).replace('blank', 'blank sm');
 const bars = (v, hot, c = 'var(--ink)') => { const m = Math.max(1, ...v); return `<span class="kb">${v.map((x, i) => `<i style="height:${Math.max(4, x / m * 100)}%;--k:${i};${i === hot ? `background:${c}` : ''}" class="${i === hot ? 'hot' : ''}"></i>`).join('')}</span>`; };
+// one rule for "someone is at the desk", used by every number: at least 2 minutes, with at least one movement in it that a person made
+const people = () => { const m = new Map(); [...EV_WEEK, ...(window._sum?.events || [])].forEach(e => laneOf(e) === 'people' && !e.sim && m.set(e.id, e)); return [...m.values()].sort((a, b) => b.start - a.start); };
+const seated = (a, b) => b - a >= 120 && people().some(e => e.start >= a - 60 && e.start <= b + 60);
+const sittings = s => (s.desk_24h || []).filter(([a, b]) => seated(a, b)).sort((x, y) => x[0] - y[0]);
+const atDesk = s => s.at_desk_since && seated(s.at_desk_since, s.now) ? s.at_desk_since : null;
+function deskLine(s) {
+  const here = atDesk(s), p = people()[0], E = s.events.find(e => !e.sim);
+  $('desk').textContent = here ? fmtAgo(s.now - here) : 'Empty'; $('deskSub').textContent = here ? `since ${hhmm(here)}` : p ? `last person ${fmtAgo(s.now - p.start)} ago` : 'no person in the recent log';
+  if (!s.presence || s.presence.state !== 'unknown') { $('youL').textContent = 'You'; return; }        // phone offline: say something the PC does know
+  $('youL').textContent = 'Last movement'; $('youNow').textContent = E ? fmtAgo(s.now - E.end) : '—'; $('youSub').textContent = E ? `${evName(E).toLowerCase()}, ${hhmm(E.start)}` : 'nothing yet';
+}
 function kpis(s) {
   const el = $('kpis'), now = s.now, tl = window._tl, hr = Array(24).fill(0); if (tl) for (const m of tl.minutes) { const i = 23 - Math.floor((now - m.m) / 3600); if (i >= 0 && i < 24) hr[i] += m.motion_s; }
-  const D = (s.desk_24h || []).map(([a, b]) => [Math.max(0, (a - now + 86400) / 864), Math.min(100, (b - now + 86400) / 864)]).filter(x => x[1] > 0), q = Math.round((s.longest_quiet_s || 0) / 3600), bh = s.busiest_hour;
-  if (!el.firstElementChild) el.innerHTML = ['Movements today', 'Desk time today', 'Longest stillness', 'Busiest hour'].map((t, i) => `<div class="kpi" style="--k:${i}"><span>${t}</span><b></b><small></small><div class="viz"></div></div>`).join('');
-  const K = [...el.children], set = (i, n, f, sub, viz, tip) => { const [, b, sm, v] = K[i].children; if (n == null) b.textContent = '—'; else countUp(b, n, f); sm.textContent = sub; fill(v, viz, viz); v.dataset.tip = tip; };
+  const SIT = sittings(s), D = SIT.map(([a, b]) => [Math.max(0, (a - now + 86400) / 864), Math.min(100, (b - now + 86400) / 864)]).filter(x => x[1] > 0);
+  if (!el.firstElementChild) el.innerHTML = ['Movements today', 'Desk time today'].map((t, i) => `<div class="kpi" style="--k:${i}"><span>${t}</span><b></b><small></small><div class="viz"></div></div>`).join('');
+  const K = [...el.children], set = (i, n, f, sub, viz, tip) => { const [, b, sm, v] = K[i].children; if (n == null) b.textContent = '—'; else countUp(b, n, f); sm.textContent = sub; fill(v, viz, viz); v.dataset.tip = tip; }, st = SIT.filter(x => x[1] > s.day0).length;
   set(0, s.events_today, x => String(Math.round(x)), `${fmtDur(s.active_s_today)} of moving`, bars(hr, 23, 'var(--ice)'), 'Motion per hour, last 24 hours. The blue bar is this hour.');
-  set(1, deskToday(s), x => fmtDur(x), `${s.sessions_today} sitting${s.sessions_today === 1 ? '' : 's'}`, `<span class="strip">${D.map(([a, b]) => `<i style="left:${a}%;width:${Math.max(.8, b - a)}%"></i>`).join('')}</span>`, 'When someone sat at the desk, last 24 hours. Right edge is now.');
-  set(2, s.longest_quiet_s, x => fmtAgo(x), 'without a single movement', `<span class="dots24">${Array.from({ length: 24 }, (_, i) => `<i class="${i < q ? 'on' : ''}" style="--k:${i}"></i>`).join('')}</span>`, `${q} of 24 hours`);
-  set(3, bh, x => `${String(Math.round(x)).padStart(2, '0')}:00`, 'this week', bars(s.by_hour || [], bh), 'Motion by hour of the day, this week.');
+  set(1, deskToday(s), x => x < 1 ? '0m' : fmtDur(x), st ? `${st} sitting${st === 1 ? '' : 's'} of 2 minutes or more` : 'nobody sat down', `<span class="strip">${D.map(([a, b]) => `<i style="left:${a}%;width:${Math.max(.8, b - a)}%"></i>`).join('')}</span>`, 'When a person was at the desk for 2 minutes or more, last 24 hours. Right edge is now.');
 }
 
 const has = v => v != null && !Number.isNaN(v);
 function pcBoard(L, n) {
   const el = $('pcNow'), off = n.lhm_ok === false && !has(L.cpu_temp) && !has(L.ram_pct); $('tab-pc').classList.toggle('asleep', off);
-  if (off) return fill(el, 'off', empty('sleep', 'The sensors are asleep', 'LibreHardwareMonitor is switched off, so there are no temperatures, fan speeds or watts to show. Programs and network still update below.', `<div class="chips"><span>Up for <b id="pcUp"></b></span><span>Network <b id="pcNet"></b></span></div>`)), $('pcUp').textContent = fmtAgo(n.boot_uptime_s), $('pcNet').textContent = `↓ ${f1(L.net_rx)} ↑ ${f1(L.net_tx)} Mbit/s`;
+  if (off) return fill(el, 'off', emptyS('sleep', 'The sensors are asleep', 'LibreHardwareMonitor is switched off, so there are no temperatures, fan speeds or watts to show. Programs and network still update below.', `<div class="chips"><span>Up for <b id="pcUp"></b></span><span>Network <b id="pcNet"></b></span></div>`)), $('pcUp').textContent = fmtAgo(n.boot_uptime_s), $('pcNet').textContent = `↓ ${f1(L.net_rx)} ↑ ${f1(L.net_tx)} Mbit/s`;
   const card = (ic, t, v, u, max, warm, rows, c) => { const p = has(v) ? Math.min(100, v / max * 100) : 0, hot = has(v) && v >= warm; return `<div class="oc pcb${hot ? ' hotc' : ''}" style="--c:${hot ? 'var(--bad)' : c}"><div class="oc-t">${px(ic, hot ? '#ff7f7f' : c)}<span><b>${t}</b><small>${hot ? 'running hot' : 'normal'}</small></span></div><div class="dial"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" pathLength="100"/><circle cx="50" cy="50" r="42" pathLength="100" style="stroke-dasharray:${p * .75} 100"/></svg><b>${f1(v, 0)}<small>${u}</small></b></div><dl>${rows.filter(r => has(r[1])).map(([k, x, d, un]) => `<dt>${k}</dt><dd>${f1(x, d)}<small>${un}</small></dd>`).join('')}</dl></div>`; };
   el._k = null; el.innerHTML = `<div class="boards">${card('chip', 'Processor', L.cpu_temp, '°C', 100, 90, [['Busy', L.cpu_load, 0, '%'], ['Power', L.cpu_w, 0, 'W'], ['Clock', has(L.cpu_clk) ? L.cpu_clk / 1000 : null, 2, 'GHz'], ['Vcore', L.vcore, 3, 'V'], ['Fan', L.cpu_fan, 0, 'rpm']], '#ff9d76')}${card('gpu', 'Graphics', L.gpu_temp, '°C', 100, 85, [['Hot spot', L.gpu_hot, 0, '°C'], ['Busy', L.gpu_load, 0, '%'], ['Power', L.gpu_w, 0, 'W'], ['Fan', L.gpu_fan, 0, 'rpm'], ['VRAM', has(L.vram_mb) ? L.vram_mb / 1024 : null, 1, 'GB']], '#9dbcff')}${card('ram', 'Memory', L.ram_pct, '%', 100, 90, [['Used', L.ram_gb, 1, 'of 16 GB'], ['Temperature', L.dimm_temp, 0, '°C']], '#c4a8f5')}${card('disk', 'Storage', L.ssd_temp, '°C', 90, 70, [['Reading', L.ssd_r, 1, 'MB/s'], ['Writing', L.ssd_w, 1, 'MB/s']], '#8fd3ae')}${card('board', 'Board', L.mobo_temp, '°C', 90, 70, [['3.3 V rail', L.v33, 2, 'V'], ['Down', L.net_rx, 1, 'Mbit/s'], ['Up', L.net_tx, 1, 'Mbit/s'], ['Up for', n.boot_uptime_s / 3600, 1, 'h']], '#e9c46f')}</div>`;
 }
@@ -2143,14 +2200,47 @@ const HAND = '<path d="M-7 9V-3a2 2 0 0 1 4 0V-8a2 2 0 0 1 4 0v-1a2 2 0 0 1 4 0v
 const gest2d = k => `<svg class="hand g-${k}" viewBox="0 0 132 56" aria-hidden="true"><rect x="4" y="14" width="13" height="28" rx="4"/><circle cx="10.5" cy="23" r="2"/><circle cx="10.5" cy="33" r="3.4"/><g class="arcs"><path d="M25 19q6 9 0 18"/><path d="M32 14q10 14 0 28"/><path d="M39 9q14 19 0 38"/></g><g transform="translate(88 27)"><g class="mv">${HAND}</g></g></svg>`;
 
 // evidence as chips, not as a log line
-const evLine = e => { const l = laneOf(e), c = LANES[l][1], S = signs(e); return `<li class="ln" style="--c:${c}">${px(LANES[l][3], c)}<span class="ln-b"><b>${esc(evName(e))}</b><span class="cps">${S.map(([, t, s, f, to]) => `<i class="${to === l ? 'hit' : ''}" data-tip="${esc([s, f].filter(Boolean).join(', '))}">${esc(t)}</i>`).join('') || '<i>no signs noted</i>'}</span></span>${e.conf != null ? `<span class="sure" data-tip="How sure the PC is"><u style="width:${Math.round(e.conf * 100)}%"></u><em>${Math.round(e.conf * 100)}%</em></span>` : ''}<time>${whenT(e.start)}</time></li>`; };
+const evLine = e => { const l = laneOf(e), c = LANES[l][1], S = signs(e); return `<li class="ln" style="--c:${c}">${px(face(e), c)}<span class="ln-b"><b>${esc(evName(e))}</b><span class="cps">${S.map(([, t, s, f, to]) => `<i class="${to === l ? 'hit' : ''}" data-tip="${esc([s, f].filter(Boolean).join(', '))}">${esc(t)}</i>`).join('') || '<i>no signs noted</i>'}</span></span>${e.conf != null ? `<span class="sure" data-tip="How sure the PC is"><u style="width:${Math.round(e.conf * 100)}%"></u><em>${Math.round(e.conf * 100)}%</em></span>` : ''}<time>${whenT(e.start)}</time></li>`; };
 
-// why odd motion stood out, counted
-function anWhy() {
-  const n = {}; AN.forEach(a => a.tags.forEach(t => n[t] = (n[t] || 0) + 1)); const R = Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 6);
-  fill($('anWhy'), JSON.stringify(R) + AN.length, R.map(([t, v], i) => `<li style="--k:${i}"><span>${esc(cap(t))}</span><em>${Math.round(v / AN.length * 100)}%</em><i><u style="width:${v / AN.length * 100}%"></u></i></li>`).join(''));
-  $('anWhyN').textContent = AN.length < AN_TOTAL ? `share of the newest ${AN.length}; one movement can have several` : 'one movement can have several';
+// odd motion: what the rules flagged, minus everything that already has an ordinary cause
+let AN_FULL = [], AN_ODD = true, KIND_TO = Infinity;
+const isOdd = a => { const k = KINDS.get(at10(a.start)); if (!k) return false; const l = laneOf({ kind: k }); return l === 'none' || l === 'people' && (k === 'someone-away' || a.tags.includes('night')); };
+async function loadKinds(to) {
+  const take = async b => { const E = (await getJSON(`/api/events?before=${b}&limit=200`)).events; noteKinds(E); return E.length ? E[E.length - 1].start : -Infinity; };
+  const t = await take(Date.now() / 1000 + 60); if (KIND_TO === Infinity) KIND_TO = t; for (let n = 0; KIND_TO > to && n < 14; n++) KIND_TO = await take(KIND_TO);
 }
+async function loadScan() {
+  const get = o => getJSON(`/api/anomalies?days=${AN_RANGE}&limit=500&offset=${o}`), r = await get(0); let A = r.anomalies; if (r.total > 500) A = A.concat((await get(500)).anomalies);
+  AN_SPAN = AN_RANGE === 'all' ? Math.max(86400, Date.now() / 1000 - (r.first_event || Date.now() / 1000)) : +AN_RANGE * 86400;
+  if (A.length) await loadKinds(A[A.length - 1].start); AN_FULL = A.filter(a => a.start >= KIND_TO - 1); AN_FULL.total = r.total; pickAn();
+}
+function pickAn() {
+  AN = AN_ODD ? AN_FULL.filter(isOdd) : AN_FULL; AN_TOTAL = AN.length; AN_LOG = AN.slice(0, Math.max(50, AN_LOG.length));
+  document.querySelectorAll('#anRange button').forEach(b => b.setAttribute('aria-pressed', b.dataset.d === AN_RANGE));
+  const O = AN_FULL.filter(isOdd), H = Array(24).fill(0), part = AN_FULL.length < AN_FULL.total; O.forEach(a => H[new Date(a.start * 1000).getHours()]++); let h = 0, best = -1; for (let i = 0; i < 24; i++) { const v = H[i] + H[(i + 1) % 24] + H[(i + 2) % 24]; if (v > best) { best = v; h = i; } }
+  const hh = x => `${String(x % 24).padStart(2, '0')}:00`;
+  $('anTitle').textContent = `Odd motion over ${RANGE_TXT[AN_RANGE]}`; $('anCount').textContent = O.length.toLocaleString(); $('anCountL').textContent = `of ${AN_FULL.length.toLocaleString()}${part ? ' newest' : ''} flagged`;
+  $('anLead').textContent = O.length ? `are unexplained, or a person up at night.${O.length > 9 && best / O.length > .3 ? ` ${Math.round(best / O.length * 100)}% of them came between ${hh(h)} and ${hh(h + 3)}.` : ''}` : 'stand out. Everything flagged was a sound, moving air, something small, or a person by day.';
+  $('anLast').textContent = AN.length ? dayTime(AN[0].start) : `none in ${RANGE_TXT[AN_RANGE]}`; $('anOdd').setAttribute('aria-pressed', AN_ODD); $('anEvery').setAttribute('aria-pressed', !AN_ODD); anWhy(); drawAnLog();
+}
+for (const [id, v] of [['anOdd', true], ['anEvery', false]]) $(id).addEventListener('click', () => { AN_ODD = v; AN_LOG = []; pickAn(); });
+function anWhy() {
+  const n = {}; AN.forEach(a => a.tags.forEach(t => n[t] = (n[t] || 0) + 1)); const R = Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  fill($('anWhy'), JSON.stringify(R) + AN.length, R.map(([t, v], i) => `<li style="--k:${i}"><span>${esc(cap(t))}</span><em>${Math.round(v / AN.length * 100)}%</em><i><u style="width:${v / AN.length * 100}%"></u></i></li>`).join(''));
+  $('anWhyN').textContent = 'One movement can have several. A person counts as odd only at night or while your phone is away.';
+}
+
+// gestures: only a person makes one. Knocks and air get a shape too, so those stay behind the switch
+let G_ALL = false;
+function gestures() {
+  const m = new Map(); [...EV_WEEK, ...(window._sum?.events || [])].forEach(e => e.gesture && e.gesture !== 'none' && m.set(e.id, e)); const A = [...m.values()].sort((a, b) => b.start - a.start), P = A.filter(e => e.sim || laneOf(e) === 'people'), L = (G_ALL ? A : P).slice(0, 18);
+  $('gAll').textContent = G_ALL ? 'People only' : `Show the other ${A.length - P.length}`; $('gAll').hidden = A.length === P.length; $('gNote').textContent = G_ALL ? `${L.length} newest shapes, whatever made them` : `${P.length} by a person, last ${A.length} shapes`;
+  const k = `${G_ALL}${L.map(e => e.id + e.kind).join()}`; $('gEmpty').hidden = L.length > 0; if ($('gHist')._k === k) return;
+  fill($('gHist'), k, L.map(e => { const p = laneOf(e) === 'people' || e.sim, g = GNAME[e.gesture] || cap(e.gesture); return `<button type="button" class="fr" data-g="${e.id}"><canvas aria-hidden="true" class="fp" data-id="${e.id}" width="48" height="42"></canvas><b>${esc(p ? g : evName(e))}${e.sim ? ' · test' : ''}</b>${p ? '' : `<small>shaped like a ${esc(g.toLowerCase())}</small>`}<time>${dayTime(e.end)}</time></button>`; }).join(''));
+  gestures.by = m; paintFingerprints($('gHist')); if (L.length && (!shownGesture || !L.some(e => e.id === shownGesture.id))) showGesture(gOf(L[0]));
+}
+const gOf = e => ({ id: e.id, t: e.end, gesture: e.gesture, sim: e.sim, name: laneOf(e) === 'people' || e.sim ? null : evName(e) });
+$('gAll').addEventListener('click', () => { G_ALL = !G_ALL; gestures(); });
 
 // phone presence as one band, oldest to now
 const PRES = { home: ['At home', '#8fd3ae'], away: ['Away', '#9dbcff'], unknown: ['Phone offline', '#1f1f26'] };
@@ -2169,7 +2259,30 @@ function alertStack(A) {
 }
 $('alertAll').addEventListener('click', () => { const o = $('alertRows').classList.toggle('open'); $('alertAll').textContent = o ? 'Stack them' : `Show all ${$('alertRows').children.length}`; $('alertAll').setAttribute('aria-expanded', o); });
 
-$('gHist').addEventListener('click', e => { const b = e.target.closest('.fr'), g = b && window._sum?.gestures.find(x => x.id === +b.dataset.g); if (!g) return; $('gHist').querySelectorAll('.fr').forEach(x => x.setAttribute('aria-pressed', x === b)); showGesture(g); glideTo($('gfp'), 150); });
+$('gHist').addEventListener('click', e => { const b = e.target.closest('.fr'), g = b && gestures.by.get(+b.dataset.g); if (!g) return; $('gHist').querySelectorAll('.fr').forEach(x => x.setAttribute('aria-pressed', x === b)); showGesture(gOf(g)); glideTo($('gfp'), 150); });
+
+// live notes: one line each. What stays true is said once at the top, quiet stretches fold into one row
+const PN_OPEN = new Set(), HOT = { warn: 1, wow: 1, watch: 1 };
+$('pulseFeed').addEventListener('toggle', e => { const k = e.target.dataset.k; if (k) e.target.open ? PN_OPEN.add(k) : PN_OPEN.delete(k); }, true);
+function pulseFeed(N) {
+  if (!N.length) return '<div class="empty">No live note yet. The first one comes at the next 10-minute mark when something changed.</div>';
+  const areas = n => new Set((n.insights || []).filter(i => HOT[i.level]).map(i => i.area)), A = N.map(areas), stand = [...A[0]].filter(a => a !== 'room' && A.slice(0, 6).filter(s => s.has(a)).length >= Math.min(4, A.length) && A.length > 2);
+  const since = a => { let i = 0, miss = 0; for (let k = 0; k < N.length; k++) { if (A[k].has(a)) { i = k; miss = 0; } else if (++miss > 2) break; } return N[i].ts; };
+  const pin = stand.length ? `<ul class="hl stand">${stand.map(a => { const x = N[0].insights.find(i => i.area === a && HOT[i.level]); return `<li class="lv-${esc(x.level)}"><span>${AREA2[a] || esc(a)}</span><div>${esc(x.text)}<small>since ${dayTime(since(a))}</small></div></li>`; }).join('')}</ul>` : '';
+  const words = n => new Set(n.headline.toLowerCase().match(/[a-z\u00c0-\u024f]{3,}/g) || []), same = (p, q) => { if (!p || !q) return false; const x = words(p), y = words(q); return [...x].filter(w => y.has(w)).length / Math.max(1, Math.min(x.size, y.size)) >= .7; };
+  // nothing new: no fresh warning, or the same headline as the note before or after it
+  const quiet = A.map((s, i) => !/\d/.test(N[i].headline) && (same(N[i], N[i + 1]) || same(N[i], N[i - 1])) || ![...s].some(a => a === 'room' || !stand.includes(a) && !(A[i + 1] || s).has(a))), R = []; for (let i = 0; i < N.length; i++) { const r = R[R.length - 1]; if (i && quiet[i] && r && r.q) r.n.push(N[i]); else R.push({ q: i > 0 && quiet[i], n: [N[i]] }); }
+  const item = (n, i) => pulseItem(i === 0 ? { ...n, insights: (n.insights || []).filter(x => !stand.includes(x.area)) } : n, i === 0 || PN_OPEN.has(`n${n.ts}`));
+  return pin + R.map((r, i) => r.n.length < 3 ? r.n.map(n => item(n, i)).join('') : `<details class="pn run" data-k="r${r.n[r.n.length - 1].ts}"${PN_OPEN.has(`r${r.n[r.n.length - 1].ts}`) ? ' open' : ''}><summary><time>${hhmm(r.n[0].ts)}</time><b>${r.n.length} notes, nothing new</b><small>back to ${dayTime(r.n[r.n.length - 1].ts)}</small></summary><div>${r.n.map(n => item(n, 9)).join('')}</div></details>`).join('');
+}
+
+// the instrument log, with repeats counted and the raw counters left out
+function healthLog(L) {
+  const M = new Map(); for (const h of L) { const t = h.msg.replace(/\s*\([^)]*(so far|triggers)[^)]*\)?.*$/, '').replace(/: \{.*$/, ''), k = t.replace(/[-\d.]+/g, '#') + h.level, m = M.get(k); if (m) m.n++; else M.set(k, { ...h, t, n: 1 }); }
+  return [...M.values()].map(h => `<tr><td class="n">${dayTime(h.ts)}</td><td class="lvl-${h.level}" style="white-space:normal">${esc(cap(h.t))}</td><td class="n">${h.n > 1 ? `×${h.n}` : ''}</td></tr>`).join('');
+}
+
+if (innerWidth <= 820) $('scope').dataset.h = 330;
 
 // ================= Penumbra: live pieces =================
 // ---- the disc: a polar echo. Radius is age (centre now, edge 5 s ago). Echoes open as arcs: up = coming closer, down = going away, wider = faster.
@@ -2232,13 +2345,24 @@ function live(d) {
   const nowMs = performance.now(); if (way !== isle.way && (!isle.t || nowMs - isle.t > 450)) { // hold a state briefly so the big type never flickers
     isle.way = way; isle.t = nowMs; const [a, b] = SAY[way] || SAY.still, h = $('say'); h.dataset.dir = way; h.innerHTML = `<span class="${RM ? '' : 'roll'}">${a} <em>${b}</em></span>`;
     isle.el.style.setProperty('--dir', way === 'out' ? 'var(--ember)' : 'var(--ice)');
-    setText($('lampTxt'), way === 'in' ? 'Coming closer' : way === 'out' ? 'Going away' : way === 'none' ? 'Moving' : way === 'weak' ? 'Still · weak signal' : STATE_TXT[d.state] || d.state);
+    setText($('lampTxt'), way === 'in' ? 'Coming closer' : way === 'out' ? 'Going away' : way === 'none' ? 'Moving' : way === 'weak' ? 'Still' : STATE_TXT[d.state] || d.state);
   }
   isle.el.style.setProperty('--c', m ? 'var(--dir)' : d.health === 'ok' ? 'var(--ink)' : 'var(--warn)');
   isle.el.style.setProperty('--p', Math.min(100, Math.max(0, d.score / d.limit * 100)).toFixed(0));
   const T = $('isleT'), tt = m ? `${Math.abs(d.speed).toFixed(2)} m/s` : clock(Date.now() / 1000 - d.since); if (T.textContent !== tt) T.textContent = tt;
+  faultLine(d);
   const c = $('gateChip'); c.textContent = m ? 'motion' : 'quiet'; c.classList.toggle('hot', m);
 }
+// the one fault that needs a hand: said once, with the number that has to move. The service calls the speaker too quiet when its calibrated
+// level is under -34 dB, and only calibrates again after the level has been more than 6 dB off for 10 s: the target has to satisfy both
+function faultLine(d) {
+  const bad = !!d.health && d.health !== 'ok'; if ($('fault').hidden === bad) { $('fault').hidden = !bad; $('carStat').hidden = bad; } if (!bad || d.carrier_db == null) return;
+  faultLine.v = faultLine.v == null ? d.carrier_db : faultLine.v + (d.carrier_db - faultLine.v) * .03; const n = performance.now(); if (n - (faultLine.t || -1e4) < 1000) return; faultLine.t = n;
+  const low = d.health === 'carrier-low', norm = d.carrier_db - d.snr_db, goal = low ? Math.round(norm) : Math.ceil(Math.max(-34, norm + 6)), db = x => String(Math.round(x)).replace('-', '−'), at = x => Math.max(0, Math.min(1, (x + 60) / 45));
+  setT($('faultT'), low ? 'Speaker muted or turned down' : 'Speaker too quiet'); setT($('faultS'), low ? `Turn it back up to about ${db(goal)} dB.` : `Raise the volume until this stays above ${db(goal)} dB for 10 seconds.`);
+  $('faultN').textContent = db(faultLine.v); $('faultB').style.transform = `scaleX(${at(faultLine.v).toFixed(3)})`; $('faultM').style.left = `${at(goal) * 100}%`;
+}
+const setT = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 function isleOpen(on) {
   const el = isle.el; el.classList.toggle('open', on); $('isleBtn').setAttribute('aria-expanded', on);
   if (on) { const s = window._sum; $('isleList').innerHTML = (s ? s.events.slice(0, 3) : []).map(e => `<li><span class="snd-dot" style="margin:0;background:${LANES[laneOf(e)][1]}"></span><span>${esc(evName(e))}</span><span>${fmtAgo(Date.now() / 1000 - e.start)} ago</span></li>`).join('') || '<li>Nothing has moved yet</li>'; }
@@ -2253,12 +2377,13 @@ const TICK = '<span class="tick"><svg viewBox="0 0 12 12"><path d="M2.5 6.3 5 8.
 async function around() {
   const now = Date.now() / 1000, get = u => getJSON(u).catch(() => null);
   const s = window._sum || await get('/api/summary'); if (!s) return;
-  const [pc, net, pulse, intel, snd1, evs] = await Promise.all([get('/api/pc/now'), get('/api/net/summary'), get('/api/pulse?limit=200'), get('/api/intel'), get('/api/sound?hours=1'), get(`/api/events?before=${now + 60}&limit=200`)]);
-  if (evs) { EV_WEEK = evs.events.filter(e => !e.sim); flow(); const e = EV_ROWS.find(x => x.id === EV_SEL); if (e && !around.t) { around.t = 1; causeTree(e); } }
+  const [pc, net, pulse, intel, snd1, evs] = await Promise.all([get('/api/pc/now'), get('/api/net/summary'), get('/api/pulse?limit=200'), get('/api/intel'), get('/api/sound?hours=24'), get(`/api/events?before=${now + 60}&limit=200`)]);
+  if (snd1) snd1.events.forEach(e => CONF.set(at10(e.start), e.conf));
+  if (evs) { EV_WEEK = evs.events.filter(e => !e.sim); noteKinds(evs.events); flow(); deskLine(s); kpis(s); gestures(); if (window._tl) drawDay(window._tl); const e = EV_ROWS.find(x => x.id === EV_SEL); if (e && !around.t) { around.t = 1; causeTree(e); } }
   const L = last || {}, ping = net && net.now && net.now['1.1.1.1'];
   const rows = [
-    ['Sonar', L.health && L.health !== 'ok' ? 'Speaker volume is too low' : 'Listening at 21.5 kHz', L.health && L.health !== 'ok' ? 'w' : L.state === 'offline' ? 'w' : 'on', 'live'],
-    ['Room echo', ECHO ? (ECHO.on ? (ECHO.status === 'ok' ? 'Chirping every 80 ms' : 'On, no echo heard') : 'Off') : '—', ECHO && ECHO.on ? (ECHO.status === 'ok' ? 'on' : 'w') : 'off', 'live'],
+    ['Sonar', L.health && L.health !== 'ok' ? 'Raise the speaker volume' : 'Listening at 21.5 kHz', L.health && L.health !== 'ok' ? 'w' : L.state === 'offline' ? 'w' : 'on', 'live'],
+    ['Room echo', ECHO ? (ECHO.on ? (ECHO.status === 'ok' ? 'Chirping every 80 ms' : L.health && L.health !== 'ok' ? 'Waiting for the speaker' : 'On, no echo heard') : 'Off') : '—', ECHO && ECHO.on ? (ECHO.status === 'ok' ? 'on' : L.health && L.health !== 'ok' ? 'off' : 'w') : 'off', 'live'],
     ['Internet', ping != null ? `${Math.round(ping)} ms` : 'No answer', ping != null ? 'on' : 'w', 'net'],
     ['Live notes', pulse ? (pulse.on ? `${pulse.today.calls} today` : 'Off') : 'No answer', pulse ? (pulse.on ? 'on' : 'off') : 'w', 'daily'],
     ['Speech and sounds', snd1 && snd1.on ? 'Listening' : 'Off', snd1 && snd1.on ? 'on' : 'off', 'sound'],
@@ -2266,20 +2391,20 @@ async function around() {
   ];
   const on = rows.filter(r => r[2] === 'on').length, w = rows.filter(r => r[2] === 'w').length;
   $('sysTxt').innerHTML = `${on} running${w ? ` · <em>${w} need${w > 1 ? '' : 's'} you</em>` : ''}`; $('sysPip').className = `pip${w ? ' w' : ''}`; $('sysBtn').setAttribute('aria-label', `${on} running, ${w} need attention`);
-  $('sysPop').innerHTML = rows.map(([n, t, st, tab]) => `<button type="button" class="sysrow" data-go="${tab}">${st === 'on' ? glyph('var(--ok)') : `<span class="pip ${st}" style="justify-self:center"></span>`}<span><b>${n}</b><small>${esc(t)}</small></span><span${st === 'w' ? ' class="badge"' : ''}>${st === 'w' ? 'Look' : st === 'off' ? 'Off' : ''}</span></button>`).join('');
+  $('sysPop').innerHTML = rows.map(([n, t, st, tab]) => `<button type="button" class="sysrow" data-go="${tab}">${st === 'on' ? glyph('var(--ok)') : `<span class="pip ${st}" style="justify-self:center"></span>`}<span><b>${n}</b><small>${esc(t)}</small></span><span${st === 'w' ? ' class="badge"' : ''}>${st === 'w' ? 'Look' : st === 'off' ? (/^Waiting/.test(t) ? '' : 'Off') : ''}</span></button>`).join('');
 
-  const D = (s.desk_24h || []).filter(x => x[1] - x[0] >= 120).sort((a, b) => a[0] - b[0]), here = s.at_desk_since; let a, b;
+  const D = sittings(s), here = atDesk(s); let a, b;
   if (here) { const p = D.filter(x => x[1] < here - 60).pop(); a = p ? p[1] : null; b = here; } else { const p = D[D.length - 1]; a = p ? p[1] : null; b = now; }
-  $('awayT').textContent = !a ? 'The last 24 hours' : here ? 'While you were away' : 'Since you left the desk'; $('awayS').textContent = a ? fmtAgo(b - a) : 'nobody sat down for long'; a = a || now - 86400;
+  $('awayT').textContent = !a ? 'The last 24 hours' : here ? 'While you were away' : 'Since you left the desk'; $('awayS').textContent = a ? fmtAgo(b - a) : 'nobody sat down'; a = a || now - 86400;
   const inn = t => t >= a && t <= b, E = evs ? evs.events.filter(e => !e.sim && inn(e.start)) : [], cut = evs && evs.events.length === 200 && E.length === evs.events.length, cnt = {}; E.forEach(e => { const l = laneOf(e); cnt[l] = (cnt[l] || 0) + 1; });
-  const nt = pulse ? pulse.notes.filter(n => inn(n.ts)) : [], bad = nt.filter(n => n.mood === 'attention'), outs = net ? net.outages.filter(o => inn(o.start)) : [], al = intel ? intel.alerts.filter(x => inn(x.ts)) : [], loud = al.filter(x => !/daily note/i.test(x.title)), top = bad[0] || nt[0];
+  const nt = pulse ? pulse.notes.filter(n => inn(n.ts)) : [], bad = nt.filter(n => (n.insights || []).some(i => i.level === 'warn' && !(i.area === 'pc' && pc && !pc.lhm_ok))), outs = net ? net.outages.filter(o => inn(o.start)) : [], al = intel ? intel.alerts.filter(x => inn(x.ts)) : [], loud = al.filter(x => !/daily note/i.test(x.title)), top = bad[0] || nt[0];
   const li = [
-    [!cnt.people, E.length ? `${E.length}${cut ? '+' : ''} movement${E.length > 1 ? 's' : ''}` : 'Nothing moved', E.length ? Object.keys(LANES).filter(k => cnt[k]).map(k => `${cnt[k]} ${LANES[k][0].toLowerCase()}`).join(', ') : 'the room stayed still', 'scan'],
+    [!E.some(e => e.kind === 'someone-away'), E.length ? `${E.length}${cut ? '+' : ''} movement${E.length > 1 ? 's' : ''}` : 'Nothing moved', E.length ? Object.keys(LANES).filter(k => cnt[k]).map(k => `${cnt[k]} ${LANES[k][0].toLowerCase()}`).join(', ') : 'the room stayed still', 'scan'],
     [!outs.length && !!net, !net ? 'Internet unknown' : outs.length ? `Internet dropped ${outs.length} time${outs.length > 1 ? 's' : ''}` : 'Internet stayed up', !net ? 'the PC did not answer' : outs.length ? `${fmtDur(outs.reduce((q, o) => q + o.end - o.start, 0))} in total` : ping != null ? `${Math.round(ping)} ms now` : '', 'net'],
     [!bad.length, `${nt.length} live note${nt.length === 1 ? '' : 's'}`, top ? top.headline : 'nothing worth writing down', 'daily'],
     [!loud.length, loud.length ? `${loud.length} alert${loud.length > 1 ? 's' : ''} sent` : 'No alerts', loud.length ? loud[0].title : al.length ? 'only the written notes went to your phone' : 'your phone stayed quiet', 'alerts'],
   ];
-  const key = JSON.stringify(li); if (around.k !== key) { around.k = key; $('away').innerHTML = li.map(([ok, t, x, tab], i) => `<li style="--k:${i}">${ok ? TICK : BANG}<span style="min-width:0"><b>${esc(t)}</b><small data-tip="${esc(x)}">${esc(x)}</small></span><button class="key mini" type="button" data-go="${tab}">Open</button></li>`).join(''); }
+  const key = JSON.stringify(li); if (around.k !== key) { around.k = key; $('away').innerHTML = li.map(([ok, t, x, tab], i) => `<li style="--k:${i}"><button type="button" data-go="${tab}">${ok ? TICK : BANG}<span><b>${esc(t)}</b><small>${esc(x)}</small></span></button></li>`).join(''); }
 }
 const glyph = c => `<span class="glyph" style="--c:${c}">${[0, 1, 2, 1, 2, 3, 2, 3, 4].map(k => `<i style="--k:${k}"></i>`).join('')}</span>`;
 const pop = on => { $('sysPop').dataset.open = on ? 1 : 0; $('sysBtn').setAttribute('aria-expanded', on); };
@@ -2298,12 +2423,15 @@ const CMDS = [...[...document.querySelectorAll('.tab-btn')].map(b => ({ g: 'Go t
   { g: 'Do', n: 'Write a live note now', s: 'asks Claude, about Rp15', i: DOTI, f: () => { NOTE_SCOPE = 'pulse'; showTab('daily'); $('btnPulse').click(); } },
   { g: 'Do', n: 'Switch the Sewa and Cost theme', s: () => { try { return localStorage.getItem('sonarTheme') || 'auto'; } catch (e) { return 'auto'; } }, i: DOTI, f: () => { const T = ['auto', 'light', 'dark']; try { localStorage.setItem('sonarTheme', T[(T.indexOf(localStorage.getItem('sonarTheme') || 'auto') + 1) % 3]); } catch (e) {} } }];
 let cmHits = [], cmI = 0;
+const MORE = $('navMore'), DOCK = ['live', 'pc', 'net', 'daily'];
+function moreMark() { const b = document.querySelector('.tab-btn[role=tab][aria-selected="true"]'), out = b && !DOCK.includes(b.dataset.tab); MORE.classList.toggle('on', !!out); $('navMoreT').textContent = out ? b.textContent.trim().split(' & ')[0] : 'More'; }
+MORE.addEventListener('click', () => cmOpen(true));
 function cmDraw() {
   const q = $('cmQ').value.trim().toLowerCase(); cmHits = CMDS.filter(c => c.n.toLowerCase().includes(q)); cmI = Math.max(0, Math.min(cmI, cmHits.length - 1)); let g = '';
   $('cmL').innerHTML = cmHits.map((c, i) => `${c.g !== g ? `<h3>${g = c.g}</h3>` : ''}<button type="button" class="cm-i" role="option" id="cm${i}" data-i="${i}" aria-selected="${i === cmI}">${c.i}${esc(c.n)}${c.s ? `<small>${esc(typeof c.s === 'function' ? c.s() : c.s)}</small>` : ''}</button>`).join('') || '<div class="empty">No match</div>';
   $('cmQ').setAttribute('aria-activedescendant', cmHits.length ? `cm${cmI}` : ''); const el = $(`cm${cmI}`); if (el) el.scrollIntoView({ block: 'nearest' });
 }
-const cmOpen = () => { if (CM.open) return; $('cmQ').value = ''; cmI = 0; CM.showModal(); cmDraw(); $('cmQ').focus(); }, cmRun = i => { const c = cmHits[i]; if (c) { CM.close(); c.f(); } };
+const cmOpen = sheet => { if (CM.open) return; $('cmQ').value = ''; cmI = 0; CM.classList.toggle('sheet', sheet === true); CM.showModal(); cmDraw(); sheet === true ? $('cm0').focus() : $('cmQ').focus(); }, cmRun = i => { const c = cmHits[i]; if (c) { CM.close(); c.f(); } };
 $('cmdBtn').addEventListener('click', cmOpen); $('cmQ').addEventListener('input', () => { cmI = 0; cmDraw(); });
 $('cmQ').addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { cmI = (cmI + (e.key === 'ArrowDown' ? 1 : cmHits.length - 1)) % (cmHits.length || 1); cmDraw(); e.preventDefault(); } else if (e.key === 'Enter') { e.preventDefault(); cmRun(cmI); } });
 $('cmL').addEventListener('click', e => { const b = e.target.closest('.cm-i'); if (b) cmRun(+b.dataset.i); }); CM.addEventListener('click', e => { if (e.target === CM) CM.close(); });
@@ -2311,7 +2439,8 @@ addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLower
 
 $('isleGlyph').outerHTML = glyph('var(--c,var(--ink))'); $('isleRing').outerHTML = RING;
 let discAt = 0;
-(function loop(ms) { requestAnimationFrame(loop); if (ms - discAt < 32 || TAB !== 'live') return; discAt = ms; try { const r = disc.cv.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) drawDisc(ms); drawLanes(); } catch (e) { if (!loop.e) { loop.e = 1; console.error('disc failed:', e); } } })(0);
+(function loop(ms) { setTimeout(() => requestAnimationFrame(loop), 26); if (TAB !== 'live') return; discAt = ms; try { const r = disc.cv.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) drawDisc(ms); drawLanes(); } catch (e) { if (!loop.e) { loop.e = 1; console.error('disc failed:', e); } } })(0);
+$('raw').addEventListener('toggle', () => { if ($('raw').open) requestAnimationFrame(() => { reveal('live'); drawTrace(); drawEcho(); dirty = true; }); });
 reveal('live'); loading('live');
 setTimeout(() => around().catch(e => console.error(e)), 700); setInterval(() => { if (!document.hidden) around().catch(() => {}); }, 60000);
 addEventListener('resize', wires); new ResizeObserver(() => wires()).observe($('tree'));
