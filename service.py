@@ -144,6 +144,7 @@ class Store:
         self.path, self.readers = path, queue.LifoQueue()
         for _ in range(READERS):
             self.readers.put(None)
+        self.total = None                    # (seconds logged, counted up to ts), see logged_seconds()
 
     def setting(self, k, default=None):
         r = self.q("SELECT v FROM settings WHERE k=?", (k,))
@@ -203,6 +204,30 @@ class Store:
         finally:
             self.readers.put(db)
 
+    def count_logged(self):
+        """Seconds logged since the first day, rolled-up history included. The full count reads the whole table
+        (~25 s), so it runs once ever; after that only new rows are added and the result is kept in settings."""
+        saved = self.setting("logged_seconds")
+        if saved:
+            n, upto = map(int, saved.split(":"))
+        else:
+            upto = int(time.time()) - 15                          # rows are flushed every 5 s
+            n = (self.q("SELECT COUNT(*) FROM samples WHERE ts<=?", (upto,))[0][0]
+                 + (self.q("SELECT SUM(n) FROM samples_min")[0][0] or 0))
+        self.total = (n, upto)
+        self.set_setting("logged_seconds", f"{n}:{upto}")
+
+    def logged_seconds(self):
+        if self.total is None:
+            return 0
+        n, upto = self.total
+        new = int(time.time()) - 15
+        if new > upto:
+            n += self.q("SELECT COUNT(*) FROM samples WHERE ts>? AND ts<=?", (upto, new))[0][0]
+            if new // 3600 != upto // 3600:
+                self.set_setting("logged_seconds", f"{n}:{new}")
+            self.total = (n, new)
+        return n
 
 
 # ---------------------------------------------------------------- engine
@@ -621,7 +646,7 @@ def api_summary(store, engine):
     by_hour = [sum(heat[d][h] for d in range(7)) for h in range(24)]
     last = ev[-1][1] if ev else None
     coverage = store.q("SELECT COUNT(*), MIN(ts) FROM samples WHERE ts>?", (now - 86400,))[0]
-    total_secs = store.q("SELECT COUNT(*) FROM samples")[0][0]
+    total_secs = store.logged_seconds()
     db_mb = DB_PATH.stat().st_size / 1e6 if DB_PATH.exists() else 0
     quiet_gap = 0
     if ev:
@@ -636,7 +661,7 @@ def api_summary(store, engine):
         "last_motion": last, "longest_quiet_s": quiet_gap,
         "busiest_hour": int(np.argmax(by_hour)) if any(by_hour) else None,
         "heat": heat, "by_hour": by_hour,
-        "coverage_24h": coverage[0] / 86400, "logged_since": store.q("SELECT MIN(ts) FROM samples")[0][0],
+        "coverage_24h": coverage[0] / 86400, "logged_since": store.q("SELECT COALESCE((SELECT MIN(ts) FROM samples_min), (SELECT MIN(ts) FROM samples))")[0][0],
         "samples_total": total_secs, "db_mb": round(db_mb, 2),
         "last_sample": store.q("SELECT MAX(ts) FROM samples")[0][0],
         "last_report": (store.q("SELECT day, created FROM reports ORDER BY created DESC LIMIT 1") or [[None, None]])[0],
@@ -1159,6 +1184,7 @@ def main():
     except Exception as e:
         store.health("warn", f"could not raise priority: {e!r}")
     engine = Engine(store)
+    threading.Thread(target=store.count_logged, daemon=True).start()
     mon = pcmon.PcMon(store)
     mon.start()
     retention.Retention(store, pcmon.COLS, DB_PATH).start()
