@@ -8,7 +8,7 @@ notes, but no audio files and no growing disk use.
 
 Run as `python transcribe.py --worker` only from Ears; it reads chunks on stdin and prints JSON lines.
 """
-import json, os, struct, subprocess, sys, threading, time
+import json, os, re, struct, subprocess, sys, threading, time
 from collections import deque
 from pathlib import Path
 
@@ -63,7 +63,17 @@ def group_of(label):
 
 # Whisper invents these on noise/silence; a line that is only one of them is dropped
 HALLUCINATIONS = {"terima kasih", "terima kasih telah menonton", "thank you", "thanks for watching", "you",
-                  "sampai jumpa", "subscribe", "like and subscribe", "selamat menonton"}
+                  "sampai jumpa", "subscribe", "like and subscribe", "selamat menonton", "selamat menikmati"}
+# ...and video sign-offs in any wording ("Sampai jumpa di video selanjutnya." was half of all lines on 2026-12-24)
+SIGN_OFF = re.compile(r"(sampai (jumpa|bertemu)( lagi)? di (video|episode|konten)|(terima ?kasih|makasih)( \w+)? (telah|sudah|udah) menonton|"
+                      r"jangan lupa (untuk )?(like|subscribe)|see you in the next (video|episode))\b.{0,40}$")
+SLOW_S, SLOW_CPS = 5.0, 2.0      # a line this long with fewer letters per second than this is one word stretched over noise
+
+
+def invented(text, dur):
+    """True for text Whisper makes up when it gets noise instead of speech."""
+    key = text.lower().strip(" .!?,")
+    return len(key) < 2 or key in HALLUCINATIONS or bool(SIGN_OFF.match(key)) or (dur >= SLOW_S and len(key) / dur < SLOW_CPS)
 
 
 class Ears(threading.Thread):
@@ -279,7 +289,7 @@ def worker():
             seg_t0 = t0 + a / ASR_SR
             for s in asr.transcribe(x[a:b]):
                 key = s["text"].lower().strip(" .!?,")
-                if (len(key) < 2 or key in HALLUCINATIONS or s["nsp"] > 0.6 or s["logprob"] < -1.0
+                if (invented(s["text"], s["end"] - s["start"]) or s["nsp"] > 0.6 or s["logprob"] < -1.0
                         or s["cr"] > 2.4 or (key == last[0] and seg_t0 + s["start"] - last[1] < 60)):
                     continue
                 last = (key, seg_t0 + s["start"])
