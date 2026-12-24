@@ -20,15 +20,19 @@ import re
 import sqlite3
 import threading
 import time
+import sys
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))      # localllm.py: the plugin talks to the local Qwen, not Claude
 
 OWNERS = ("6281200000002", "6281200000001")
 WA = ("whatsapp", "whatsapp_cloud")
 BRIDGE = "http://127.0.0.1:3000/send"
+TOKEN = Path(__file__).resolve().parents[4] / "platforms/whatsapp/session/.bridge-token"
 HOME = Path(__file__).resolve().parents[2]                      # profiles/sewa (SOUL.md, STYLE.md)
 DB = Path(__file__).resolve().parents[2] / "leads.db"          # profiles/sewa/leads.db
-MODEL = "claude-haiku-5-5"
+MODEL = "qwen4-35b-a3b"
 FOLLOW_AFTER_S = 24 * 3600
 FOLLOW2_AFTER_S = 48 * 3600                # the day-3 nudge, warm/hot only
 FOLLOW_TEXT = ("Halo Kak, Cindy dari NestHaven Arunika (unit 1BR lantai 17) 😊 Mau cek aja, masih ada yang bisa aku bantu soal "
@@ -178,13 +182,17 @@ def _whatsapp_dm():
 
 
 # --- WhatsApp out ----------------------------------------------------------------------------------------
+def _headers():
+    """The bridge answers 401 without its token; read on every send, a new bridge session writes a new one."""
+    return {"Content-Type": "application/json", "Authorization": "Bearer " + TOKEN.read_text(encoding="utf-8").strip()}
+
+
 def send(to, text, kind):
     """Send through the local bridge; `to` is a phone number or a JID. Logged in the sent table either way."""
     jid = to if "@" in to else f"{to}@s.whatsapp.net"
     ok, err = 0, None
     try:
-        req = urllib.request.Request(BRIDGE, json.dumps({"chatId": jid, "message": text}).encode(),
-                                     {"Content-Type": "application/json"})
+        req = urllib.request.Request(BRIDGE, json.dumps({"chatId": jid, "message": text}).encode(), _headers())
         r = json.loads(urllib.request.urlopen(req, timeout=30).read() or b"{}")
         ok = 1 if r.get("success", True) and not r.get("error") else 0
         err = r.get("error")
@@ -287,7 +295,7 @@ def on_llm_request(request=None, **kwargs):
 # Budi, 2026-11-02: the Haiku admin read situations poorly ("agak dumb, reaksinya kurang"), so the admin moved to
 # Sonnet 5.5 at medium effort. Sonnet writes the final chat itself from SOUL.md + VOICE.md in one call (the Haiku voice
 # pass would only cost a second call); with Haiku the old draft + STYLE.md pass still applies.
-ADMIN_MODEL = "claude-sonnet-5-5"
+ADMIN_MODEL = "qwen4-35b-a3b"
 ADMIN_EFFORT = "low"                                    # medium ~20% pricier, same feel in the sim (R3 vs R4)
 _voiced = set()
 
@@ -300,6 +308,7 @@ def with_voice(req):
         voice = (HOME / "VOICE.md").read_text(encoding="utf-8")
     except OSError:
         return req
+    claude = model.startswith("claude")
     system = req.get("system")
     if isinstance(system, str):
         if voice.strip()[:40] not in system:
@@ -310,11 +319,25 @@ def with_voice(req):
         if last is not None and voice.strip()[:40] not in last.get("text", ""):
             last["text"] = last["text"] + "\n" + voice         # keeps that block's cache_control
             req = {**req, "system": blocks}
-    # medium effort whatever the gateway's reasoning setting is (Sonnet 5.5 defaults to high, which costs more
-    # thinking than a chat reply needs); Sonnet 5.5 rejects sampling parameters and a "disabled" thinking block
-    req = {k: v for k, v in req.items() if k not in ("temperature", "top_p", "top_k")}
-    req["thinking"] = {"type": "adaptive"}
-    req["output_config"] = {**(req.get("output_config") or {}), "effort": ADMIN_EFFORT}
+    elif "messages" in req:                                     # chat-completions shape: the system prompt is a message
+        msgs = [dict(m) for m in req["messages"]]
+        sm = next((m for m in msgs if m.get("role") == "system" and isinstance(m.get("content"), str)), None)
+        if sm is not None and voice.strip()[:40] not in sm["content"]:
+            sm["content"] = sm["content"] + "\n" + voice
+            req = {**req, "messages": msgs}
+    if claude:
+        # medium effort whatever the gateway's reasoning setting is (Sonnet 5.5 defaults to high, which costs more
+        # thinking than a chat reply needs); Sonnet 5.5 rejects sampling parameters and a "disabled" thinking block
+        req = {k: v for k, v in req.items() if k not in ("temperature", "top_p", "top_k")}
+        req["thinking"] = {"type": "adaptive"}
+        req["output_config"] = {**(req.get("output_config") or {}), "effort": ADMIN_EFFORT}
+    else:
+        # local Qwen (2026-12-07): no thinking pass for a chat reply (slow, and the IQ2 quant can loop in it)
+        # the gateway adds its own effort ("medium"/"low"); next to enable_thinking=false the template refuses the request
+        req = {k: v for k, v in req.items() if k not in ("reasoning_effort", "reasoning", "thinking")}
+        extra = {k: v for k, v in (req.get("extra_body") or {}).items() if k not in ("reasoning_effort", "reasoning", "thinking", "think")}
+        extra["chat_template_kwargs"] = {"enable_thinking": False, "reasoning_effort": "off"}
+        req = {**req, "extra_body": extra}
     _voiced.add(_env("HERMES_SESSION_CHAT_ID"))
     return req
 
@@ -533,7 +556,7 @@ WHO = {"prospect": "calon", "admin": "cindy", "owner": "owner", "follow-up": "ci
 
 def _style(draft, chat, earlier, name="", lang="Indonesia"):
     import os
-    import anthropic
+    import localllm as anthropic
     try:
         guide = (HOME / "STYLE.md").read_text(encoding="utf-8")
     except OSError:
@@ -606,6 +629,7 @@ def _polish(parts, earlier):
     out = []
     for p in parts:
         p = re.sub(r"\bsilakan\b", "boleh", p, flags=re.I)
+        p = re.sub(r"\*{1,3}([^*\n]+)\*{1,3}", r"\1", p).replace("*", "")   # WhatsApp: no markdown bold
         if laughed:                                              # no "hehe" three replies running
             p = re.sub(r"[ \t]{2,}", " ", LAUGH.sub("", p)).strip(" ,")
         p = re.sub(r"(?<!\.)\.\s*$", "", p.rstrip())              # "..." keeps its dots; "jam 13.00." loses the last
@@ -668,8 +692,7 @@ def _send_rest(jid, parts):
 
 def _typing(jid):
     try:
-        req = urllib.request.Request(BRIDGE.rsplit("/", 1)[0] + "/typing", json.dumps({"chatId": jid}).encode(),
-                                     {"Content-Type": "application/json"})
+        req = urllib.request.Request(BRIDGE.rsplit("/", 1)[0] + "/typing", json.dumps({"chatId": jid}).encode(), _headers())
         urllib.request.urlopen(req, timeout=5).read()
     except Exception:
         pass
@@ -713,7 +736,7 @@ def _safe(fn, *a):
 # --- funnel ----------------------------------------------------------------------------------------------
 def classify(jid):
     import os
-    import anthropic
+    import localllm as anthropic
     with _lock, _db() as c:
         lead = c.execute("SELECT phone, name, stage, reported, status, COALESCE(stage_lock,0) FROM leads WHERE jid=?", (jid,)).fetchone()
         chat = c.execute("SELECT ts, role, text FROM msgs WHERE jid=? ORDER BY ts DESC LIMIT 40", (jid,)).fetchall()[::-1]
@@ -883,7 +906,7 @@ def follow_up_due(now=None):
     done = []
     for (jid,), col, label in [(j, "followup_ts", "follow-up 24 jam") for j in first] + \
                               [(j, "followup2_ts", "follow-up hari ke-3") for j in second]:
-        if _not_a_prospect(jid):
+        if _not_a_prospect(jid) or _small_talk(jid):
             continue
         with _lock, _db() as c:     # claim it first, so a slow send can never lead to a second one
             if c.execute(f"UPDATE leads SET {col}=? WHERE jid=? AND {col} IS NULL", (now, jid)).rowcount != 1:
@@ -968,6 +991,14 @@ def morning_due(now=None):
     return done
 
 
+def _small_talk(jid):
+    """Someone who only said hi or chatted, never about renting: answered, but not chased with a follow-up."""
+    with _db() as c:
+        stage = (c.execute("SELECT stage FROM leads WHERE jid=?", (jid,)).fetchone() or ["cold"])[0]
+        said = [x for (x,) in c.execute("SELECT text FROM msgs WHERE jid=? AND role='prospect'", (jid,))]
+    return stage == "cold" and not any(RENT_WORDS.search(x or "") for x in said)
+
+
 def _not_a_prospect(jid):
     """Owners testing via /admin and simulated leads (dummy 620... numbers, note "SIMULASI") never get follow-ups."""
     with _db() as c:
@@ -978,7 +1009,7 @@ def _not_a_prospect(jid):
 def _compose(jid, task):
     """A message the admin starts itself (follow-ups, morning updates), written by the admin model with the chat so far."""
     import os
-    import anthropic
+    import localllm as anthropic
     with _lock, _db() as c:
         chat = c.execute("SELECT ts, role, text FROM msgs WHERE jid=? AND role IN ('prospect','admin','owner','follow-up') "
                          "ORDER BY ts DESC LIMIT 24", (jid,)).fetchall()[::-1]
@@ -1037,10 +1068,124 @@ def on_pre_gateway_dispatch(event=None, **kwargs):
     ids = [str(x) for x in (getattr(src, "user_id", None), getattr(src, "user_id_alt", None), getattr(src, "chat_id", None)) if x]
     if _phone_of(*ids) in OWNERS:
         return None
-    return dispatch_check(src, text, ids)
+    return dispatch_check(src, text, ids, event)
 
 
-def dispatch_check(src, text, ids):
+# --- reply gate (Budi, 2026-11-21) ---------------------------------------------------------------------------
+# Two real chats went wrong: a bare "hallo min" from a week earlier and a forwarded building-management bill both got
+# answered the moment Uranium came back online (the bridge delivers the whole backlog), and a prospect who had said
+# "sudah dapat kak" kept getting admin messages. Budi had to delete them by hand. Rule now: the admin only speaks to
+# someone who is actually asking about renting the unit, only about fresh messages, and goes quiet once they say
+# they're not interested. Ignored messages are still logged (role 'ignored') with the reason in the trail.
+# 2026-12-25 (Budi): everyone except the owners gets the rental admin, a bare "hi cindy" too. Only backlog, building
+# notices, promos/spam and a closed chat stay unanswered.
+STALE_S = 30 * 60                       # older than this when it reaches the gateway = backlog, never answered
+GATE_SYSTEM = """Kamu penyaring pesan WhatsApp untuk admin otomatis sewa SATU unit apartemen (Arunika Park 1BR lantai 17,
+Kota Mandalasari; sewa harian/mingguan/bulanan/tahunan). Putuskan apakah admin boleh membalas pesan TERBARU.
+
+Kalau admin BELUM pernah membalas orang ini (status "belum ngobrol"):
+- reply=true untuk semua pesan yang ditulis orang ke admin: sapaan saja ("hai", "hi cindy", "halo min", "p"), tanya sewa,
+  ngobrol, bercanda, atau topik apa pun. Bahasa apa pun. Kalau ragu: reply=true.
+- reply=false HANYA untuk: pesan yang jelas diteruskan/forward, tagihan atau pemberitahuan pengelola gedung/PPPSRS/POM,
+  promo atau iklan massal, spam, dan pesan otomatis (OTP, resi, notifikasi).
+Kalau admin SUDAH ngobrol dengan orang ini:
+- reply=true kalau dia masih bertanya, menanggapi, menyapa, atau ngobrol, soal sewa atau bukan.
+- reply=false dan closed=true kalau dia bilang tidak jadi / sudah dapat tempat lain / tidak tertarik / batal / cuma
+  pamit atau terima kasih penutup. Jangan dibalas, jangan dibujuk.
+- Kalau sebelumnya dia sudah bilang tidak tertarik (status "sudah selesai"): reply=false, kecuali pesan terbaru jelas
+  menunjukkan dia mau sewa lagi (reply=true, closed=false).
+- reply=false untuk forward, tagihan, promo, spam, dan pesan otomatis.
+why: alasan singkat dalam bahasa Indonesia (maks 12 kata)."""
+GATE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["reply", "closed", "why"],
+               "properties": {"reply": {"type": "boolean"}, "closed": {"type": "boolean"}, "why": {"type": "string"}}}
+# used to tell a possible renter from small talk (no 24 h follow-up after small talk)
+RENT_WORDS = re.compile(r"\b(?:sewa(?:in|an|kan)?|disewa(?:in|kan)?|nyewa|menyewa|rent|rental|apart|apartemen|apartement|apartment|unit|"
+                        r"kamar|arunika|harian|bulanan|tahunan|mingguan|per\s*(?:malam|hari|minggu|bulan)|nginep|nginap|menginap|"
+                        r"(?:check|cek)[\s-]?in|booking|available|kosong|ready|harga|hrg|price|survei|survey|mamikos|1\s*br|studio|"
+                        r"(?:masih|msh)\s*(?:ada|on))(?:nya|ny)?\b|空房|房间|租", re.I | re.A)     # re.A: "Arunika的" ends the word too
+# may be a notice, an ad or an automatic message: the model decides, and without it these are not answered
+NOTICE_WORDS = re.compile(r"\b(?:yth|jatuh\s*tempo|pppsrs|pom|pengelola|(?:seluruh|para)\s*(?:warga|penghuni)|tagihan|promo|otp|kode\s*verifikasi|resi)\b|https?://|\*[^*\n]{12,}\*", re.I)
+
+
+def _event_ts(event):
+    """When the prospect actually sent it (WhatsApp messageTimestamp, seconds), or None."""
+    raw = getattr(event, "raw_message", None)
+    t = raw.get("timestamp") if isinstance(raw, dict) else None
+    if isinstance(t, dict):                                     # protobuf Long {low, high}
+        t = t.get("low")
+    try:
+        t = float(t)
+    except (TypeError, ValueError):
+        return None
+    return t if t > 1e9 else None
+
+
+def _ignore(jid, phone, name, text, why):
+    now = time.time()
+    with _lock, _db() as c:
+        c.execute("INSERT INTO leads(jid, phone, name, first_ts, last_in_ts, stage, stage_ts) VALUES (?,?,?,?,?, 'cold', ?) "
+                  "ON CONFLICT(jid) DO UPDATE SET phone=COALESCE(NULLIF(excluded.phone,''), leads.phone), "
+                  "name=COALESCE(NULLIF(excluded.name,''), leads.name)", (jid, phone, name, now, now, now))
+        c.execute("INSERT INTO msgs VALUES (?,?,?,?)", (jid, now, "ignored", text[:4000]))
+        _trail(c, jid, "gate", f"tidak dibalas: {why}")
+
+
+def gate_decide(jid, text, sent_ts=None, now=None):
+    """(reply, closed, why) for a prospect's new message, before any agent turn."""
+    now = now or time.time()
+    if sent_ts and now - sent_ts > STALE_S:
+        age = now - sent_ts
+        return False, False, f"pesan lama ({age / 3600:.1f} jam lalu), kebaca saat bot baru online"
+    with _lock, _db() as c:
+        row = c.execute("SELECT COALESCE(status,'active'), last_out_ts FROM leads WHERE jid=?", (jid,)).fetchone()
+        status, last_out = row if row else ("active", None)
+        chat = c.execute("SELECT ts, role, text FROM msgs WHERE jid=? AND role IN ('prospect','ignored','admin','owner','follow-up') "
+                         "ORDER BY ts DESC LIMIT 12", (jid,)).fetchall()[::-1]
+    talked = last_out is not None or any(r in ("admin", "owner", "follow-up") for _, r, _ in chat)
+    state = "sudah selesai" if status == "lost" else ("sudah ngobrol" if talked else "belum ngobrol")
+    if state == "belum ngobrol" and len(text) < 300 and not NOTICE_WORDS.search(text):
+        return True, False, "pesan biasa dari orang baru"       # plainly a person: no model call, it can take a minute
+    who = {"prospect": "dia", "ignored": "dia (tidak dibalas)", "admin": "admin", "owner": "owner", "follow-up": "admin"}
+    lines = "\n".join(f"[{time.strftime('%d/%m %H:%M', time.localtime(t))}] {who.get(r, r)}: {x[:600]}" for t, r, x in chat)
+    prompt = f"Status: {state}\n\nObrolan sebelumnya:\n{lines or '(belum ada)'}\n\nPESAN TERBARU dari dia:\n{text[:3000]}"
+    try:
+        import os
+        import localllm as anthropic
+        client = anthropic.Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"), timeout=20, max_retries=1)
+        r = client.messages.create(model=MODEL, max_tokens=300, thinking={"type": "disabled"},
+                                   output_config={"effort": "low", "format": {"type": "json_schema", "schema": GATE_SCHEMA}},
+                                   system=GATE_SYSTEM, messages=[{"role": "user", "content": prompt}])
+        d = json.loads("".join(b.text for b in r.content if getattr(b, "type", "") == "text"))
+        return bool(d["reply"]), bool(d["closed"]), str(d["why"])[:120]
+    except Exception as e:
+        log.warning("sewa-leads: reply gate failed for %s: %r (keyword fallback)", jid, e)
+    # no model: answer everything that does not look like a notice
+    if state == "sudah selesai":
+        return False, False, "sudah bilang tidak tertarik (cek kata kunci)"
+    if talked or (not NOTICE_WORDS.search(text) and len(text) < 600):
+        return True, False, "cek kata kunci"
+    return False, False, "kayak pengumuman atau promo (cek kata kunci)"
+
+
+def _gate(jid, phone, name, text, sent_ts):
+    if phone in OWNERS or jid.split("@")[0] in OWNERS:
+        return None
+    reply, closed, why = gate_decide(jid, text, sent_ts)
+    if reply:
+        with _lock, _db() as c:
+            if (c.execute("SELECT COALESCE(status,'active') FROM leads WHERE jid=?", (jid,)).fetchone() or ["active"])[0] == "lost":
+                c.execute("UPDATE leads SET status='active' WHERE jid=?", (jid,))
+                _trail(c, jid, "gate", f"tertarik lagi, admin membalas lagi: {why}")
+        return None
+    _ignore(jid, phone, name, text, why)
+    if closed:
+        with _lock, _db() as c:
+            c.execute("UPDATE leads SET status='lost' WHERE jid=? AND COALESCE(status,'active')='active'", (jid,))
+            _trail(c, jid, "gate", "ditandai tidak tertarik, admin berhenti membalas & tidak follow-up")
+    return why
+
+
+def dispatch_check(src, text, ids, event=None):
     """For a prospect's WhatsApp DM before routing: drop it unseen (no LLM call) when the guard says so, else
     strip a leading "/" so it can't run a gateway command. Shared with the default profile's owner-guard."""
     jid = str(getattr(src, "chat_id", "") or "")
@@ -1051,6 +1196,13 @@ def dispatch_check(src, text, ids):
         if _silenced(jid):
             _take_silently(jid, phone, name, text)
             return {"action": "skip", "reason": "owner took over / admin off"}
+        try:
+            why = _gate(jid, phone, name, text, _event_ts(event))
+        except Exception as e:
+            log.warning("sewa-leads: gate error for %s: %r", jid, e)
+            why = None
+        if why:
+            return {"action": "skip", "reason": f"sewa reply gate: {why}"}
     if text.lstrip().startswith("/"):
         return {"action": "rewrite", "text": text.lstrip().lstrip("/").strip() or "halo"}
     return None
