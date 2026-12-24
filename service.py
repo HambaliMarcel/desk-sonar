@@ -7,7 +7,9 @@ Runs one process with:
 
 Start in the background with:  pythonw service.py
 """
+import base64
 import gzip
+import hashlib
 import json
 import logging
 import logging.handlers
@@ -730,8 +732,45 @@ def api_waterfall(store, minutes):
 _last_manual = 0.0      # rate limit for manual analysis (protects the API budget)
 
 
+LEAFLET = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/"
+PAGE_CSP = "; ".join((                       # where a page may load things from; every other address is refused
+    "default-src 'none'",
+    "script-src " + LEAFLET + "leaflet.min.js %s",      # %s = the hashes of the page's own inline scripts
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com " + LEAFLET + "leaflet.min.css",
+    "font-src https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https://tile.openstreetmap.org https://tilecache.rainviewer.com " + LEAFLET + "images/",
+    "media-src 'self' blob:",
+    "connect-src 'self' https://api.rainviewer.com https://nominatim.openstreetmap.org",
+    "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"))
+SECURITY_HEADERS = {                         # on every answer, unless that answer sets its own
+    "Strict-Transport-Security": "max-age=31536000",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",     # the OpenStreetMap tiles need to see the site address
+    "Permissions-Policy": "geolocation=(self), camera=(), microphone=(), payment=(), usb=()"}
+
+
+def page_csp(body):
+    """Policy for one page: only the inline scripts that are in the file run, so injected text never does.
+    Read from the page each time, so a rebuilt page needs no change here."""
+    text = body.decode("utf-8").replace("\r\n", "\n")       # the browser hashes with plain newlines
+    hashes = (base64.b64encode(hashlib.sha256(m.encode()).digest()).decode() for m in re.findall(r"<script>(.*?)</script>", text, re.S))
+    return PAGE_CSP % " ".join("'sha256-%s'" % h for h in hashes)
+
+
 class Handler(BaseHTTPRequestHandler):
     store = engine = mon = intel = None
+
+    def version_string(self):
+        return "BaseHTTP"                    # no Python version for strangers
+
+    def end_headers(self):
+        sent = b"".join(getattr(self, "_headers_buffer", [])).lower()
+        for name, value in SECURITY_HEADERS.items():
+            if b"\n" + name.lower().encode() + b":" not in sent:
+                self.send_header(name, value)
+        super().end_headers()
 
     def log_message(self, *a):
         pass
@@ -757,6 +796,7 @@ class Handler(BaseHTTPRequestHandler):
             elif u.path in ("/", "/sewa", "/talk", "/cost"):
                 body = (HERE / {"/": "dashboard.html", "/sewa": "sewa.html", "/talk": "bridge.html", "/cost": "cost.html"}[u.path]).read_bytes()
                 self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Security-Policy", page_csp(body))
                 self.send_header("Cache-Control", "no-cache")        # a phone otherwise keeps an old page after updates
                 self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
             elif u.path == "/api/summary":
