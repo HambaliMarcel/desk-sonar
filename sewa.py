@@ -13,6 +13,7 @@ from pathlib import Path
 
 DB = Path(r"C:\Users\you\AppData\Local\hermes\profiles\sewa\leads.db")
 BRIDGE = "http://127.0.0.1:3000/send"
+TOKEN = Path(r"C:\Users\you\AppData\Local\hermes\platforms\whatsapp\session\.bridge-token")
 STAGES = ("cold", "warm", "hot")
 STATUSES = ("active", "paused", "won", "lost", "blocked")   # blocked = the abuse guard (or Budi/Sari) silenced it
 UNIT = {"name": "Apartemen Arunika Park 1BR Furnished, lantai 17", "where": "Jl. Melati Harapan No. 88, Sukasari, Kota Mandalasari",
@@ -181,6 +182,11 @@ def booking(body):
     return {"ok": True, "clash": [f"{a} s/d {b} ({x})" for a, b, x in clash]}
 
 
+def _headers():
+    """The bridge answers 401 without its token; read on every send, a new bridge session writes a new one."""
+    return {"Content-Type": "application/json", "Authorization": "Bearer " + TOKEN.read_text(encoding="utf-8").strip()}
+
+
 def send_owner(body):
     """Budi writes to the prospect from the page; it goes out from the bot number like the admin's replies."""
     jid, text = body.get("jid"), str(body.get("text") or "").strip()
@@ -191,7 +197,7 @@ def send_owner(body):
             return None
     ok, err = False, None
     try:
-        req = urllib.request.Request(BRIDGE, json.dumps({"chatId": jid, "message": text}).encode(), {"Content-Type": "application/json"})
+        req = urllib.request.Request(BRIDGE, json.dumps({"chatId": jid, "message": text}).encode(), _headers())
         r = json.loads(urllib.request.urlopen(req, timeout=30).read() or b"{}")
         ok, err = bool(r.get("success", True)) and not r.get("error"), r.get("error")
     except Exception as e:
