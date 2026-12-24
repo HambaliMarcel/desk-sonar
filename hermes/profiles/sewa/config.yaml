@@ -1,15 +1,39 @@
 model:
-  default: claude-sonnet-5-5
-  provider: anthropic
-  base_url: https://api.anthropic.com
-  api_mode: anthropic_messages
+  default: qwen4-35b-a3b
+  provider: local-127-0-0-1-8081
+  base_url: http://127.0.0.1:8081/v1
+  api_mode: chat_completions
+  context_length: 65536
   supports_vision: true
   reasoning_echo: false
+providers:
+  local-127-0-0-1-8081:
+    api: http://127.0.0.1:8081/v1
+    name: Local Qwen4 (127.0.0.1:8081)
+    models:
+      qwen4-35b-a3b: {}
+    models_discovered: true
+    default_model: qwen4-35b-a3b
 plugins:
   enabled:
+    - google
+    - hermes-mobile-app-connector
+    - qqbot
     - sewa-leads
-_config_version: 45
-agent: {}
+    - weixin
+  disabled: []
+_config_version: 59
+agent:
+  reasoning_effort: none   # Qwen's template only knows off/low/high/xhigh; unset sent "medium" and every turn failed (2026-12-25)
+context_file_max_chars: 200000   # SOUL.md is 36K; the default cut it at 20K
+display:                   # a prospect sees the reply and nothing else
+  streaming: false
+  show_reasoning: false
+  tool_progress: "off"
+  interim_assistant_messages: false
+  long_running_notifications: false
+  busy_ack_detail: false
+  suppress_warning_notifications: true
 # Rental admin for strangers on the shared WhatsApp bot (routed here by the default profile's
 # gateway.profile_routes). No tools on any platform; the sewa-leads plugin also strips any that slip in.
 platform_toolsets:
@@ -19,7 +43,13 @@ mcp_servers: {}
 memory:
   memory_enabled: false
   user_profile_enabled: false
-reasoning_effort: low
+_default_plugins_installed:
+  - google
+  - hermes-mobile-app-connector
+  - qqbot
+  - weixin
+voice:
+  voice_chat_mode: chained
 
 # ── Security ──────────────────────────────────────────────────────────
 # Secret redaction is ON by default — strings that look like API keys,
