@@ -3,113 +3,132 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08080a">
 <title>Claude cost · Uranium</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..700&family=JetBrains+Mono:wght@400;500&display=swap">
-<style>
-:root{
-  --body:#d9d5cc; --body-2:#cdc8be; --panel:#e6e2da; --edge:#b4ad9f; --hi:rgba(255,255,255,.55);
-  --ink:#1c1e21; --ink-2:#55585d; --accent:#d4541b; --accent-ink:#9c3a0d; --ok:#2f8a55; --bad:#b8352f; --warn:#b5841a;
-  --ui:"Archivo",system-ui,sans-serif; --num:"JetBrains Mono",ui-monospace,Consolas,monospace; color-scheme:light;
-}
-@media (prefers-color-scheme:dark){:root{
-  --body:#1b1d20; --body-2:#2a2d31; --panel:#222428; --edge:#363a3f; --hi:rgba(255,255,255,.04);
-  --ink:#e6e2da; --ink-2:#a3a097; --accent:#ef6a2c; --accent-ink:#f39060; --ok:#5fc48a; --bad:#ec6a62; --warn:#e0b54e; color-scheme:dark;
-}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--body);color:var(--ink);font:15px/1.5 var(--ui);font-stretch:96%;-webkit-font-smoothing:antialiased}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-button{font:inherit;color:inherit}
-a{color:var(--accent-ink);text-underline-offset:3px}
-.n{font-family:var(--num);font-variant-numeric:tabular-nums}
-.bar{display:flex;align-items:center;gap:10px 14px;padding:10px max(14px,env(safe-area-inset-left));border-bottom:1px solid var(--edge);
-  background:var(--panel);flex-wrap:wrap;position:sticky;top:0;z-index:2}
-.bar .back{color:var(--ink-2);text-decoration:none;font-size:13px}
-.bar h1{font:700 19px/1 var(--ui);font-stretch:82%;margin:0}
-.bar .right{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.btn{appearance:none;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:8px;padding:7px 14px;font:600 14px var(--ui)}
-.btn.ghost{background:var(--body-2);border-color:var(--edge);color:var(--ink)}
-.btn:active{transform:translateY(1px)} .btn[disabled]{opacity:.55;cursor:progress}
-main{max-width:980px;margin:0 auto;padding:16px max(14px,env(safe-area-inset-left)) 40px;display:grid;gap:14px}
-.card{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:14px 16px}
-.card h2{font:700 15px var(--ui);font-stretch:85%;margin:0 0 2px}
-.card .sub{color:var(--ink-2);font-size:13px;margin:0 0 10px}
-.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
-.big{background:var(--body);border:1px solid var(--edge);border-radius:10px;padding:12px 14px}
-.big small{display:block;color:var(--ink-2);font-size:12.5px}
-.big b{display:block;font:600 24px/1.25 var(--num);letter-spacing:-.02em}
-.big.main{border-color:var(--accent)} .big.main b{color:var(--accent-ink)}
-.big em{font-style:normal;color:var(--ink-2);font:400 13px var(--num)}
-table{width:100%;border-collapse:collapse;font-size:13.5px}
-th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--edge);white-space:nowrap}
-th:first-child,td:first-child{text-align:left} th{color:var(--ink-2);font-weight:600;font-size:12.5px}
-.scroll{overflow-x:auto}
-.note{font-size:13px;color:var(--ink-2)} .note b{color:var(--ink)}
-.chip{display:inline-block;border:1px solid var(--edge);border-radius:99px;padding:1px 9px;font-size:12.5px;background:var(--body)}
-.chip.bad{color:var(--bad);border-color:var(--bad)}
-#msg{min-height:1.4em;font-size:13px}
-</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&family=Geist+Mono&family=Unbounded:wght@200;300;400&display=swap">
 <link rel="stylesheet" href="/skin.css">
+<style>
+/* Claude cost: the answer first (what it cost, and how sure), then the balance that calibrates it, then the detail */
+main{max-width:1360px;margin:0 auto;padding:22px clamp(16px,2.6vw,40px) 60px}
+.head{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;margin-bottom:22px}
+.head .act{display:flex;align-items:center;gap:10px}
+.stamp{margin-left:auto;color:var(--ink-2);font-size:13.5px}
+#msg{color:var(--warn);font-size:14px} #msg:not(:empty){margin:-8px 0 16px}
+.row>*{min-width:0} .row{display:grid;gap:16px;margin-bottom:16px;align-items:stretch} .r1{grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr)} .r2{grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr)}
+.panel{padding:20px 22px;min-width:0}
+.panel h2{margin:0;font:550 16px/1.4 var(--ui)} .sub{margin:3px 0 0;color:var(--ink-2);font-size:14px;max-width:68ch}
+.main-n{font-size:clamp(34px,5vw,64px);line-height:1.15;margin:20px 0 4px;white-space:nowrap} .main-l{margin:0;color:var(--ink-2);font-size:14px} .main-l em{font-style:normal;color:var(--ink);margin-right:10px}
+/* the range is the honest part: where the figure sits between "all cached" and "nothing cached" */
+.range{margin:34px 0 0} .track{position:relative;height:6px;border-radius:1px;background:linear-gradient(90deg,rgba(157,188,255,.55),rgba(255,157,118,.75))}
+.track i{position:absolute;top:-6px;width:2px;height:18px;margin-left:-1px;background:var(--ink);transition:left .7s var(--ease)} .track i.guess{background:none;border-left:2px dotted var(--ink-2)}
+.ends{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:16px 0 0} .ends div:nth-child(2){text-align:center} .ends div:nth-child(3){text-align:right}
+.ends dt{color:var(--ink-2);font-size:13px;line-height:1.4} .ends dd{margin:3px 0 0;font-size:16px;font-weight:550;font-variant-numeric:lining-nums tabular-nums} .ends small{display:block;font-size:13px;font-weight:400;color:var(--ink-2)}
+.bal{display:flex;flex-direction:column}
+.bal .fig{font-size:36px;line-height:1.25;margin:18px 0 0} .bal .at{color:var(--ink-2);font-size:13.5px;margin:0}
+.kv{margin:16px 0 0;display:grid;grid-template-columns:minmax(0,1fr) auto} .kv dt,.kv dd{margin:0;padding:11px 0;border-top:1px solid rgba(255,255,255,.075)} .kv dt{color:var(--ink-2);font-size:14px;padding-right:14px}
+.kv dd{text-align:right;font-weight:550;font-variant-numeric:lining-nums tabular-nums} .kv dd small{display:block;font-weight:400;font-size:13px;color:var(--ink-2)}
+.log{margin:auto 0 0;padding-top:16px} .log label{display:block;font-size:13.5px;color:var(--ink-2);margin-bottom:7px} .log div{display:flex;gap:8px} .log input{flex:1}
+.scroll-x{margin-top:10px} #chats td:first-child{white-space:normal;min-width:220px;overflow-wrap:anywhere;padding-right:20px}
+#chats td:nth-last-child(2),#byModel td:nth-last-child(2){font-weight:550}
+.tall{max-height:660px;overflow:auto} .tall th{position:sticky;top:0;background:#08080b;z-index:1}
+.how p{max-width:78ch;color:var(--ink-2);font-size:14px;margin:8px 0 0} .how b{color:var(--ink);font-weight:550}
+@media (max-width:1180px){.r1,.r2{grid-template-columns:minmax(0,1fr)} .log{margin-top:0}}
+@media (max-width:820px){
+  main{padding:max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  .head{gap:4px 6px;margin-bottom:16px} .head .pg{font-size:25px} .stamp{flex-basis:100%;margin:0 0 8px} .head .act{flex:1 0 100%;display:grid;grid-template-columns:1fr 1fr}
+  .panel{padding:17px 16px} .row{gap:12px;margin-bottom:12px} .main-n{font-size:clamp(28px,9.4vw,46px)} .ends dd{font-size:14.5px} .ends dt{min-height:2.8em}
+}
+</style>
 </head>
-<body>
-<header class="bar">
-  <a class="back" href="/">← Uranium</a>
-  <h1>Claude cost</h1>
-  <span class="chip" id="stamp">—</span>
-  <div class="right">
-    <button class="btn ghost" id="runFx" type="button" title="Also fetch a fresh USD to IDR rate now">Refresh rate</button>
-    <button class="btn" id="run" type="button">Run meter</button>
-  </div>
-</header>
-<main>
+<body class="with-nav">
+<a class="skip" href="#main">Skip to the page</a>
+<div class="amb" aria-hidden="true"></div>
+<aside class="side-nav"><a class="brand" href="/"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="3" r="1.60" opacity="0.28"/><circle cx="10" cy="10" r="1.64" opacity="0.32"/><circle cx="17" cy="10" r="1.78" opacity="0.46"/><circle cx="24" cy="10" r="1.83" opacity="0.52"/><circle cx="31" cy="10" r="1.78" opacity="0.46"/><circle cx="38" cy="10" r="1.64" opacity="0.32"/><circle cx="10" cy="17" r="1.78" opacity="0.46"/><circle cx="17" cy="17" r="1.97" opacity="0.66"/><circle cx="24" cy="17" r="2.07" opacity="0.76"/><circle cx="31" cy="17" r="1.97" opacity="0.66"/><circle cx="38" cy="17" r="1.78" opacity="0.46"/><circle cx="3" cy="24" r="1.60" opacity="0.28"/><circle cx="10" cy="24" r="1.83" opacity="0.52"/><circle cx="17" cy="24" r="2.07" opacity="0.76"/><circle cx="24" cy="24" r="2.30" opacity="1.00"/><circle cx="31" cy="24" r="2.07" opacity="0.76"/><circle cx="38" cy="24" r="1.83" opacity="0.52"/><circle cx="45" cy="24" r="1.60" opacity="0.28"/><circle cx="10" cy="31" r="1.78" opacity="0.46"/><circle cx="17" cy="31" r="1.97" opacity="0.66"/><circle cx="24" cy="31" r="2.07" opacity="0.76"/><circle cx="31" cy="31" r="1.97" opacity="0.66"/><circle cx="38" cy="31" r="1.78" opacity="0.46"/><circle cx="10" cy="38" r="1.64" opacity="0.32"/><circle cx="17" cy="38" r="1.78" opacity="0.46"/><circle cx="24" cy="38" r="1.83" opacity="0.52"/><circle cx="31" cy="38" r="1.78" opacity="0.46"/><circle cx="38" cy="38" r="1.64" opacity="0.32"/><circle cx="24" cy="45" r="1.60" opacity="0.28"/></svg>Uranium</a>
+  <nav aria-label="Pages">
+    <a href="/" data-tab="live"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><path d="M8 6.5a5 5 0 0 1 0 7M11.5 4a8.5 8.5 0 0 1 0 12M15 1.8a11.6 11.6 0 0 1 0 16.4"/></svg>Sonar</a>
+    <a href="/" data-tab="gest"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10c2-5 4-5 6 0s4 5 6 0 3-4 4-2"/></svg>Gestures</a>
+    <a href="/" data-tab="scan"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><circle cx="10" cy="10" r="3.5"/><path d="M10 10 15.3 4.7"/><circle cx="14" cy="13" r="1" class="fill"/></svg>Odd motion</a>
+    <a href="/" data-tab="sound"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4M6.5 5v10M10 2.5v15M13.5 6v8M17 8.5v3"/></svg>Sound &amp; speech</a>
+    <hr>
+    <a href="/" data-tab="pc"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="1.5"/><rect x="8" y="8" width="4" height="4"/><path d="M8 2v3M12 2v3M8 15v3M12 15v3M2 8h3M2 12h3M15 8h3M15 12h3"/></svg>PC health</a>
+    <a href="/" data-tab="power"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11.5 1.5 4.5 11h5l-1 7.5 7-9.5h-5z"/></svg>Power &amp; cost</a>
+    <a href="/" data-tab="net"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17v-3M7.7 17v-6M12.3 17V8M17 17V4"/></svg>Network</a>
+    <hr>
+    <a href="/" data-tab="map"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s-5.5-5.2-5.5-9.3a5.5 5.5 0 0 1 11 0C15.5 12.8 10 18 10 18z"/><circle cx="10" cy="8.5" r="2"/></svg>Map</a>
+    <a href="/" data-tab="alerts"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 2h-13zM8.5 18h3"/></svg>Alerts</a>
+    <a href="/" data-tab="daily"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="2.5" width="13" height="15" rx="1.5"/><path d="M6.5 7h7M6.5 10h7M6.5 13h4"/></svg>AI notes</a>
+    <hr>
+    <a href="/sewa"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.5 10 3.5l7 6V17H3z"/><path d="M8 17v-4.5h4V17"/></svg>Sewa</a>
+    <a href="/talk"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h14v9H9l-4 3.5v-3.5H3z"/><path d="M6.5 8h7M6.5 10.8h4.5"/></svg>Talk</a>
+    <a href="/cost" aria-current="page"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M12.3 7.3c-.5-.8-1.3-1.1-2.3-1.1-1.3 0-2.2.7-2.2 1.7 0 2.3 4.6 1.1 4.6 3.5 0 1-.9 1.8-2.4 1.8-1.1 0-2-.4-2.5-1.3M10 4.7v1.5M10 13.8v1.5"/></svg>Claude cost</a>
+  </nav></aside>
+<script>document.querySelectorAll('.side-nav [data-tab]').forEach(a => a.addEventListener('click', () => { try { localStorage.setItem('sonarTab', a.dataset.tab); } catch (e) {} }));</script>
+<main id="main" tabindex="-1">
+  <header class="head">
+    <a class="back" href="/" aria-label="Back to Uranium"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1 class="pg">Claude cost</h1>
+    <span class="stamp n" id="stamp">—</span>
+    <div class="act">
+      <button class="btn" id="runFx" type="button" title="Scan again and also fetch a fresh USD to IDR rate">Refresh rate</button>
+      <button class="btn pri" id="run" type="button">Run meter</button>
+    </div>
+  </header>
   <div id="msg" role="status" aria-live="polite"></div>
-  <section class="card">
-    <h2>Calibrated to your Claude Console</h2>
-    <p class="sub" id="calSub">Type the credit balance shown top-right on platform.claude.com. Two or more readings let the meter learn the real cache-hit rate.</p>
-    <div class="hero">
-      <div class="big main"><small id="calLabel">Calibrated estimate</small><b id="calIdr">—</b><em id="calUsd">—</em></div>
-      <div class="big"><small>Console balance (last reading)</small><b id="balUsd">—</b><em id="balAt">—</em></div>
-      <div class="big"><small>Balance used since first reading</small><b id="balDrop">—</b><em id="balNote">—</em></div>
-    </div>
-    <p style="display:flex;gap:8px;margin:12px 0 0;flex-wrap:wrap">
-      <input id="balIn" type="text" inputmode="decimal" placeholder="Balance in USD, e.g. 822.89" aria-label="Console credit balance in USD" style="flex:1;min-width:180px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #888;background:transparent;color:inherit;font-size:16px">
-      <button class="btn" id="balBtn" type="button">Log balance</button>
-    </p>
+
+  <div class="row r1">
+    <section class="panel">
+      <h2>Spent through Cursor</h2>
+      <p class="sub" id="scope">—</p>
+      <div class="main-n fig" id="calIdr">—</div>
+      <p class="main-l"><em class="n" id="calUsd">—</em><span id="calLabel">Calibrated estimate</span></p>
+      <div class="range">
+        <div class="track" aria-hidden="true"><i class="guess" id="mkLikely" style="left:50%" hidden></i><i id="mkCal" style="left:50%" hidden></i></div>
+        <dl class="ends">
+          <div><dt>Low, all input cached</dt><dd><span id="lowIdr">—</span><small id="lowUsd">—</small></dd></div>
+          <div><dt>Uncalibrated guess, 90% cached</dt><dd><span id="likelyIdr">—</span><small id="likelyUsd">—</small></dd></div>
+          <div><dt>High, nothing cached</dt><dd><span id="highIdr">—</span><small id="highUsd">—</small></dd></div>
+        </dl>
+      </div>
+    </section>
+    <section class="panel bal">
+      <h2>Console balance</h2>
+      <p class="sub" id="calSub">Two or more readings let the meter learn the real cache-hit rate.</p>
+      <div class="fig" id="balUsd">—</div>
+      <p class="at n" id="balAt">—</p>
+      <dl class="kv"><dt>Used since the first reading</dt><dd><span id="balDrop">—</span><small id="balNote">—</small></dd></dl>
+      <div class="log">
+        <label for="balIn">Balance shown top right on platform.claude.com, in USD</label>
+        <div><input id="balIn" type="text" inputmode="decimal" placeholder="822.89" autocomplete="off"><button class="btn" id="balBtn" type="button">Log balance</button></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="row r2">
+    <section class="panel">
+      <h2>By model</h2>
+      <p class="sub">Prices are USD per million tokens, from the Anthropic price list.</p>
+      <div class="scroll-x"><table id="byModel"><thead><tr><th>Model</th><th>Chats</th><th>In</th><th>Cache read</th><th>Out</th><th>Likely</th><th>Likely IDR</th></tr></thead><tbody></tbody></table></div>
+    </section>
+    <section class="panel">
+      <h2>Tokens</h2>
+      <p class="sub">Modelled from message sizes and context growth: Cursor stores no billed counts.</p>
+      <dl class="kv"><dt>Input, context sent again each step</dt><dd id="tin">—</dd><dt>Output</dt><dd id="tout">—</dd><dt>Model requests</dt><dd id="reqs">—</dd></dl>
+    </section>
+  </div>
+
+  <section class="panel row">
+    <div><h2>Each chat</h2>
+    <div class="scroll-x tall"><table id="chats"><thead><tr><th>Chat</th><th>Started</th><th>Requests</th><th>Input</th><th>Output</th><th>Likely USD</th><th>Likely IDR</th></tr></thead><tbody></tbody></table></div></div>
   </section>
-  <section class="card">
-    <h2>Spent so far through Cursor</h2>
-    <p class="sub" id="scope">—</p>
-    <div class="hero">
-      <div class="big main"><small>Uncalibrated guess (90% cache hits)</small><b id="likelyIdr">—</b><em id="likelyUsd">—</em></div>
-      <div class="big"><small>Low (all input cached)</small><b id="lowIdr">—</b><em id="lowUsd">—</em></div>
-      <div class="big"><small>High (no caching)</small><b id="highIdr">—</b><em id="highUsd">—</em></div>
-    </div>
-  </section>
-  <section class="card">
-    <h2>Tokens</h2>
-    <p class="sub">Estimated: Cursor stores no billed token counts, so these are modelled from message sizes and context growth.</p>
-    <div class="hero">
-      <div class="big"><small>Input tokens (context re-sent each step)</small><b id="tin">—</b></div>
-      <div class="big"><small>Output tokens</small><b id="tout">—</b></div>
-      <div class="big"><small>Model requests</small><b id="reqs">—</b></div>
-    </div>
-  </section>
-  <section class="card">
-    <h2>By model</h2>
-    <p class="sub">Price per million tokens, in USD, from the Anthropic price list.</p>
-    <div class="scroll"><table id="byModel"><thead><tr><th>Model</th><th>Chats</th><th>In</th><th>Cache read</th><th>Out</th><th>Likely</th><th>Likely IDR</th></tr></thead><tbody></tbody></table></div>
-  </section>
-  <section class="card">
-    <h2>Each chat</h2>
-    <div class="scroll"><table id="chats"><thead><tr><th>Chat</th><th>Started</th><th>Requests</th><th>Input tok</th><th>Output tok</th><th>Likely USD</th><th>Likely IDR</th></tr></thead><tbody></tbody></table></div>
-  </section>
-  <section class="card">
+  <section class="panel how">
     <h2>How to read this</h2>
-    <p class="note" id="foot">—</p>
-    <p class="note"><b>Not an invoice.</b> The exact number is in the Anthropic Console under Usage and Cost. Totals never go down: a chat that is deleted from Cursor later keeps its last estimate in the ledger.</p>
+    <p id="foot">—</p>
+    <p><b>Not an invoice.</b> The exact number is in the Anthropic Console under Usage and Cost. Totals never go down: a chat deleted from Cursor later keeps its last estimate in the ledger.</p>
   </section>
 </main>
+
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -127,6 +146,8 @@ th:first-child,td:first-child{text-align:left} th{color:var(--ink-2);font-weight
     $('lowIdr').textContent = idr(t.low_idr);       $('lowUsd').textContent = usd(t.low);
     $('highIdr').textContent = idr(t.high_idr);     $('highUsd').textContent = usd(t.high);
     const c = d.calibration;
+    const at = (id, v) => { $(id).hidden = !(t.high > t.low) || v == null; $(id).style.left = Math.max(0, Math.min(100, 100 * (v - t.low) / (t.high - t.low))) + '%'; };
+    at('mkLikely', t.likely); at('mkCal', c ? c.usd : null);
     if (c) {
       $('calIdr').textContent = idr(c.idr); $('calUsd').textContent = usd(c.usd);
       $('calLabel').textContent = c.calibrated ? 'Calibrated (cache hit ' + Math.round(c.cache_hit_used * 100) + '%, learned from balance)' : 'Estimate (cache hit assumed ' + Math.round(c.cache_hit_used * 100) + '%)';
