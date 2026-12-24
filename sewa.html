@@ -3,183 +3,115 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08080a">
 <title>Sewa · Uranium</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&family=Geist+Mono&family=Unbounded:wght@200;300;400&display=swap">
+<link rel="stylesheet" href="/skin.css">
 <style>
-/* A messaging console in the Uranium bench palette: chats on the left, the conversation in the middle,
-   the lead and the admin's instructions on the right. Funnel: cold = slate, warm = amber, hot = the orange lamp. */
-:root{
-  --body:#d9d5cc; --body-2:#cdc8be; --panel:#e6e2da; --edge:#b4ad9f; --hi:rgba(255,255,255,.55);
-  --ink:#1c1e21; --ink-2:#55585d; --accent:#d4541b; --accent-ink:#9c3a0d;
-  --bub-in:#f3f0ea; --bub-admin:#dfe9e3; --bub-admin-edge:#b7cfc1; --bub-owner:#d4541b; --bub-owner-ink:#fff;
-  --cold:#5f7486; --warm:#b5841a; --hot:#d4541b; --ok:#2f8a55; --bad:#b8352f;
-  --ui:"Archivo",system-ui,sans-serif; --num:"JetBrains Mono",ui-monospace,Consolas,monospace;
-  color-scheme:light;
-}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --body:#1b1d20; --body-2:#2a2d31; --panel:#222428; --edge:#363a3f; --hi:rgba(255,255,255,.04);
-  --ink:#e6e2da; --ink-2:#a3a097; --accent:#ef6a2c; --accent-ink:#f39060;
-  --bub-in:#2c3035; --bub-admin:#1d332b; --bub-admin-edge:#2c4d40; --bub-owner:#c9541f; --bub-owner-ink:#fff;
-  --cold:#8aa1b4; --warm:#e0b54e; --hot:#ef6a2c; --ok:#5fc48a; --bad:#ec6a62; color-scheme:dark;
-}}
-:root[data-theme="dark"]{
-  --body:#1b1d20; --body-2:#2a2d31; --panel:#222428; --edge:#363a3f; --hi:rgba(255,255,255,.04);
-  --ink:#e6e2da; --ink-2:#a3a097; --accent:#ef6a2c; --accent-ink:#f39060;
-  --bub-in:#2c3035; --bub-admin:#1d332b; --bub-admin-edge:#2c4d40; --bub-owner:#c9541f; --bub-owner-ink:#fff;
-  --cold:#8aa1b4; --warm:#e0b54e; --hot:#ef6a2c; --ok:#5fc48a; --bad:#ec6a62; color-scheme:dark;
-}
-*{box-sizing:border-box}
+/* Sewa: a messaging console. Chats left, conversation middle, the lead right.
+   Funnel colours: cold = ice, warm = amber, hot = ember. Lilac = written by the AI admin, ivory = written by you. */
+:root{--cold:var(--ice);--warm:var(--warn);--hot:var(--ember)}
 html,body{height:100%}
-body{margin:0;background:var(--body);color:var(--ink);font:14.5px/1.5 var(--ui);font-stretch:96%;-webkit-font-smoothing:antialiased;
-  display:flex;flex-direction:column;height:100dvh;overflow:hidden}
-::selection{background:var(--accent);color:#fff}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-::-webkit-scrollbar{width:9px;height:9px} ::-webkit-scrollbar-thumb{background:var(--edge);border-radius:5px;border:2px solid transparent;background-clip:padding-box}
-.n{font-family:var(--num);font-variant-numeric:tabular-nums}
-a{color:var(--accent-ink);text-underline-offset:3px}
-button{font:inherit;color:inherit}
-textarea,input[type=text],input[type=search],input[type=date],select{width:100%;font:14px/1.45 var(--ui);color:var(--ink);background:var(--body);border:1px solid var(--edge);
-  border-radius:8px;padding:8px 10px;caret-color:var(--accent);resize:vertical}
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+.top{flex:none;display:flex;align-items:center;gap:12px 26px;padding:18px clamp(14px,1.6vw,24px) 14px}
+.ttl{min-width:0;flex:0 1 auto} .top .pg{font-size:30px} .unit{display:block;color:var(--ink-2);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats{display:flex;gap:24px;margin-left:auto} .chip{color:var(--ink-2);font-size:13px;line-height:1.35;white-space:nowrap} .chip b{display:block;font:300 17px/1.3 var(--disp);letter-spacing:-.02em;color:var(--ink);font-variant-numeric:lining-nums tabular-nums}
+.act{display:flex;align-items:center;gap:10px;flex:none} .act .lamp{margin-right:4px}
 
-/* top bar */
-.bar{display:flex;align-items:center;gap:10px 16px;padding:10px max(16px,env(safe-area-inset-left));border-bottom:1px solid var(--edge);
-  background:var(--panel);flex:none;flex-wrap:wrap}
-.bar .back{color:var(--ink-2);text-decoration:none;font-size:13px}
-.bar .back:hover{color:var(--ink)}
-.bar h1{font:700 19px/1 var(--ui);font-stretch:82%;margin:0;letter-spacing:-.01em}
-.bar .unit{font-size:13px;color:var(--ink-2)}
-.chips{display:flex;gap:6px;flex-wrap:wrap}
-.chip{font-size:12.5px;border:1px solid var(--edge);border-radius:99px;padding:2px 10px;background:var(--body)}
-.chip b{font:600 12.5px var(--num)}
-.bar .right{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.lamp{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:13px}
-.lamp i{width:10px;height:10px;border-radius:50%;background:#6b6f74}
-.lamp[data-on="1"] i{background:#3aa66a;box-shadow:0 0 0 3px color-mix(in srgb,#3aa66a 25%,transparent)}
-.lamp[data-on="0"] i{background:var(--bad)}
-.btn{appearance:none;cursor:pointer;border:1px solid var(--edge);background:linear-gradient(var(--hi),transparent 60%),var(--body-2);border-radius:7px;
-  padding:6px 12px;font:600 13px var(--ui);font-stretch:90%;display:inline-flex;align-items:center;gap:6px}
-.btn:active{transform:translateY(1px)}
-.btn[disabled]{opacity:.55;cursor:progress}
-.btn.go{background:var(--accent);border-color:var(--accent);color:#fff}
-.btn.icon{padding:6px 8px}
+.app{flex:1;min-height:0;display:grid;grid-template-columns:304px minmax(0,1fr) 318px;gap:14px;padding:0 clamp(14px,1.6vw,24px) 18px}
+.pane{min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.pane-head{padding:15px 14px 12px;border-bottom:1px solid var(--edge);flex:none;display:grid;gap:10px} .pane-head h2{font:550 16px/1.4 var(--ui);margin:0}
+.scroll{overflow:auto;min-height:0;flex:1;overscroll-behavior:contain}
+#filter{overflow-x:auto;scrollbar-width:none} #filter::-webkit-scrollbar{display:none} #filter button{padding:5px 4px;line-height:1.25} #filter .c{display:block;font-size:12.5px;opacity:.75;font-variant-numeric:tabular-nums}
 
-/* three panes */
-.app{flex:1;min-height:0;display:grid;grid-template-columns:330px minmax(0,1fr) 340px;gap:12px;padding:12px max(12px,env(safe-area-inset-left))}
-.pane{background:var(--panel);border:1px solid var(--edge);border-radius:12px;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-.pane-head{padding:12px 14px 10px;border-bottom:1px solid var(--edge);flex:none}
-.pane-head h2{font:650 15px var(--ui);font-stretch:88%;margin:0}
-.scroll{overflow:auto;min-height:0;flex:1}
+.av{--c:var(--ink-2);width:38px;height:38px;border-radius:var(--r);display:grid;place-items:center;flex:none;position:relative;font:550 13.5px var(--ui);color:color-mix(in srgb,var(--c) 70%,#fff);
+  background:color-mix(in srgb,var(--c) 17%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 34%,transparent)}
+.av i{position:absolute;right:-3px;top:-3px;width:9px;height:9px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px #08080b}
+.item{all:unset;box-sizing:border-box;display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:1px 11px;align-items:center;width:100%;padding:11px 14px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.06);transition:background-color .15s}
+.item .av{grid-row:span 2} .item:hover{background:var(--hi)} .item[aria-current]{background:rgba(255,255,255,.09);box-shadow:inset 0 0 0 1px var(--edge)} .item:focus-visible{outline:2px solid var(--ice);outline-offset:-2px}
+.item .nm{font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .item .tm{font-size:12.5px;color:var(--ink-2);text-align:right;font-variant-numeric:tabular-nums}
+.item .last{grid-column:2;font-size:13.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .item .tags{grid-column:3;display:flex;gap:5px;justify-content:flex-end}
+.pill{--c:var(--ink-2);font:500 12px/1.5 var(--ui);text-transform:capitalize;color:var(--c);padding:0 6px;border-radius:2px;background:color-mix(in srgb,var(--c) 15%,transparent);white-space:nowrap} .pill.out{color:var(--ink-2);background:none;box-shadow:inset 0 0 0 1px var(--edge)}
+.empty{color:var(--ink-2);font-size:14px;padding:26px 18px;text-align:center;text-wrap:balance}
 
-/* chat list */
-.seg{display:flex;border:1px solid var(--edge);border-radius:8px;overflow:hidden;background:var(--body);margin:10px 0 8px}
-.seg button{appearance:none;border:0;background:none;flex:1;padding:6px 4px;font:600 12.5px var(--ui);font-stretch:88%;color:var(--ink-2);cursor:pointer;white-space:nowrap}
-.seg button+button{border-left:1px solid var(--edge)}
-.seg button[aria-pressed="true"]{background:var(--ink);color:var(--body)}
-.seg button .c{font:500 11px var(--num);opacity:.8;margin-left:3px}
-.item{all:unset;box-sizing:border-box;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:2px 10px;width:100%;padding:10px 14px;cursor:pointer;
-  border-bottom:1px solid color-mix(in srgb,var(--edge) 55%,transparent)}
-.item:hover{background:color-mix(in srgb,var(--body-2) 55%,transparent)}
-.item[aria-current="true"]{background:var(--body-2);box-shadow:inset 3px 0 0 var(--accent)}
-.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:700 15px var(--ui);color:#fff;grid-row:span 2;position:relative;flex:none}
-.av.sm{width:34px;height:34px;font-size:13px}
-.av i{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:var(--accent);border:2px solid var(--panel)}
-.item .nm{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.item .tm{font:11.5px var(--num);color:var(--ink-2);text-align:right}
-.item .last{font-size:13px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;grid-column:2}
-.item .tags{grid-column:3;display:flex;gap:4px;justify-content:flex-end;align-items:center}
-.pill{font:600 10.5px var(--ui);letter-spacing:.04em;text-transform:uppercase;border-radius:4px;padding:1px 6px;color:#fff;white-space:nowrap}
-.pill.out{background:none;color:var(--ink-2);border:1px solid var(--edge)}
-.empty{color:var(--ink-2);font-size:13.5px;padding:18px 14px;text-align:center}
+.chat-head{display:flex;align-items:center;gap:11px;padding:11px 14px;border-bottom:1px solid var(--edge);flex:none;flex-wrap:wrap}
+.who{min-width:0;flex:1 1 130px} .who b{display:block;font-weight:550;font-size:16px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .who small{display:block;font-size:13px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctl{display:flex;gap:8px;align-items:center} .mobile-back,.info-toggle{display:none}
+.msgs{padding:18px 18px 12px;display:flex;flex-direction:column;gap:10px}
+.day{align-self:center;font-size:12.5px;color:var(--ink-2);padding:8px 0 2px}
+.msg{max-width:min(78%,580px);padding:9px 13px 10px;border-radius:4px;font-size:15px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg .meta{display:flex;justify-content:space-between;gap:16px;font-size:12.5px;margin-bottom:3px;color:var(--ink-2)} .msg .meta b{font-weight:500} .msg .meta span{font-variant-numeric:tabular-nums}
+.msg.prospect{align-self:flex-start;background:rgba(255,255,255,.075);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
+.msg.admin{align-self:flex-end;background:rgba(196,168,245,.14);box-shadow:inset 0 0 0 1px rgba(196,168,245,.24)} .msg.admin .meta{color:#cfc0ec}
+.msg.owner{align-self:flex-end;background:var(--ink);color:var(--dark)} .msg.owner .meta{color:#4c4a45} .msg.owner a{color:inherit} .msg.owner::selection{background:#0b0b0e;color:#fff}
+.msg.follow-up{align-self:flex-end;border:1px dashed rgba(196,168,245,.5)} .msg.ignored{align-self:flex-start;border:1px dashed color-mix(in srgb,var(--bad) 60%,transparent);color:var(--ink-2)}
+.msg.cont{margin-top:-7px} .note-line{align-self:center;max-width:82%;font-size:13px;color:var(--ink-2);text-align:center;text-wrap:balance}
+.compose{border-top:1px solid var(--edge);padding:12px 14px max(12px,env(safe-area-inset-bottom));flex:none;display:grid;gap:9px} .compose .row{display:flex;gap:8px;align-items:flex-end} .compose textarea{resize:none;min-height:44px;max-height:140px;padding:11px 13px}
+.send{width:44px;height:44px;flex:none;padding:0} .send .ic{width:19px;height:19px}
+.opt{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px;font-size:13px;color:var(--ink-2)} .opt label{display:inline-flex;gap:8px;align-items:center;cursor:pointer}
+.welcome{margin:auto;max-width:44ch;text-align:center;padding:24px;color:var(--ink-2);text-wrap:pretty} .welcome h2{color:var(--ink);font:300 20px/1.35 var(--disp);letter-spacing:-.02em;margin:0 0 10px}
 
-/* conversation */
-.chat-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--edge);flex:none;flex-wrap:wrap}
-.chat-head .who{min-width:0}
-.chat-head .who b{display:block;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chat-head .who small{font-size:12px;color:var(--ink-2)}
-.chat-head .ctl{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.chat-head .seg{margin:0}
-.chat-head .seg button{flex:none;padding:5px 10px}
-.mobile-back{display:none}
-.msgs{padding:16px 16px 8px;display:flex;flex-direction:column;gap:10px;background:
-  radial-gradient(circle at 1px 1px,color-mix(in srgb,var(--edge) 45%,transparent) 1px,transparent 0) 0 0/18px 18px}
-.day{align-self:center;font:11.5px var(--num);color:var(--ink-2);background:var(--panel);border:1px solid var(--edge);border-radius:99px;padding:1px 10px}
-.msg{max-width:min(78%,560px);padding:8px 11px 6px;border-radius:12px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word;
-  box-shadow:0 1px 1px rgba(0,0,0,.06)}
-.msg .meta{display:flex;justify-content:space-between;gap:12px;font-size:11.5px;margin-bottom:2px;opacity:.75}
-.msg .meta b{font-weight:650}
-.msg.prospect{align-self:flex-start;background:var(--bub-in);border:1px solid var(--edge);border-top-left-radius:4px}
-.msg.admin{align-self:flex-end;background:var(--bub-admin);border:1px solid var(--bub-admin-edge);border-top-right-radius:4px}
-.msg.owner{align-self:flex-end;background:var(--bub-owner);color:var(--bub-owner-ink);border-top-right-radius:4px}
-.msg.follow-up{align-self:flex-end;background:transparent;border:1px dashed var(--edge);border-top-right-radius:4px}
-.msg.ignored{align-self:flex-start;background:transparent;border:1px dashed var(--bad);border-top-left-radius:4px;opacity:.75}
-/* one admin reply goes out as several WhatsApp bubbles: show them the same way, tucked together */
-.msg.cont{margin-top:-7px}
-.msg.admin.cont,.msg.follow-up.cont{border-top-right-radius:12px}
-.msg.prospect.cont,.msg.ignored.cont{border-top-left-radius:12px}
-.note-line{align-self:center;font-size:12px;color:var(--ink-2);text-align:center;max-width:80%}
-.compose{border-top:1px solid var(--edge);padding:10px 12px;flex:none;display:grid;gap:6px}
-.compose .row{display:flex;gap:8px;align-items:flex-end}
-.compose textarea{resize:none;min-height:42px;max-height:140px;border-radius:20px;padding:10px 14px}
-.send{width:42px;height:42px;border-radius:50%;border:0;background:var(--accent);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}
-.send svg{width:18px;height:18px;fill:currentColor}
-.send[disabled]{opacity:.5}
-.compose .opt{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:12px;color:var(--ink-2)}
-.compose label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
-.welcome{margin:auto;max-width:440px;text-align:center;padding:24px;color:var(--ink-2)}
-.welcome h2{color:var(--ink);font:650 18px var(--ui);margin:0 0 6px}
+.sec{padding:16px;border-bottom:1px solid var(--edge)} .sec:last-child{border:0} .sec h3{margin:0 0 10px;font:550 15px/1.4 var(--ui)}
+.sum{margin:0 0 12px;font-size:14px;color:var(--ink)} .facts,.unitbox dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:13.5px;margin:0} .facts dt,.unitbox dt{color:var(--ink-2)} .facts dd,.unitbox dd{margin:0;overflow-wrap:anywhere}
+.lbl{display:block;font-size:13px;color:var(--ink-2);margin:10px 0 5px} .lbl input{margin-top:5px} .saved{font-size:13px;color:var(--ok);margin-left:10px}
+.feed{list-style:none;margin:0;padding:0} .feed li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:1px 11px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:13.5px} .feed li:first-child{padding-top:2px} .feed li:last-child{border:0;padding-bottom:0}
+.feed .av{width:30px;height:30px;font-size:11.5px;grid-row:span 2} .feed .av+.top2+.what{grid-column:2} .top2{display:flex;justify-content:space-between;gap:10px} .top2 b{font-weight:550;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .top2 span{font-size:12.5px;color:var(--ink-2);white-space:nowrap} .feed .what{color:var(--ink-2);overflow-wrap:anywhere}
+.feed .top2 button{all:unset;cursor:pointer} .feed .top2 button:hover{text-decoration:underline;text-underline-offset:3px} .feed .top2 button:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+.feed li.bk{grid-template-columns:minmax(0,1fr) auto;align-items:center} .feed li.none{display:block;color:var(--ink-2)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:10px 0} .two .lbl{margin:0} .two .w{grid-column:1/-1} #lStage{margin:0 0 12px}
+dialog .act{justify-content:flex-end;margin-top:14px} dialog .saved{margin:0 auto 0 0}
 
-/* right panel */
-.sec{padding:12px 14px;border-bottom:1px solid var(--edge)}
-.sec h3{font:650 13px var(--ui);font-stretch:88%;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2);margin:0 0 8px}
-.sum{margin:0 0 8px;font-size:13.5px}
-.facts{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13.5px;margin:0}
-.facts dt{color:var(--ink-2)}
-.facts dd{margin:0}
-.lbl{display:block;font-size:12.5px;color:var(--ink-2);margin:8px 0 4px}
-.saved{font-size:12px;color:var(--ok);margin-left:8px}
-.feed{list-style:none;margin:0;padding:0}
-.feed li{display:grid;grid-template-columns:28px 1fr;gap:2px 10px;padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--edge) 50%,transparent);font-size:13px}
-.feed li:last-child{border-bottom:0}
-.feed .dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:700 11px var(--ui);color:#fff;grid-row:span 2}
-.feed .top{display:flex;justify-content:space-between;gap:8px}
-.feed .top b{font-weight:650}
-.feed .top span{font:11px var(--num);color:var(--ink-2);white-space:nowrap}
-.feed .what{color:var(--ink-2)}
-.feed button{all:unset;cursor:pointer}
-.unitbox dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px;margin:0}
-.unitbox dt{color:var(--ink-2)}
-.unitbox dd{margin:0}
-
-/* general instruction drawer */
-dialog{border:1px solid var(--edge);border-radius:12px;background:var(--panel);color:var(--ink);padding:18px;width:min(560px,calc(100vw - 32px))}
-dialog::backdrop{background:rgba(0,0,0,.35)}
-dialog h2{margin:0 0 4px;font:650 17px var(--ui)}
-dialog p{margin:0 0 10px;font-size:13px;color:var(--ink-2)}
-dialog .act{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-items:center}
-
-@media (max-width:1180px){.app{grid-template-columns:300px minmax(0,1fr)}.side{display:none}.app.info .side{display:flex;position:fixed;inset:60px 12px 12px auto;width:min(360px,calc(100vw - 24px));z-index:5;box-shadow:0 10px 40px rgba(0,0,0,.25)}}
-@media (min-width:1181px){.info-toggle{display:none}}
-@media (max-width:760px){
-  .bar .unit,.chips{display:none}
-  .app{grid-template-columns:1fr;padding:8px}
-  .app .list{display:flex}.app .conv{display:none}
-  .app.open .list{display:none}.app.open .conv{display:flex}
-  .mobile-back{display:inline-flex}
-  .app.info .side{inset:56px 8px 8px 8px;width:auto}
-  .msg{max-width:88%}
+@media (max-width:1360px){
+  .app{grid-template-columns:290px minmax(0,1fr)} .info-toggle{display:inline-flex} .side{display:none}
+  .app.info .side{display:flex;position:fixed;z-index:40;inset:14px 14px 14px auto;width:min(372px,calc(100vw - 28px));background:linear-gradient(168deg,rgba(255,255,255,.07),rgba(255,255,255,0) 30%),rgba(6,6,9,.95)}
+}
+@media (min-width:1361px){.info-close{display:none!important}}
+.info-close{position:absolute;right:8px;top:8px;z-index:2} .side .sec:first-child h3{padding-right:44px}
+@media (max-width:1180px){.stats .chip:nth-child(n+3){display:none}}
+@media (max-width:980px){.stats{display:none} .act{margin-left:auto} .app{grid-template-columns:264px minmax(0,1fr)}}
+@media (max-width:820px){
+  .top{gap:8px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))} .top .pg{font-size:22px} .unit,#botLabel{display:none} .act{gap:8px} .act .btn{padding:0 12px}
+  .app{grid-template-columns:minmax(0,1fr);padding:0 max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+  .conv{display:none} .app.open .list{display:none} .app.open .conv{display:flex} .mobile-back{display:inline-flex;margin-left:-6px;background:none;box-shadow:none}
+  /* an open chat gets the whole phone: its own header already has the way back */
+  body:has(.app.open) .top{display:none} .app.open{padding-top:max(10px,env(safe-area-inset-top))}
+  .chat-head{gap:8px;padding:8px 10px} .chat-head .ctl{display:contents} .chat-head .seg{order:9;flex:1 0 100%} .chat-head .seg button{padding:0 4px}
+  .app.info .side{inset:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom)) 10px;width:auto}
+  .msgs{padding:14px 12px 10px} .msg{max-width:88%;font-size:16px} .item{padding:12px 14px} .item .nm{font-size:16px} .item .last{font-size:14.5px} .opt label{min-height:32px}
+  .feed .top2 button{padding:8px 0;margin:-8px 0}
 }
 </style>
-<link rel="stylesheet" href="/skin.css">
 </head>
-<body>
-<header class="bar">
-  <a class="back" href="/">← Uranium</a>
-  <h1>Sewa</h1>
-  <span class="unit" id="unitName">—</span>
-  <div class="chips" id="chips"></div>
-  <div class="right">
+<body class="with-nav">
+<a class="skip" href="#main">Langsung ke isi</a>
+<div class="amb" aria-hidden="true"></div>
+<aside class="side-nav"><a class="brand" href="/"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="3" r="1.60" opacity="0.28"/><circle cx="10" cy="10" r="1.64" opacity="0.32"/><circle cx="17" cy="10" r="1.78" opacity="0.46"/><circle cx="24" cy="10" r="1.83" opacity="0.52"/><circle cx="31" cy="10" r="1.78" opacity="0.46"/><circle cx="38" cy="10" r="1.64" opacity="0.32"/><circle cx="10" cy="17" r="1.78" opacity="0.46"/><circle cx="17" cy="17" r="1.97" opacity="0.66"/><circle cx="24" cy="17" r="2.07" opacity="0.76"/><circle cx="31" cy="17" r="1.97" opacity="0.66"/><circle cx="38" cy="17" r="1.78" opacity="0.46"/><circle cx="3" cy="24" r="1.60" opacity="0.28"/><circle cx="10" cy="24" r="1.83" opacity="0.52"/><circle cx="17" cy="24" r="2.07" opacity="0.76"/><circle cx="24" cy="24" r="2.30" opacity="1.00"/><circle cx="31" cy="24" r="2.07" opacity="0.76"/><circle cx="38" cy="24" r="1.83" opacity="0.52"/><circle cx="45" cy="24" r="1.60" opacity="0.28"/><circle cx="10" cy="31" r="1.78" opacity="0.46"/><circle cx="17" cy="31" r="1.97" opacity="0.66"/><circle cx="24" cy="31" r="2.07" opacity="0.76"/><circle cx="31" cy="31" r="1.97" opacity="0.66"/><circle cx="38" cy="31" r="1.78" opacity="0.46"/><circle cx="10" cy="38" r="1.64" opacity="0.32"/><circle cx="17" cy="38" r="1.78" opacity="0.46"/><circle cx="24" cy="38" r="1.83" opacity="0.52"/><circle cx="31" cy="38" r="1.78" opacity="0.46"/><circle cx="38" cy="38" r="1.64" opacity="0.32"/><circle cx="24" cy="45" r="1.60" opacity="0.28"/></svg>Uranium</a>
+  <nav aria-label="Pages">
+    <a href="/" data-tab="live"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><path d="M8 6.5a5 5 0 0 1 0 7M11.5 4a8.5 8.5 0 0 1 0 12M15 1.8a11.6 11.6 0 0 1 0 16.4"/></svg>Sonar</a>
+    <a href="/" data-tab="gest"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10c2-5 4-5 6 0s4 5 6 0 3-4 4-2"/></svg>Gestures</a>
+    <a href="/" data-tab="scan"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><circle cx="10" cy="10" r="3.5"/><path d="M10 10 15.3 4.7"/><circle cx="14" cy="13" r="1" class="fill"/></svg>Odd motion</a>
+    <a href="/" data-tab="sound"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4M6.5 5v10M10 2.5v15M13.5 6v8M17 8.5v3"/></svg>Sound &amp; speech</a>
+    <hr>
+    <a href="/" data-tab="pc"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="1.5"/><rect x="8" y="8" width="4" height="4"/><path d="M8 2v3M12 2v3M8 15v3M12 15v3M2 8h3M2 12h3M15 8h3M15 12h3"/></svg>PC health</a>
+    <a href="/" data-tab="power"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11.5 1.5 4.5 11h5l-1 7.5 7-9.5h-5z"/></svg>Power &amp; cost</a>
+    <a href="/" data-tab="net"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17v-3M7.7 17v-6M12.3 17V8M17 17V4"/></svg>Network</a>
+    <hr>
+    <a href="/" data-tab="map"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18s-5.5-5.2-5.5-9.3a5.5 5.5 0 0 1 11 0C15.5 12.8 10 18 10 18z"/><circle cx="10" cy="8.5" r="2"/></svg>Map</a>
+    <a href="/" data-tab="alerts"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 2h-13zM8.5 18h3"/></svg>Alerts</a>
+    <a href="/" data-tab="daily"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="2.5" width="13" height="15" rx="1.5"/><path d="M6.5 7h7M6.5 10h7M6.5 13h4"/></svg>AI notes</a>
+    <hr>
+    <a href="/sewa" aria-current="page"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.5 10 3.5l7 6V17H3z"/><path d="M8 17v-4.5h4V17"/></svg>Sewa</a>
+    <a href="/talk"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h14v9H9l-4 3.5v-3.5H3z"/><path d="M6.5 8h7M6.5 10.8h4.5"/></svg>Talk</a>
+    <a href="/cost"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M12.3 7.3c-.5-.8-1.3-1.1-2.3-1.1-1.3 0-2.2.7-2.2 1.7 0 2.3 4.6 1.1 4.6 3.5 0 1-.9 1.8-2.4 1.8-1.1 0-2-.4-2.5-1.3M10 4.7v1.5M10 13.8v1.5"/></svg>Claude cost</a>
+  </nav></aside>
+<script>document.querySelectorAll('.side-nav [data-tab]').forEach(a => a.addEventListener('click', () => { try { localStorage.setItem('sonarTab', a.dataset.tab); } catch (e) {} }));</script>
+<header class="top">
+  <a class="back" href="/" aria-label="Kembali ke Uranium"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+  <div class="ttl"><h1 class="pg">Sewa</h1><span class="unit" id="unitName">—</span></div>
+  <div class="stats" id="chips"></div>
+  <div class="act">
     <span class="lamp" id="botLamp" data-on="1"><i></i><span id="botLabel">Admin aktif</span></span>
     <button class="btn" id="botToggle" type="button">Matikan</button>
     <button class="btn" id="openGen" type="button">Arahan umum</button>
@@ -187,7 +119,7 @@ dialog .act{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
 </header>
 
 <main class="app" id="app">
-  <section class="pane list" aria-label="Daftar chat">
+  <section class="pane panel list" id="main" tabindex="-1" aria-label="Daftar chat">
     <div class="pane-head">
       <h2>Chat calon penyewa</h2>
       <div class="seg" id="filter" role="group" aria-label="Saring tahap">
@@ -198,14 +130,14 @@ dialog .act{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
     <div class="scroll" id="list"></div>
   </section>
 
-  <section class="pane conv" aria-label="Percakapan">
+  <section class="pane panel conv" aria-label="Percakapan">
     <div class="chat-head" id="chatHead" hidden>
-      <button class="btn icon mobile-back" id="back" type="button" aria-label="Kembali ke daftar">←</button>
-      <span class="av sm" id="hAv"></span>
+      <button class="btn icon mobile-back" id="back" type="button" aria-label="Kembali ke daftar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <span class="av" id="hAv"></span>
       <div class="who"><b id="hName">—</b><small id="hSub"></small></div>
       <div class="ctl">
         <span class="seg" id="hStatus" role="group" aria-label="Siapa yang membalas"><button type="button" data-v="active">Admin</button><button type="button" data-v="paused">Saya</button><button type="button" data-v="won">Deal</button><button type="button" data-v="lost">Batal</button><button type="button" data-v="blocked">Blokir</button></span>
-        <button class="btn icon info-toggle" id="infoBtn" type="button" aria-label="Detail lead">ⓘ</button>
+        <button class="btn icon info-toggle" id="infoBtn" type="button" aria-label="Detail lead"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg></button>
       </div>
     </div>
     <div class="scroll msgs" id="msgs" aria-live="polite">
@@ -214,22 +146,23 @@ dialog .act{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;align-
     <div class="compose" id="compose" hidden>
       <div class="row">
         <textarea id="msg" rows="1" placeholder="Balas sebagai pemilik…" aria-label="Pesan"></textarea>
-        <button class="send" id="send" type="button" aria-label="Kirim"><svg viewBox="0 0 24 24"><path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.53L15 12 3.39 13.87z"/></svg></button>
+        <button class="btn pri send" id="send" type="button" aria-label="Kirim"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>
       </div>
       <div class="opt"><label><input type="checkbox" id="take" checked> sekalian ambil alih (admin berhenti membalas chat ini)</label><span id="sendNote">terkirim dari nomor bot</span></div>
     </div>
   </section>
 
-  <aside class="pane side" aria-label="Detail">
+  <aside class="pane panel side" aria-label="Detail">
+    <button class="btn icon info-close" id="infoClose" type="button" aria-label="Tutup detail"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <div class="scroll" id="side"></div>
   </aside>
 </main>
 
-<dialog id="genDlg">
-  <h2>Arahan umum untuk admin</h2>
+<dialog id="genDlg" aria-labelledby="genH">
+  <h2 id="genH">Arahan umum untuk admin</h2>
   <p>Berlaku untuk semua chat dan dibaca di pesan berikutnya. Misalnya: unit sudah dibooking untuk Desember, tawarkan Januari; survei hanya Sabtu–Minggu jam 10–16.</p>
-  <textarea id="genInstr" rows="5"></textarea>
-  <div class="act"><span class="saved" id="genSaved"></span><button class="btn" type="button" id="genCancel">Tutup</button><button class="btn go" type="button" id="genSave">Simpan</button></div>
+  <textarea id="genInstr" rows="5" aria-label="Arahan umum"></textarea>
+  <div class="act"><span class="saved" id="genSaved"></span><button class="btn" type="button" id="genCancel">Tutup</button><button class="btn pri" type="button" id="genSave">Simpan</button></div>
 </dialog>
 
 <script>
@@ -286,13 +219,13 @@ function renderList() {
   const sig = SEL + '|' + L.map(l => [l.jid, l.name, l.stage, l.status, l.last_in_ts, l.last_text, l.waiting].join('~')).join('|');
   if (sig === LISTSIG) return;
   LISTSIG = sig;
-  $('list').innerHTML =L.length ? L.map(l => {
-    const tag = l.status === 'blocked' ? '<span class="pill" style="background:var(--bad)">blokir</span>'
+  $('list').innerHTML = L.length ? L.map(l => {
+    const tag = l.status === 'blocked' ? '<span class="pill" style="--c:var(--bad)">blokir</span>'
       : DONE.includes(l.status) ? `<span class="pill out">${l.status === 'won' ? 'deal' : 'batal'}</span>`
-      : `<span class="pill" style="background:${stageColor(l)}">${STAGE[l.stage][0]}</span>`;
+      : `<span class="pill" style="--c:${stageColor(l)}">${STAGE[l.stage][0]}</span>`;
     const lastBy = { admin: 'Admin: ', owner: 'Kamu: ', 'follow-up': 'Follow-up: ' }[l.last_role] || '';
     return `<button class="item" type="button" data-jid="${esc(l.jid)}" ${l.jid === SEL ? 'aria-current="true"' : ''}>
-      <span class="av" style="background:${stageColor(l)}">${esc(initials(l))}${l.waiting && l.status !== 'lost' ? '<i title="nunggu balasan"></i>' : ''}</span>
+      <span class="av" style="--c:${stageColor(l)}">${esc(initials(l))}${l.waiting && l.status !== 'lost' ? '<i title="nunggu balasan"></i>' : ''}</span>
       <span class="nm">${esc(who(l))}</span><span class="tm">${when(l.last_in_ts || l.first_ts)}</span>
       <span class="last">${esc(lastBy + (l.last_text || ''))}</span><span class="tags">${l.status === 'paused' ? '<span class="pill out">kamu</span>' : ''}${tag}</span></button>`;
   }).join('') : `<div class="empty">${DATA.leads.length ? 'Tidak ada yang cocok.' : 'Belum ada yang chat. Begitu calon penyewa chat ke ' + esc(DATA.unit.bot) + ', muncul di sini.'}</div>`;
@@ -308,12 +241,12 @@ function showEmpty() {
 async function openLead(jid, user) {
   const changed = jid !== SEL;
   SEL = jid; history.replaceState(null, '', '#lead=' + encodeURIComponent(jid));
-  document.querySelectorAll('.item').forEach(b => b.toggleAttribute('aria-current', b.dataset.jid === jid));
+  document.querySelectorAll('.item').forEach(b => b.dataset.jid === jid ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
   const l = DATA.leads.find(x => x.jid === jid); if (!l) return;
   DETAIL = await api('/api/sewa/lead?jid=' + encodeURIComponent(jid));
   if (user) $('app').classList.add('open');
   $('chatHead').hidden = $('compose').hidden = false;
-  $('hAv').textContent = initials(l); $('hAv').style.background = stageColor(l);
+  $('hAv').textContent = initials(l); $('hAv').style.setProperty('--c', stageColor(l));
   $('hName').textContent = who(l);
   $('hSub').innerHTML = `${l.phone ? `<a href="https://wa.me/${esc(l.phone)}" target="_blank" rel="noopener" class="n">+${esc(l.phone)}</a> · ` : ''}${esc(STATUS[l.status] || '')}`;
   document.querySelectorAll('#hStatus button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === l.status));
@@ -354,7 +287,7 @@ function renderSide(l, fresh) {
   const ki = keep('lInstr'), kn = keep('lNote');
   const i = l.info || {}, rows = [['Kebutuhan', i.needs], ['Durasi', i.duration], ['Masuk', i.move_in], ['Orang', i.people], ['Survei', i.survey], ['Harga/nego', i.price_talk], ['Langkah', i.next_step]].filter(r => r[1]);
   side.innerHTML = `<div class="sec"><h3>Lead${l.stage_lock ? ' · tahap dikunci manual' : ''}</h3>
-      <div class="seg" id="lStage" role="group" aria-label="Tahap" style="margin:0 0 10px">${['cold', 'warm', 'hot'].map(s => `<button type="button" data-v="${s}" aria-pressed="${l.stage === s}">${STAGE[s][0]}</button>`).join('')}</div>
+      <div class="seg" id="lStage" role="group" aria-label="Tahap">${['cold', 'warm', 'hot'].map(s => `<button type="button" data-v="${s}" aria-pressed="${l.stage === s}">${STAGE[s][0]}</button>`).join('')}</div>
       <p class="sum">${esc(l.summary || 'Belum dinilai: AI menilai setelah admin membalas.')}</p>
       <dl class="facts">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}<dt>Chat pertama</dt><dd>${day(l.first_ts)} ${hm(l.first_ts)}</dd>${l.reported ? `<dt>Rekap</dt><dd>${esc(l.reported.toUpperCase())} terkirim</dd>` : ''}${l.followup_ts ? `<dt>Follow-up</dt><dd>${day(l.followup_ts)} ${hm(l.followup_ts)}</dd>` : ''}${l.strikes ? `<dt>Peringatan</dt><dd style="color:var(--bad)">${l.strikes}× · ${esc(l.flag_reason || '')}${l.status === 'blocked' ? (l.blocked_until ? ` · diblokir sampai ${day(l.blocked_until)} ${hm(l.blocked_until)}` : ' · diblokir manual') : ''}</dd>` : ''}</dl></div>
     <div class="sec"><h3>Arahan untuk admin</h3>
@@ -362,7 +295,7 @@ function renderSide(l, fresh) {
       <textarea id="lInstr" rows="3" placeholder="Contoh: konfirmasi survei Sabtu jam 10, minta nama lengkapnya."></textarea>
       <label class="lbl" for="lNote">Catatan saya (tidak dilihat admin)</label>
       <textarea id="lNote" rows="2"></textarea>
-      <div style="margin-top:8px"><button class="btn go" type="button" id="lSave">Simpan</button><span class="saved" id="lSaved"></span></div></div>` + bookingsHtml(l) + activity(l.jid);
+      <div style="margin-top:10px"><button class="btn pri" type="button" id="lSave">Simpan</button><span class="saved" id="lSaved"></span></div></div>` + bookingsHtml(l) + activity(l.jid);
   $('lInstr').value = ki ?? (l.instruction || ''); $('lNote').value = kn ?? (l.note || '');
   document.querySelectorAll('#lStage button').forEach(b => b.addEventListener('click', () => patch({ stage: b.dataset.v })));
   $('lSave').addEventListener('click', async () => { await patch({ instruction: $('lInstr').value, note: $('lNote').value }); $('lSaved').textContent = 'Tersimpan'; });
@@ -374,17 +307,17 @@ const dmy = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}` : '';
 function bookingsHtml(l) {
   const B = DATA.bookings || [], today = new Date().toISOString().slice(0, 10);
   return `<div class="sec"><h3>Booking${l ? ' · catat dari chat ini' : ''}</h3>
-    <ul class="feed">${B.length ? B.map(b => `<li style="grid-template-columns:1fr auto"><div><b class="n">${dmy(b.start)} → ${dmy(b.end)}</b>
+    <ul class="feed">${B.length ? B.map(b => `<li class="bk"><div><b class="n">${dmy(b.start)} → ${dmy(b.end)}</b>
       <div class="what">${esc(b.source)}${b.name ? ' · ' + esc(b.name) : ''}${b.note ? ' · ' + esc(b.note) : ''}${b.end < today ? ' · selesai' : ''}</div></div>
-      <button class="btn icon" type="button" data-del="${b.id}" aria-label="Hapus booking">✕</button></li>`).join('')
-      : '<li class="what" style="display:block">Belum ada. Catat juga yang dari Airbnb supaya admin nggak nawarin tanggal yang udah kepesen.</li>'}</ul>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px">
-      <label class="lbl" style="margin:0">Check-in<input type="date" id="bS" class="n" style="width:100%"></label>
-      <label class="lbl" style="margin:0">Check-out<input type="date" id="bE" class="n" style="width:100%"></label>
-      <select id="bSrc" style="grid-column:1/-1"><option value="${l ? 'chat WA' : 'Airbnb'}">${l ? 'Dari chat ini' : 'Airbnb'}</option><option>Airbnb</option><option>Mamikos</option><option>chat WA</option><option>lain</option></select>
-      <input type="text" id="bNote" placeholder="Catatan (opsional)" style="grid-column:1/-1">
+      <button class="btn icon" type="button" data-del="${b.id}" aria-label="Hapus booking"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></li>`).join('')
+      : '<li class="none">Belum ada. Catat juga yang dari Airbnb supaya admin nggak nawarin tanggal yang udah kepesen.</li>'}</ul>
+    <div class="two">
+      <label class="lbl">Check-in<input type="date" id="bS" class="n"></label>
+      <label class="lbl">Check-out<input type="date" id="bE" class="n"></label>
+      <select id="bSrc" class="w" aria-label="Sumber booking"><option value="${l ? 'chat WA' : 'Airbnb'}">${l ? 'Dari chat ini' : 'Airbnb'}</option><option>Airbnb</option><option>Mamikos</option><option>chat WA</option><option>lain</option></select>
+      <input type="text" id="bNote" placeholder="Catatan (opsional)" aria-label="Catatan booking" class="w">
     </div>
-    <div style="margin-top:8px"><button class="btn go" type="button" id="bAdd">Catat booking</button><span class="saved" id="bSaved"></span></div></div>`;
+    <div><button class="btn" type="button" id="bAdd">Catat booking</button><span class="saved" id="bSaved"></span></div></div>`;
 }
 function bindBookings(l) {
   document.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
@@ -405,9 +338,9 @@ function activity(jid) {
   const T = DATA.trail.filter(t => !jid || t.jid !== jid).slice(0, 25);
   return `<div class="sec"><h3>Aktivitas terbaru${jid ? ' (chat lain)' : ''}</h3><ul class="feed">${T.length ? T.map(t => {
     const l = DATA.leads.find(x => x.jid === t.jid);
-    return `<li><span class="dot" style="background:${l ? stageColor(l) : 'var(--ink-2)'}">${esc(l ? initials(l) : 'Σ')}</span>
-      <div class="top"><b>${l ? `<button type="button" data-jid="${esc(t.jid)}">${esc(who(l))}</button>` : 'Semua chat'}</b><span>${when(t.ts)}</span></div>
-      <div class="what">${esc(t.who)}: ${esc(t.what)}</div></li>`; }).join('') : '<li class="what" style="display:block">Belum ada aktivitas.</li>'}</ul></div>`;
+    return `<li><span class="av" style="--c:${l ? stageColor(l) : 'var(--ink-2)'}">${esc(l ? initials(l) : 'Σ')}</span>
+      <div class="top2"><b>${l ? `<button type="button" data-jid="${esc(t.jid)}">${esc(who(l))}</button>` : 'Semua chat'}</b><span>${when(t.ts)}</span></div>
+      <div class="what">${esc(t.who)}: ${esc(t.what)}</div></li>`; }).join('') : '<li class="none">Belum ada aktivitas.</li>'}</ul></div>`;
 }
 function bindActivity() { document.querySelectorAll('.feed button[data-jid]').forEach(b => b.addEventListener('click', () => openLead(b.dataset.jid, true))); }
 
@@ -420,6 +353,8 @@ document.querySelectorAll('#filter button').forEach(b => b.addEventListener('cli
 $('q').addEventListener('input', renderList);
 $('back').addEventListener('click', () => { $('app').classList.remove('open', 'info'); });
 $('infoBtn').addEventListener('click', () => $('app').classList.toggle('info'));
+$('infoClose').addEventListener('click', () => { $('app').classList.remove('info'); $('infoBtn').focus(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('genDlg').open) $('app').classList.remove('info'); });
 const msg = $('msg');
 msg.addEventListener('input', () => { msg.style.height = 'auto'; msg.style.height = Math.min(140, msg.scrollHeight) + 'px'; });
 msg.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('send').click(); } });
@@ -442,7 +377,6 @@ $('botToggle').addEventListener('click', async () => {
   if (!on && !confirm('Matikan admin otomatis? Chat calon penyewa tidak dibalas sampai dinyalakan lagi.')) return;
   await api('/api/sewa/settings', { bot_on: on }); await load();
 });
-try { const t = localStorage.getItem('sonarTheme'); if (t && t !== 'auto') document.documentElement.dataset.theme = t; } catch (e) {}
 load().catch(e => { $('list').innerHTML = `<div class="empty">Gagal memuat: ${esc(e.message)}</div>`; });
 // poll a few bytes; fetch and redraw only when something changed, and never while the tab is in the background
 async function poll() {
