@@ -65,18 +65,40 @@ FROZEN_S = 6                  # no new microphone audio for this long = the stre
 WEAK_DB = -34                 # calibrated carrier below this = speaker too quiet: small movements drown in noise
 READERS = 4                   # read connections shared by the dashboard, notes and alerts
 FAR_JUMP_DB = 6               # broadband rise that marks a click/dropout
+LIMIT_MAX_DB = 8              # the motion limit is never more than this above the usual quiet score
+LIMIT_EVERY = 50              # frames between updates of the limit (~2 s)
+DIR_FRAMES = 3                # spectra averaged to tell toward from away (the score averages more, which smears a wave)
+DIR_DB = 4                    # one side of the carrier must beat the other by this much to count as moving that way
+DIR_MIN_DB = 6                # ...and rise this far above its own quiet level
 SPIKE_MAX_S, BUSY_CPU = 1.0, 70   # a lone spike this short while the CPU is this busy is filed as an artifact
 SIG_COLS = 48                 # stored Doppler fingerprint: 48 time steps x ~42 frequency cells, 1 byte each
 VK_MEDIA_PLAY_PAUSE = 0xB3
 
 
+def motion_limit(scores):
+    """Score that counts as motion, from the recent scores without motion. Moving only ever raises the score, so the
+    spread is measured below the median: someone fidgeting at the desk must not teach the sonar to ignore them."""
+    med, low = np.percentile(scores, [50, 16])
+    return float(med + min(max(cfg.THRESH_DB, cfg.THRESH_MAD * (med - low)), LIMIT_MAX_DB))
+
+
+def direction(ratio, off):
+    """+1 toward, -1 away, 0 neither. A hand shifts the echo to one side of the carrier; a fan, a vibrating desk, a
+    fading carrier or a click raises both sides together and is no direction."""
+    up, down = (float(np.mean(np.sort(ratio[k])[-cfg.TOP_BINS:])) for k in (off > 0, off < 0))
+    hi, lo = max(up, down), min(up, down)
+    if hi < 10 ** (DIR_MIN_DB / 10) or hi < lo * 10 ** (DIR_DB / 10):
+        return 0
+    return 1 if up > down else -1
+
+
 def classify_gesture(shifts, dur):
-    """Name a short motion from its frame-by-frame Doppler sign, after SoundWave (Gupta et al., CHI 2012).
-    + shift = toward the speaker. Runs shorter than 2 frames are noise and dropped."""
+    """Name a short motion from its frame-by-frame direction, after SoundWave (Gupta et al., CHI 2012).
+    + = toward the speaker. Runs shorter than 2 frames are noise and dropped; no direction at all = no gesture."""
     if dur > GESTURE_MAX_S:
         return None
     runs = []
-    for s in (1 if x > 3 else -1 for x in shifts if abs(x) > 3):
+    for s in (x for x in shifts if x):
         if runs and runs[-1][0] == s:
             runs[-1][1] += 1
         else:
@@ -89,7 +111,7 @@ def classify_gesture(shifts, dur):
         else:
             merged.append([s, n])
     if not merged:
-        return "flick"
+        return None
     if len(merged) >= 3:
         return "wave"
     if len(merged) == 2:
@@ -283,7 +305,7 @@ class Engine(threading.Thread):
         """Forget the calibration and learn the room again (also used when the speaker or mic is moved)."""
         self.learn, self.ref, self.view_ref = [], None, None
         self.score_hist = deque(maxlen=int(120 * SR / HOP))     # ~2 min of quiet scores
-        self.limit = None
+        self.limit, self.limit_n = None, 0
         self.carrier_norm = None
         self.motion, self.hits, self.miss = False, 0, 0
         self.ev = None
@@ -294,6 +316,7 @@ class Engine(threading.Thread):
         self.far_hist, self.far_lim = deque(maxlen=600), None
         self.carrier_recent = deque(maxlen=int(3 * SR / HOP))    # ~3 s of carrier levels, glitched frames too
         self.carrier_hist, self.dip_db = deque(maxlen=int(30 * SR / HOP)), 8.0   # ~30 s: how much it fades
+        self.carrier_n = 0
         self.moved_since, self.drop_since = None, None
         self.t0 = time.time()
 
@@ -412,8 +435,10 @@ class Engine(threading.Thread):
         spec = np.abs(np.fft.rfft(x * self.window)) ** 2
         carrier = float(spec[self.carrier_bins].sum()) + 1e-18
         carrier_db = 10 * math.log10(carrier)
-        side = spec[self.side] / carrier
-        view = spec[self.view] / carrier
+        # when the carrier fades for a moment, dividing by it would lift every bin at once and read as motion
+        steady = max(carrier, 10 ** (float(np.median(self.carrier_recent)) / 10)) if self.carrier_recent else carrier
+        side = spec[self.side] / steady
+        view = spec[self.view] / steady
         self.recent.append(side); self.view_recent.append(view)
         avg = np.mean(self.recent, axis=0)
         vavg = np.mean(self.view_recent, axis=0)
@@ -437,8 +462,8 @@ class Engine(threading.Thread):
         # Someone moving near the desk makes the carrier fade in and out (their echo beats against the direct
         # sound), so the dip limit widens with the carrier's recent spread: with people in the room a fixed 8 dB
         # threw away a third of all frames - exactly while there was motion to see (2026-11-01).
-        self.carrier_hist.append(carrier_db)
-        if len(self.carrier_hist) >= 100 and len(self.carrier_hist) % 50 == 0:
+        self.carrier_hist.append(carrier_db); self.carrier_n += 1
+        if len(self.carrier_hist) >= 100 and self.carrier_n % 50 == 0:
             h = np.array(self.carrier_hist); med = float(np.median(h))
             self.dip_db = max(8.0, 4 * 1.4826 * float(np.median(np.abs(h - med))))
         if self.carrier_norm is not None and carrier_db < self.carrier_norm - self.dip_db:
@@ -503,10 +528,10 @@ class Engine(threading.Thread):
             self.score_hist.append(score)
             self.ref = 0.9995 * self.ref + 0.0005 * avg          # slow drift tracking (~90 s)
             self.view_ref = 0.9995 * self.view_ref + 0.0005 * vavg
-        if self.limit is None or len(self.score_hist) % 200 == 0:
-            h = np.array(self.score_hist) if self.score_hist else np.array([score])
-            med = float(np.median(h)); mad = float(np.median(np.abs(h - med))) * 1.4826
-            self.limit = med + max(cfg.THRESH_DB, cfg.THRESH_MAD * mad)
+        # counted in frames: the length of a full score_hist stops changing, which froze the limit after ~2 min
+        self.limit_n += 1
+        if self.limit is None or self.limit_n % LIMIT_EVERY == 0:
+            self.limit = motion_limit(self.score_hist or [score])
 
         # Doppler: offset of the strongest echo bin (a centroid drifts outward with noise bins)
         k = int(np.argmax(ratio))
@@ -529,7 +554,7 @@ class Engine(threading.Thread):
         gesture = None
         if self.motion and not was:
             self.ev = {"start": now, "peak": score, "speeds": [], "app": 0.0, "rec": 0.0,
-                       "sim": int(time.time() < self.sim_until + 1), "rows": list(self.pre_rows), "shifts": [],
+                       "sim": int(time.time() < self.sim_until + 1), "rows": list(self.pre_rows), "dirs": [],
                        "cpu": self.cpu_now, "ranges": {}}
         if self.motion and self.ev:
             dt = HOP / SR
@@ -539,7 +564,7 @@ class Engine(threading.Thread):
                 self.ev["speeds"].append(abs(speed))
             if shift > 3: self.ev["app"] += dt
             elif shift < -3: self.ev["rec"] += dt
-            self.ev["shifts"].append(shift)
+            self.ev["dirs"].append(direction(np.mean(list(self.recent)[-DIR_FRAMES:], axis=0) / (self.ref + 1e-18), self.side_off))
             if self.echo and self.echo.mover_m is not None and now - self.echo.mover_t < 3:
                 self.ev["ranges"][self.echo.mover_t] = self.echo.mover_m      # one per echo update
             if len(self.ev["rows"]) < 2000:                # ~90 s; a fingerprint needs only the shape
@@ -551,7 +576,7 @@ class Engine(threading.Thread):
             # typical radial speed of the event; onset/fade frames give one-off spikes, so no max()
             spd = float(np.median(e["speeds"])) if e["speeds"] else 0.0
             # the last EXIT_FRAMES frames are the quiet tail that ended the event
-            active = e["shifts"][:-EXIT_FRAMES] or e["shifts"]
+            active = e["dirs"][:-EXIT_FRAMES] or e["dirs"]
             # a lone minimum-length spike while the CPU is pinned is almost always an audio dropout:
             # keep the row (and its fingerprint) but file it as an artifact so it never counts as activity
             artifact = "cpu-spike" if not e["sim"] and now - e["start"] <= SPIKE_MAX_S and e["cpu"] >= BUSY_CPU else None

@@ -29,7 +29,7 @@ Keep still for the first ~5 s so it can learn the quiet baseline.
 
 ## Gestures, fingerprints, presence, listening
 
-- **Gestures** (after SoundWave, Gupta et al., CHI 2012): motions under 3 s are named from the sign of the Doppler shift frame by frame: push (toward), pull (away), push-pull / pull-push, wave (3+ direction changes), flick (too short/weak). It reads direction, not hand shape.
+- **Gestures** (after SoundWave, Gupta et al., CHI 2012): motions under 3 s are named from the sign of the Doppler shift frame by frame: push (toward), pull (away), push-pull / pull-push, wave (3+ direction changes). A frame only counts when the echo is clearly stronger on one side of the carrier; airflow, vibration, clicks and a fading carrier raise both sides and get no gesture name. It reads direction, not hand shape.
 - **Wave to play/pause**: optional, off by default; switch in the Gestures tab (`POST /api/settings?wave_action=media|off`). Presses the Windows media key. Simulated echoes never trigger it.
 - **Fingerprints**: every event stores its own echo spectrum (48 time steps x 43 frequency cells, ~2 KB) in `events.sig`; `/api/sig?id=N`.
 - **At the desk**: presence sittings (events less than 90 s apart) drawn on the 24 h strip; readout shows the current sitting or how long since anyone was seen.
@@ -61,7 +61,7 @@ Motion that does not fit an ordinary pattern (night, isolated, very brief, no cl
 2. Every ~43 ms the mic signal is FFT'd (8192 samples, ~5.9 Hz bins).
 3. Bins 15–250 Hz away from the carrier are the Doppler band (a hand moving at 0.5 m/s shifts the echo by ~60 Hz).
 4. Each bin is compared with its own quiet level learned in the first 4 s, averaged over 8 frames; the score is the rise of the strongest bins.
-5. Motion = score above `median + max(3 dB, 5 × MAD)` of the quiet score for 3 frames in a row.
+5. Motion = score above the usual quiet score + 5 × its spread for 3 frames in a row, never less than 3 dB or more than 8 dB above it. The spread is measured below the median, so someone fidgeting does not raise the limit; it is updated every ~2 s (`python tests/test_detector.py`).
 
 ## Room echo (`echo.py`)
 
