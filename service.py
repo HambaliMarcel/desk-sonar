@@ -713,8 +713,10 @@ def api_timeline(store, hours):
     rows = store.q("SELECT ts/60 AS m, MAX(peak), SUM(motion), COUNT(*), AVG(carrier_db) FROM samples WHERE ts>=? GROUP BY m ORDER BY m", (start,))
     # motion seconds that belong to test echoes or artifacts are not activity
     skip = {}
-    for (ts,) in store.q("SELECT s.ts FROM samples s JOIN events e ON s.ts BETWEEN CAST(e.start AS INTEGER) - 1 AND CAST(e.end AS INTEGER) + 1 "
-                         "WHERE s.ts>=? AND s.motion=1 AND (e.sim=1 OR e.artifact IS NOT NULL) AND e.end>=? GROUP BY s.ts", (start, start)):
+    # CROSS JOIN and +s.motion keep SQLite on the few events first, then samples by time; left alone it indexes every sample (16 s)
+    for (ts,) in store.q("SELECT s.ts FROM events e CROSS JOIN samples s ON s.ts BETWEEN CAST(e.start AS INTEGER) - 1 AND CAST(e.end AS INTEGER) + 1 "
+                         "WHERE s.ts>=? AND +s.motion=1 AND (e.sim=1 OR e.artifact IS NOT NULL) AND e.end>=? AND e.start>=? GROUP BY s.ts",
+                         (start, start, start - 86400)):      # start is the indexed column; no motion lasts a day
         skip[ts // 60] = skip.get(ts // 60, 0) + 1
     return {"start": start, "minutes": [{"m": m * 60, "peak": p, "motion_s": max(0, (ms or 0) - skip.get(m, 0)), "n": n, "carrier": c}
                                         for m, p, ms, n, c in rows]}
