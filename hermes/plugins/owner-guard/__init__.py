@@ -14,6 +14,7 @@ Non-WhatsApp surfaces (desktop, CLI, email) are untouched.
 import importlib.util
 import json
 import logging
+import re
 import time
 from pathlib import Path
 
@@ -197,6 +198,9 @@ def on_llm_request(request=None, **kwargs):
         req["output_config"] = {**(req.get("output_config") or {}), "effort": sl.ADMIN_EFFORT}
         req["max_tokens"] = max(int(req.get("max_tokens") or 0), 4000)
         req = sl.with_voice(req)
+    if mode() == "admin" and not switch and kwargs.get("api_mode", "anthropic_messages") != "anthropic_messages":
+        req["model"] = req.get("model") or _sewa_plugin().ADMIN_MODEL         # local Qwen: same voice as prospects get
+        req = _sewa_plugin().with_voice(req)
     return {"request": req, "source": "owner-guard", "reason": reason}
 
 
@@ -289,6 +293,7 @@ def on_pre_gateway_dispatch(event=None, **kwargs):
     """Slash commands are for the owners. From anyone else on WhatsApp a leading "/" is dropped, so "/help" or
     "/status" reaches the rental admin as plain text instead of the gateway's own replies (which name the
     software and its commands). Runs before routing, auth and command parsing."""
+    _guard_send()
     src, text = getattr(event, "source", None), getattr(event, "text", None)
     if src is None or not isinstance(text, str):
         return None
@@ -304,7 +309,7 @@ def on_pre_gateway_dispatch(event=None, **kwargs):
         # a prospect: the rental admin's abuse guard (flooding, injection, walls of text, blocked numbers) drops the
         # message here, before routing and before any LLM call; otherwise a leading "/" is stripped
         try:
-            return _sewa_plugin().dispatch_check(src, text, sorted(ids))
+            return _sewa_plugin().dispatch_check(src, text, sorted(ids), event)
         except Exception as e:
             log.warning("owner-guard: abuse guard failed: %r", e)
     if text.lstrip().startswith("/"):
@@ -312,7 +317,66 @@ def on_pre_gateway_dispatch(event=None, **kwargs):
     return None
 
 
+def _quiet_for_strangers():
+    """Hermes puts its own notices (plugin updates, "Provider unavailable", truncated files, error texts) in the chat of
+    whoever wrote last; on 2026-12-25 a prospect got seven of them. Every such exit asks automatic_notices_allowed(), so
+    that says no for WhatsApp chats that are not an owner's: they only ever get the model's reply, or nothing."""
+    import sys
+    from gateway import bot_peer_notices as b
+    import gateway.run_turn, gateway.run_turn_persistence              # noqa: F401  (these two hold their own reference)
+    if getattr(b.automatic_notices_allowed, "owner_guard", False):
+        return
+    real = b.automatic_notices_allowed
+
+    def allowed(source):
+        _guard_send()
+        if str(getattr(getattr(source, "platform", None), "value", getattr(source, "platform", None)) or "").lower() in WA:
+            ids = [str(x) for x in (getattr(source, k, None) for k in ("chat_id", "user_id", "user_id_alt")) if x]
+            if not any(_aliases(i) & _aliases(n) for i in ids for n in OWNERS):
+                return False
+        return real(source)
+    allowed.owner_guard = True
+    for m in list(sys.modules.values()):
+        if getattr(m, "automatic_notices_allowed", None) is real:
+            m.automatic_notices_allowed = allowed
+
+
+# last check on the way out, for the texts that do not ask automatic_notices_allowed (shutdown, interrupted turns)
+NOTICE = re.compile(
+    r"^\s*(operation interrupted|plugin update|plugins updated|\u2713 plugins|[\u26a0\u23f3\u267b])"
+    r"|provider (is )?(temporarily )?unavailable|context_file_max|SOUL\.md|\bhermes (plugins|update|doctor|gateway|config|chat)\b|/stop to|api call failed|gateway (is )?(shutting|restart|stopp)|traceback \(most",
+    re.I)
+
+
+def _is_owner_chat(chat_id):
+    return any(_aliases(str(chat_id)) & _aliases(n) for n in OWNERS)
+
+
+def _guard_send():
+    """Wrap WhatsAppAdapter.send once its module is loaded: a Hermes notice to a stranger is dropped and logged."""
+    import sys
+    for m in list(sys.modules.values()):
+        cls = getattr(m, "WhatsAppAdapter", None)
+        if not isinstance(cls, type) or "send" not in vars(cls) or getattr(cls.send, "owner_guard", False):
+            continue
+        real = cls.send
+
+        async def send(self, chat_id, content, *a, _real=real, _mod=m, **k):
+            if isinstance(content, str) and NOTICE.search(content) and not _is_owner_chat(chat_id):
+                log.warning("owner-guard: notice to a stranger dropped: %s", content[:120].replace("\n", " "))
+                return _mod.SendResult(success=True, message_id=None)
+            return await _real(self, chat_id, content, *a, **k)
+        send.owner_guard = True
+        cls.send = send
+        log.warning("owner-guard: WhatsApp send guard on")
+
+
 def register(ctx) -> None:
+    try:
+        _quiet_for_strangers()
+        _guard_send()
+    except Exception as e:
+        log.error("owner-guard: notices to strangers are NOT blocked: %r", e)
     ctx.register_hook("pre_gateway_dispatch", on_pre_gateway_dispatch)
     ctx.register_middleware("llm_request", on_llm_request)
     ctx.register_hook("pre_tool_call", on_pre_tool_call)
