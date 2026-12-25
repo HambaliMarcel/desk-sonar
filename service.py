@@ -17,7 +17,6 @@ import math
 import os
 import queue
 import re
-import sqlite3
 import threading
 import time
 from collections import Counter, deque
@@ -43,11 +42,9 @@ import retention
 import sewa
 import sonar as cfg
 import transcribe
+from store import DATA, DB_PATH, Store, log
 
 HERE = Path(__file__).parent
-DATA = HERE / "data"
-DATA.mkdir(exist_ok=True)
-DB_PATH = DATA / "sonar.db"
 HOST, PORT = "127.0.0.1", 8740
 
 SR, CARRIER, NFFT, HOP = cfg.SR, cfg.CARRIER, cfg.NFFT, cfg.HOP
@@ -64,7 +61,6 @@ GESTURE_MAX_S = 3.0           # longer events are activity, not gestures
 GLITCH_HOLD_S = (NFFT + cfg.AVG_FRAMES * HOP) / SR + 0.1    # ~0.6 s: FFT window + averaging after a dropout
 FROZEN_S = 6                  # no new microphone audio for this long = the stream is stuck, open it again
 WEAK_DB = -34                 # calibrated carrier below this = speaker too quiet: small movements drown in noise
-READERS = 4                   # read connections shared by the dashboard, notes and alerts
 FAR_JUMP_DB = 6               # broadband rise that marks a click/dropout
 LIMIT_MAX_DB = 8              # the motion limit is never more than this above the usual quiet score
 LIMIT_EVERY = 50              # frames between updates of the limit (~2 s)
@@ -133,129 +129,11 @@ def press_media_key():
     ctypes.windll.user32.keybd_event(VK_MEDIA_PLAY_PAUSE, 0, 0, 0)
     ctypes.windll.user32.keybd_event(VK_MEDIA_PLAY_PAUSE, 0, 2, 0)
 
-log = logging.getLogger("sonar")
+DATA.mkdir(exist_ok=True)
 log.setLevel(logging.INFO)
 _h = logging.handlers.RotatingFileHandler(DATA / "service.log", maxBytes=1_000_000, backupCount=5, encoding="utf-8")
 _h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
 log.addHandler(_h)
-
-
-# ---------------------------------------------------------------- storage
-class Store:
-    def __init__(self, path):
-        self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
-        self.lock = threading.Lock()
-        with self.lock:
-            self.db.executescript("""
-                PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;
-                CREATE TABLE IF NOT EXISTS samples(ts INTEGER PRIMARY KEY, score REAL, peak REAL, limit_db REAL,
-                    carrier_db REAL, motion INTEGER, shift_hz REAL, spec BLOB);
-                CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, start REAL, end REAL, peak_db REAL,
-                    max_speed REAL, approach_s REAL, recede_s REAL, sim INTEGER DEFAULT 0);
-                CREATE TABLE IF NOT EXISTS health(ts REAL, level TEXT, msg TEXT);
-                CREATE TABLE IF NOT EXISTS audio(ts INTEGER PRIMARY KEY, low REAL, mid REAL, high REAL,
-                    mid_peak REAL, high_peak REAL);
-                CREATE TABLE IF NOT EXISTS reports(day TEXT PRIMARY KEY, created REAL, model TEXT,
-                    input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL, body TEXT);
-                CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
-                CREATE TABLE IF NOT EXISTS echo(ts REAL PRIMARY KEY, bin_m REAL, prof BLOB);
-                CREATE INDEX IF NOT EXISTS ev_start ON events(start);
-            """)
-            for col in ("gesture TEXT", "sig BLOB", "artifact TEXT", "range_m REAL", "kind TEXT", "kind_conf REAL", "kind_why TEXT", "idle_s REAL"):    # added after the first release
-                try:
-                    self.db.execute(f"ALTER TABLE events ADD COLUMN {col}")
-                except sqlite3.OperationalError:
-                    pass
-            self.db.execute("CREATE INDEX IF NOT EXISTS health_ts ON health(ts)")
-        self.pending, self.pending_audio = [], []
-        # reads get their own connections: a slow dashboard query must never hold the lock the audio loop writes under
-        self.path, self.readers = path, queue.LifoQueue()
-        for _ in range(READERS):
-            self.readers.put(None)
-        self.total = None                    # (seconds logged, counted up to ts), see logged_seconds()
-
-    def setting(self, k, default=None):
-        r = self.q("SELECT v FROM settings WHERE k=?", (k,))
-        return r[0][0] if r else default
-
-    def set_setting(self, k, v):
-        with self.lock:
-            self.db.execute("INSERT OR REPLACE INTO settings VALUES (?,?)", (k, v))
-
-    def sample(self, row):
-        self.pending.append(row)
-
-    def audio(self, row):
-        self.pending_audio.append(row)
-
-    def flush(self):
-        if not self.pending and not self.pending_audio:
-            return
-        rows, self.pending = self.pending, []
-        arows, self.pending_audio = self.pending_audio, []
-        with self.lock:
-            self.db.execute("BEGIN")
-            self.db.executemany("INSERT OR REPLACE INTO samples VALUES (?,?,?,?,?,?,?,?)", rows)
-            self.db.executemany("INSERT OR REPLACE INTO audio VALUES (?,?,?,?,?,?)", arows)
-            self.db.execute("COMMIT")
-
-    def event(self, ev):
-        with self.lock:
-            cur = self.db.execute("INSERT INTO events(start,end,peak_db,max_speed,approach_s,recede_s,sim,gesture,sig,artifact,range_m) "
-                                  "VALUES (?,?,?,?,?,?,?,?,?,?,?)", ev)
-            return cur.lastrowid
-
-    def set_kind(self, eid, kind, conf, why, idle, artifact=None):
-        with self.lock:
-            self.db.execute("UPDATE events SET kind=?, kind_conf=?, kind_why=?, idle_s=COALESCE(?, idle_s), artifact=COALESCE(artifact, ?) WHERE id=?",
-                            (kind, conf, why, idle, artifact, eid))
-
-    def echo(self, row):
-        with self.lock:
-            self.db.execute("INSERT OR REPLACE INTO echo VALUES (?,?,?)", row)
-
-    def health(self, level, msg):
-        log.log(logging.WARNING if level != "info" else logging.INFO, msg)
-        with self.lock:
-            self.db.execute("INSERT INTO health VALUES (?,?,?)", (time.time(), level, msg))
-
-    def q(self, sql, args=()):
-        if not sql.lstrip()[:6].upper().startswith(("SELECT", "WITH")):
-            with self.lock:
-                return self.db.execute(sql, args).fetchall()
-        db = self.readers.get()
-        try:
-            if db is None:
-                db = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
-                db.execute("PRAGMA query_only=1")
-            return db.execute(sql, args).fetchall()
-        finally:
-            self.readers.put(db)
-
-    def count_logged(self):
-        """Seconds logged since the first day, rolled-up history included. The full count reads the whole table
-        (~25 s), so it runs once ever; after that only new rows are added and the result is kept in settings."""
-        saved = self.setting("logged_seconds")
-        if saved:
-            n, upto = map(int, saved.split(":"))
-        else:
-            upto = int(time.time()) - 15                          # rows are flushed every 5 s
-            n = (self.q("SELECT COUNT(*) FROM samples WHERE ts<=?", (upto,))[0][0]
-                 + (self.q("SELECT SUM(n) FROM samples_min")[0][0] or 0))
-        self.total = (n, upto)
-        self.set_setting("logged_seconds", f"{n}:{upto}")
-
-    def logged_seconds(self):
-        if self.total is None:
-            return 0
-        n, upto = self.total
-        new = int(time.time()) - 15
-        if new > upto:
-            n += self.q("SELECT COUNT(*) FROM samples WHERE ts>? AND ts<=?", (upto, new))[0][0]
-            if new // 3600 != upto // 3600:
-                self.set_setting("logged_seconds", f"{n}:{new}")
-            self.total = (n, new)
-        return n
 
 
 # ---------------------------------------------------------------- engine
