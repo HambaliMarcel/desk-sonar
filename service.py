@@ -648,25 +648,6 @@ class Handler(BaseHTTPRequestHandler):
             self.engine.subs.remove(qq)
 
 
-def daily_reports(store):
-    """Once a day after 06:00, summarise yesterday with Claude (skips quietly without a key)."""
-    while True:
-        try:
-            lt = time.localtime()
-            if lt.tm_hour >= 6:
-                day = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400))
-                if not store.q("SELECT 1 FROM reports WHERE day=?", (day,)):
-                    r = analysis.analyze_day(store, day)
-                    if "skipped" not in r:
-                        m = r.get("_meta", {})
-                        store.health("info", f"daily analysis {day}: {m.get('input_tokens')} in / {m.get('output_tokens')} out tokens, ~Rp{m.get('cost_idr')}")
-                    elif "no API key" in r["skipped"] and lt.tm_hour == 6 and lt.tm_min < 10:
-                        store.health("warn", f"daily analysis {day} skipped: {r['skipped']}")
-        except Exception as e:
-            store.health("error", f"daily analysis failed: {e!r}")
-        time.sleep(600)
-
-
 def main():
     store = Store(DB_PATH)
     store.health("info", f"service start (pid {__import__('os').getpid()})")

@@ -1,24 +1,23 @@
-"""Daily features, anomaly classification and the once-a-day Claude summary.
+"""Anomaly classification, the numbers of the last hours and the Claude note about them.
 
 Nothing here is paranormal: an "anomaly" is motion the sonar cannot attribute to an
 ordinary pattern (night-time, isolated, very short, no clear direction). Each one
 carries the physical explanations that fit its signature.
 """
+import bisect
 import json
 import os
 import time
 from pathlib import Path
 
-HERE = Path(__file__).parent
+import pcmon
+
+ENV = Path(__file__).parent / ".env"
 MODEL = "claude-haiku-5-5"
 PRICE_IN, PRICE_OUT = 0.10, 0.50         # USD per million tokens (Claude Haiku 5.5, prompts under 100K)
 MAX_OUTPUT = 2000                        # short notes; a full call stays around Rp20-40
 IDR_PER_USD = 16500
-
-
-def day_bounds(day):
-    t0 = time.mktime(time.strptime(day, "%Y-%m-%d"))
-    return t0, t0 + 86400
+NO_KEY = "no API key: put ANTHROPIC_API_KEY=... in desk-sonar/.env"
 
 
 def _hhmm(t):
@@ -26,18 +25,20 @@ def _hhmm(t):
 
 
 def classify(ev, all_starts):
-    """Label one motion event with a signature and the physical causes that fit it."""
+    """Label one motion event with a signature and the physical causes that fit it. `all_starts` is sorted."""
     start, end, peak, speed, app, rec = ev
+    speed = speed or 0                      # none when the event was over before it could be measured
     dur = end - start
     hour = time.localtime(start).tm_hour
     # look back only: an event's label must not change when later events arrive,
     # otherwise blips vanish from the scanner after the fact
-    neighbours = sum(1 for s in all_starts if start - 1800 < s < start)
+    before = bisect.bisect_left(all_starts, start)
+    alone = before == 0 or all_starts[before - 1] <= start - 1800
     directed = (app + rec) > 0 and max(app, rec) / (app + rec) > 0.7
     tags, causes = [], []
     if hour < 5:
         tags.append("night")
-    if neighbours == 0:
+    if alone:
         tags.append("isolated")             # nothing in the 30 min before it
     if dur < 1.5:
         tags.append("brief")
@@ -67,14 +68,8 @@ def anomalies(store, since):
     return [c for c in (classify(e, starts) for e in ev) if c["anomaly"]]
 
 
-def features(store, day):
-    """Compact per-day summary sent to the model (numbers, never audio)."""
-    t0, t1 = day_bounds(day)
-    return features_range(store, t0, t1, day)
-
-
 def features_range(store, t0, t1, label):
-    """Same summary for any window: hourly buckets from t0 (up to 24)."""
+    """Compact summary of a window for the model (numbers, never audio): hourly buckets from t0 (up to 24)."""
     ev = store.q("SELECT start,end,peak_db,max_speed,approach_s,recede_s FROM events WHERE start>=? AND start<? AND sim=0 "
                  "AND artifact IS NULL ORDER BY start", (t0, t1))
     starts = [e[0] for e in ev]
@@ -127,7 +122,6 @@ def _has(store, table):
 
 def pc_features(store, t0, t1):
     """Hourly PC health, power and network numbers for the same window (empty when pcmon has no data yet)."""
-    import pcmon
     hours = []
     for a, n, ct, cmax, cl, gt, gmax, gl, ram, rmax, w, ssd in store.q(
             "SELECT CAST(ts/3600 AS INTEGER)*3600 AS h, COUNT(*), AVG(cpu_temp), MAX(cpu_temp), AVG(cpu_load), AVG(gpu_temp), "
@@ -139,7 +133,7 @@ def pc_features(store, t0, t1):
     if not hours:
         return None
     kwh, peak, secs = pcmon._kwh(store, t0, t1)
-    tariff = float(store.setting("tariff_rp", "1352"))
+    tariff = pcmon.cfg(store, "tariff_rp")
     procs = store.q("SELECT name, ROUND(AVG(cpu),1), ROUND(MAX(cpu),1), ROUND(AVG(mb)), COUNT(*) FROM procs WHERE ts>=? AND ts<? "
                     "GROUP BY name ORDER BY SUM(cpu) DESC LIMIT 6", (int(t0), int(t1)))
     net = []
@@ -207,10 +201,15 @@ def _read_env(path):
     return out
 
 
+def env_file():
+    """What desk-sonar/.env sets."""
+    return _read_env(ENV)
+
+
 def api_key():
     """Key from env var, desk-sonar/.env, or the env file that ANTHROPIC_KEY_FILE points at (read live, never copied)."""
     key = os.environ.get("DESK_SONAR_ANTHROPIC_KEY")
-    local = _read_env(HERE / ".env")
+    local = env_file()
     key = key or local.get("ANTHROPIC_API_KEY") or local.get("DESK_SONAR_ANTHROPIC_KEY")
     if not key and local.get("ANTHROPIC_KEY_FILE"):
         key = _read_env(Path(local["ANTHROPIC_KEY_FILE"])).get("ANTHROPIC_API_KEY")
@@ -218,7 +217,7 @@ def api_key():
 
 
 def key_source():
-    local = _read_env(HERE / ".env")
+    local = env_file()
     if os.environ.get("DESK_SONAR_ANTHROPIC_KEY"):
         return "env var"
     if local.get("ANTHROPIC_API_KEY"):
@@ -226,15 +225,6 @@ def key_source():
     if local.get("ANTHROPIC_KEY_FILE"):
         return local["ANTHROPIC_KEY_FILE"]
     return None
-
-
-def analyze_day(store, day, force=False):
-    if not force and store.q("SELECT 1 FROM reports WHERE day=?", (day,)):
-        return {"skipped": "already analysed"}
-    feats = features(store, day)
-    if feats["coverage_pct"] < 5:
-        return {"skipped": f"too little data ({feats['coverage_pct']}% of the day)"}
-    return _call(store, day, feats)
 
 
 def analyze_recent(store, hours=24):
@@ -245,7 +235,7 @@ def analyze_recent(store, hours=24):
     if first is None:
         return {"skipped": "no data logged yet"}
     t0 = max(t0, first)
-    label = "live " + time.strftime("%Y-%m-%d %H:%M", time.localtime(t1))
+    label = "live:" + time.strftime("%Y-%m-%d %H:%M", time.localtime(t1))
     feats = features_range(store, t0, t1, label)
     if feats["logged_minutes"] < 5:
         return {"skipped": f"only {feats['logged_minutes']} min logged; need at least 5"}
@@ -255,7 +245,7 @@ def analyze_recent(store, hours=24):
 def _call(store, label, feats):
     key = api_key()
     if not key:
-        return {"skipped": "no API key: put ANTHROPIC_API_KEY=... in desk-sonar/.env"}
+        return {"skipped": NO_KEY}
     import anthropic
     client = anthropic.Anthropic(api_key=key, timeout=120, max_retries=2)
     # Haiku 5.5 has no server-side fallback; thinking off + low effort keeps the bill to the visible note

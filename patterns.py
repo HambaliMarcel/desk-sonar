@@ -14,9 +14,9 @@ import time
 
 import analysis
 import diagnose
+import pcmon
 
 HUMAN = {"person-desk", "typing", "person-room", "someone-away", "pet-or-small"}
-NOT_MOTION = {"flutter", "insect", "sound"}
 ARTIFACT = {"glitch", "machine-timer"}
 MAX_OUTPUT = 7000      # Indonesian runs long in tokens; a full note is usually 3-5K
 
@@ -36,6 +36,23 @@ def _hm(t):
 
 def _day0(t):
     return time.mktime(time.localtime(t)[:3] + (0, 0, 0, 0, 0, -1))
+
+
+# After 30 days only minutes are left of the detail (retention.py). These read both parts of a window as one table, where
+# `n` says how many readings a row stands for, so a month that is half rolled up still weighs every reading once.
+def _both(raw, minutes, per_minute, cols):
+    return (f"(SELECT 1 AS n, {cols} FROM {raw} WHERE ts>=? AND ts<? UNION ALL "
+            f"SELECT {per_minute}, {cols} FROM {minutes} WHERE ts>=? AND ts<?)")
+
+
+def _avg(col):
+    return f"SUM({col} * n) / SUM(({col} IS NOT NULL) * n)"
+
+
+def _logged(store, t0, t1):
+    """Seconds the sonar was measuring."""
+    return store.q("SELECT (SELECT COUNT(*) FROM samples WHERE ts>=? AND ts<?) + (SELECT COALESCE(SUM(n), 0) FROM samples_min WHERE ts>=? AND ts<?)",
+                   (int(t0), int(t1)) * 2)[0][0]
 
 
 def _events(store, t0, t1):
@@ -96,8 +113,9 @@ def _odd(evs, limit=12):
 
 
 def _pc_slice(store, t0, t1):
-    p = store.q("SELECT COUNT(*), AVG(cpu_load), MAX(cpu_temp), AVG(gpu_load), MAX(gpu_hot), AVG(ram_pct), AVG(wall_w), MAX(wall_w), "
-                "AVG(ssd_w), MAX(ssd_temp) FROM pc WHERE ts>=? AND ts<?", (int(t0), int(t1)))[0]
+    p = store.q(f"SELECT COUNT(*), {_avg('cpu_load')}, MAX(cpu_temp), {_avg('gpu_load')}, MAX(gpu_hot), {_avg('ram_pct')}, "
+                f"{_avg('wall_w')}, MAX(wall_w), {_avg('ssd_w')}, MAX(ssd_temp) FROM "
+                + _both("pc", "pc_min", 6, "cpu_load, cpu_temp, gpu_load, gpu_hot, ram_pct, wall_w, ssd_w, ssd_temp"), (int(t0), int(t1)) * 2)[0]
     if not p[0]:
         return None
     return {"cpu_load": _r(p[1], 0), "cpu_temp_max": _r(p[2]), "gpu_load": _r(p[3], 0), "gpu_hot_max": _r(p[4]),
@@ -105,7 +123,9 @@ def _pc_slice(store, t0, t1):
 
 
 def _net_slice(store, t0, t1):
-    g = store.q("SELECT AVG(rtt), MAX(rtt), SUM(rtt IS NULL)*100.0/COUNT(*), COUNT(*) FROM ping WHERE ts>=? AND ts<? AND target='1.1.1.1'", (t0, t1))[0]
+    g = store.q("SELECT SUM(avg * (n - lost)) / SUM(n - lost), MAX(max), SUM(lost) * 100.0 / SUM(n), SUM(n) FROM ("
+                "SELECT 1 AS n, rtt IS NULL AS lost, rtt AS avg, rtt AS max FROM ping WHERE ts>=? AND ts<? AND target='1.1.1.1' UNION ALL "
+                "SELECT n, lost, avg, max FROM ping_min WHERE ts>=? AND ts<? AND target='1.1.1.1')", (t0, t1) * 2)[0]
     if not g[3]:
         return None
     sp = [x[0] for x in store.q("SELECT down FROM speed WHERE ts>=? AND ts<? AND err IS NULL", (t0, t1))]
@@ -115,15 +135,14 @@ def _net_slice(store, t0, t1):
 
 
 def _sound_slice(store, t0, t1):
-    a = store.q("SELECT AVG(low), AVG(mid), AVG(high), MAX(mid_peak), MAX(high_peak) FROM audio WHERE ts>=? AND ts<?", (int(t0), int(t1)))[0]
+    a = store.q(f"SELECT {_avg('low')}, {_avg('mid')}, {_avg('high')}, MAX(mid_peak), MAX(high_peak) FROM "
+                + _both("audio", "audio_min", 60, "low, mid, high, mid_peak, high_peak"), (int(t0), int(t1)) * 2)[0]
     return None if a[0] is None else {"low": _r(a[0]), "mid": _r(a[1]), "high": _r(a[2]), "mid_peak": _r(a[3]), "high_peak": _r(a[4])}
 
 
 def _energy(store, t0, t1):
-    import pcmon
     kwh, peak, secs = pcmon._kwh(store, t0, t1)
-    tariff = float(store.setting("tariff_rp", "1352"))
-    return {"kwh": _r(kwh, 3), "rp": round(kwh * tariff), "peak_w": _r(peak, 0), "logged_h": _r(secs / 3600)}
+    return {"kwh": _r(kwh, 3), "rp": round(kwh * pcmon.cfg(store, "tariff_rp")), "peak_w": _r(peak, 0), "logged_h": _r(secs / 3600)}
 
 
 def _counts(evs):
@@ -135,17 +154,17 @@ def _human_times(evs):
 
 
 def _outages(store, t0, t1):
-    """Runs of >=30 s with every ping to 1.1.1.1 lost."""
-    rows = store.q("SELECT ts, rtt FROM ping WHERE ts>=? AND ts<? AND target='1.1.1.1' ORDER BY ts", (t0, t1))
-    out, start, last = [], None, None
-    for ts, rtt in rows:
-        if rtt is None:
-            start = start or ts; last = ts
-        elif start:
-            if last - start >= 30:
-                out.append({"from": _hm(start), "min": _r((last - start) / 60)})
-            start = None
-    return out[:10]
+    """Runs of >=30 s with every ping to 1.1.1.1 lost, one that is still going on included."""
+    rows = store.q("SELECT ts, ts AS until, rtt IS NULL FROM ping WHERE ts>=? AND ts<? AND target='1.1.1.1' UNION ALL "
+                   "SELECT ts, ts + 60, lost = n FROM ping_min WHERE ts>=? AND ts<? AND target='1.1.1.1' ORDER BY ts", (t0, t1) * 2)
+    runs, up = [], True
+    for ts, until, lost in rows:
+        if lost and up:
+            runs.append([ts, until])
+        elif lost:
+            runs[-1][1] = until
+        up = not lost
+    return [{"from": _hm(a), "min": _r((b - a) / 60)} for a, b in runs if b - a >= 30]
 
 
 def _echo_change(store, t0, t1):
@@ -172,7 +191,7 @@ def day_digest(store, day):
         a, b = t0 + h * 3600, t0 + (h + 1) * 3600
         if a >= t1:
             break
-        logged = store.q("SELECT COUNT(*) FROM samples WHERE ts>=? AND ts<?", (int(a), int(b)))[0][0]
+        logged = _logged(store, a, b)
         if not logged:
             continue
         he = [x for x in evs if a <= x[0] < b]
@@ -191,7 +210,7 @@ def day_digest(store, day):
         "human_sessions": [{"from": _hm(s), "to": _hm(e), "min": _r((e - s) / 60)} for s, e in sess][:20],
         "first_human": _hm(sess[0][0]) if sess else None, "last_human": _hm(sess[-1][1]) if sess else None,
         "energy": _energy(store, t0, t1), "pc_day": _pc_slice(store, t0, t1), "net_day": _net_slice(store, t0, t1),
-        "outages": _outages(store, t0, t1), "echo": _echo_change(store, t0, t1),
+        "outages": _outages(store, t0, t1)[:10], "echo": _echo_change(store, t0, t1),
         "presence_changes": [{"t": _hm(t), "state": s} for t, s in store.q("SELECT ts, state FROM presence WHERE ts>=? AND ts<?", (t0, t1))][:20],
         "alerts": [{"t": _hm(t), "title": ti} for t, ti in store.q("SELECT ts, title FROM alerts WHERE ts>=? AND ts<?", (t0, t1))][:15],
         "weather": _weather(store, t0, t1),
@@ -209,7 +228,8 @@ def _weather(store, t0, t1):
 
 def _day_row(store, t0):
     t1 = min(t0 + 86400, time.time())
-    if not store.q("SELECT 1 FROM samples WHERE ts>=? AND ts<? LIMIT 1", (int(t0), int(t1))):
+    logged = _logged(store, t0, t1)
+    if not logged:
         return None
     evs = _events(store, t0, t1)
     c = _counts(evs)
@@ -217,7 +237,6 @@ def _day_row(store, t0):
     night = sum(1 for x in evs if x[3] in HUMAN | {"insect", "unexplained"} and time.localtime(x[0]).tm_hour < 5)
     pc, net = _pc_slice(store, t0, t1) or {}, _net_slice(store, t0, t1) or {}
     snd = _sound_slice(store, t0, t1) or {}
-    logged = store.q("SELECT COUNT(*) FROM samples WHERE ts>=? AND ts<?", (int(t0), int(t1)))[0][0]
     home = store.q("SELECT state FROM presence WHERE ts<? ORDER BY ts DESC LIMIT 1", (t1,))
     return {"date": time.strftime("%Y-%m-%d %a", time.localtime(t0 + 43200)), "coverage_pct": round(logged / 864),
             "human": sum(v for k, v in c.items() if k in HUMAN), "causes": c, "night_events": night,
@@ -256,8 +275,8 @@ def month_digest(store, month):
 def _month_row(store, y, m):
     t0 = time.mktime((y, m, 1, 0, 0, 0, 0, 0, -1))
     t1 = min(time.mktime((y + (m == 12), m % 12 + 1, 1, 0, 0, 0, 0, 0, -1)), time.time())
-    logged = store.q("SELECT COUNT(*) FROM samples WHERE ts>=? AND ts<?", (int(t0), int(t1)))[0][0]
-    if not logged and not _has_min(store, t0, t1):
+    logged = _logged(store, t0, t1)
+    if not logged:
         return None
     evs = _events(store, t0, t1)
     c = _counts(evs)
@@ -268,21 +287,9 @@ def _month_row(store, y, m):
             "loss_pct": net.get("loss_pct"), "down_mbps": net.get("down_mbps_median")}
 
 
-def _has_min(store, t0, t1):
-    try:
-        return bool(store.q("SELECT 1 FROM samples_min WHERE ts>=? AND ts<? LIMIT 1", (int(t0), int(t1))))
-    except Exception:
-        return False
-
-
 def all_digest(store):
-    first = store.q("SELECT MIN(ts) FROM samples")[0][0] or time.time()
-    try:
-        fm = store.q("SELECT MIN(ts) FROM samples_min")[0][0]
-        first = min(first, fm or first)
-    except Exception:
-        pass
     now = time.time()
+    first = store.q("SELECT COALESCE((SELECT MIN(ts) FROM samples_min), (SELECT MIN(ts) FROM samples))")[0][0] or now
     lt = time.localtime(first)
     months, y, m = [], lt.tm_year, lt.tm_mon
     while (y, m) <= time.localtime(now)[:2]:
@@ -308,7 +315,7 @@ def all_digest(store):
         t = _day0(t + 86400 + 3600)
     rec = lambda key, rev=True: max(((d[key], d["date"]) for d in days if d.get(key) is not None), default=None) if rev \
         else min(((d[key], d["date"]) for d in days if d.get(key) is not None), default=None)
-    pc = store.q("SELECT MAX(cpu_temp), MAX(gpu_hot), MAX(wall_w), MAX(ssd_temp) FROM pc")[0]
+    pc = _pc_slice(store, first, now) or {}
     sp = store.q("SELECT MIN(down), MAX(down), COUNT(*) FROM speed WHERE err IS NULL")[0]
     return {
         "scope": "all", "since": time.strftime("%Y-%m-%d %H:%M", time.localtime(first)), "days_covered": _r((now - first) / 86400),
@@ -316,8 +323,8 @@ def all_digest(store):
         "rhythm_by_hour": {k: v for k, v in rhythm.items() if sum(v) >= 5},
         "human_by_weekday_mon_to_sun": wd.get("human"),
         "records": {"busiest_human_day": rec("human"), "most_night_events": rec("night_events"), "costliest_day_rp": rec("rp"),
-                    "longest_outage_min": rec("outage_min"), "hottest_cpu_c": _r(pc[0]), "hottest_gpu_hotspot_c": _r(pc[1]),
-                    "max_wall_w": _r(pc[2], 0), "slowest_download_mbps": _r(sp[0], 0), "fastest_download_mbps": _r(sp[1], 0),
+                    "longest_outage_min": rec("outage_min"), "hottest_cpu_c": pc.get("cpu_temp_max"), "hottest_gpu_hotspot_c": pc.get("gpu_hot_max"),
+                    "max_wall_w": pc.get("wall_w_max"), "slowest_download_mbps": _r(sp[0], 0), "fastest_download_mbps": _r(sp[1], 0),
                     "speed_tests": sp[2]},
         "days": [{k: d[k] for k in ("date", "coverage_pct", "human", "night_events", "first_human", "last_human", "rp", "outage_min")} for d in days][-45:],
         "artifacts_caught": dict(store.q("SELECT artifact, COUNT(*) FROM events WHERE artifact IS NOT NULL GROUP BY artifact")),
@@ -328,7 +335,7 @@ def all_digest(store):
 
 
 # ---------------------------------------------------------------- the note
-SYSTEM = """You are the analyst of "Uranium", an always-on home PC in Indonesia, that watches itself and the room around its desk.
+SYSTEM = """You are the analyst of "Uranium", an always-on home PC in Indonesia that watches itself and the room around its desk.
 You get one JSON digest for a DAY (hour by hour), a MONTH (day by day) or ALL TIME (month by month). Python already did the counting.
 Write a deep, specific diagnostic note. The owner explicitly does NOT want generic notes: read every slice, compare it with its
 usual/neighbour, and say what the numbers reveal about this room and this PC.
@@ -344,7 +351,7 @@ How the sensors work, so your reasoning is physically right:
 - Room sound: loudness only (dBFS; low 60-300 Hz fans/traffic, mid 300-3000 Hz voices/TV, high 3-10 kHz hiss/clatter). Nothing recorded.
 - Echo: a 22-23.5 kHz chirp measures distances of surfaces; "changed" means a surface at that distance appeared/disappeared (door, furniture).
 - PC: LibreHardwareMonitor sensors; wall_w and rp are ESTIMATES from CPU+GPU package power, PLN 900 VA tariff.
-- Network: ping to 1.1.1.1 every 5 s, Cloudflare speed test every 10 min. Phone presence via Tailscale (home/away/unknown).
+- Network: ping to 1.1.1.1 every 5 s, Cloudflare speed tests. Phone presence via Tailscale (home/away/unknown).
 
 What a great note does:
 - Tells the story of the room: its rhythm (when people are there, first/last activity, sessions), what non-human things move it
@@ -383,22 +390,21 @@ SCHEMA = {
 }
 
 
-def digest(store, scope, key=None):
-    if scope == "day":
-        return day_digest(store, key or time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400)))
-    if scope == "month":
-        return month_digest(store, key or time.strftime("%Y-%m"))
-    return all_digest(store)
-
-
 def write_note(store, scope, key=None):
-    d = digest(store, scope, key)
-    label = {"day": f"day:{d.get('day')}", "month": f"month:{d.get('month')}", "all": f"all:{time.strftime('%Y-%m-%d')}"}[scope]
-    if scope == "day" and not d["hours"]:
-        return {"skipped": "nothing logged that day"}
+    """Write and save one note, which costs money. `key` is its day or month; without one it is the month so far."""
     k = analysis.api_key()
     if not k:
-        return {"skipped": "no API key: put ANTHROPIC_API_KEY=... in desk-sonar/.env"}
+        return {"skipped": analysis.NO_KEY}
+    if scope == "day":
+        d = day_digest(store, key)
+        if not d["hours"]:
+            return {"skipped": "nothing logged that day"}
+    elif scope == "month":
+        key = key or time.strftime("%Y-%m")
+        d = month_digest(store, key)
+    else:
+        key = time.strftime("%Y-%m-%d")
+        d = all_digest(store)
     import anthropic
     client = anthropic.Anthropic(api_key=k, timeout=180, max_retries=2)
     resp = client.messages.create(
@@ -417,36 +423,48 @@ def write_note(store, scope, key=None):
             body = {"headline": "(catatan kepotong)", "summary": "", "error": resp.stop_reason}
     tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
     cost = tin * analysis.PRICE_IN / 1e6 + tout * analysis.PRICE_OUT / 1e6
-    body["_meta"] = {"scope": scope, "key": label.split(":", 1)[1], "input_tokens": tin, "output_tokens": tout,
+    body["_meta"] = {"scope": scope, "key": key, "input_tokens": tin, "output_tokens": tout,
                      "cost_idr": round(cost * analysis.IDR_PER_USD, 1),
                      "causes": {c["cause"]: c["n"] for c in d.get("causes", [])}}
-    store.q("INSERT OR REPLACE INTO reports VALUES (?,?,?,?,?,?,?)", (label, time.time(), resp.model, tin, tout, cost, json.dumps(body, ensure_ascii=False)))
+    store.q("INSERT OR REPLACE INTO reports VALUES (?,?,?,?,?,?,?)", (f"{scope}:{key}", time.time(), resp.model, tin, tout, cost, json.dumps(body, ensure_ascii=False)))
     return body
 
 
+def due(store, now):
+    """The notes to write now. After 06:00: yesterday's, unless it has one or nothing was logged; the month so far (on the
+    1st: the month that just ended) once a day; everything once a week, on Monday."""
+    lt = time.localtime(now)
+    if lt.tm_hour < 6:
+        return []
+    day0 = _day0(now)
+    today, yesterday = time.strftime("%Y-%m-%d", lt), time.strftime("%Y-%m-%d", time.localtime(day0 - 43200))
+    month, jobs = yesterday[:7], []
+    if _logged(store, day0 - 86400, day0) and not store.q("SELECT 1 FROM reports WHERE day=?", (f"day:{yesterday}",)):
+        jobs.append(("day", yesterday))
+    if not store.q("SELECT 1 FROM reports WHERE day=? AND created>?", (f"month:{month}", now - 20 * 3600)):
+        jobs.append(("month", month))
+    last = store.q("SELECT day, created FROM reports WHERE day LIKE 'all:%' ORDER BY created DESC LIMIT 1")
+    if not last or now - last[0][1] > 6.5 * 86400 or (lt.tm_wday == 0 and last[0][0] != f"all:{today}"):
+        jobs.append(("all", today))
+    return jobs
+
+
+def write_due(store, now):
+    """One that fails is tried again in 15 minutes and does not hold up the others."""
+    if not analysis.api_key():
+        return
+    for scope, key in due(store, now):
+        try:
+            m = write_note(store, scope, key).get("_meta", {})
+            store.health("info", f"{scope} note {key}: {m.get('input_tokens')} in / {m.get('output_tokens')} out tokens, ~Rp{m.get('cost_idr')}")
+        except Exception as e:
+            store.health("error", f"{scope} note failed: {e!r}")
+
+
 def scheduler(store):
-    """After 06:00: yesterday's day note; the month-to-date note once a day; the all-time note once a week (Monday)."""
     while True:
         try:
-            lt = time.localtime()
-            if lt.tm_hour >= 6:
-                yday = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400))
-                today = time.strftime("%Y-%m-%d")
-                jobs = []
-                if not store.q("SELECT 1 FROM reports WHERE day=?", (f"day:{yday}",)):
-                    jobs.append(("day", yday))
-                mkey = time.strftime("%Y-%m", time.localtime(time.time() - 86400)) if lt.tm_mday == 1 else time.strftime("%Y-%m")
-                last_m = store.q("SELECT MAX(created) FROM reports WHERE day=?", (f"month:{mkey}",))[0][0] or 0
-                if time.time() - last_m > 20 * 3600:
-                    jobs.append(("month", mkey))
-                last_a = store.q("SELECT MAX(created) FROM reports WHERE day LIKE 'all:%'")[0][0] or 0
-                if time.time() - last_a > 6.5 * 86400 or (lt.tm_wday == 0 and today not in (store.q("SELECT day FROM reports WHERE day LIKE 'all:%' ORDER BY created DESC LIMIT 1") or [[""]])[0][0]):
-                    jobs.append(("all", None))
-                for scope, key in jobs:
-                    r = write_note(store, scope, key)
-                    m = r.get("_meta", {})
-                    store.health("info", f"{scope} note {key or ''}: " + (r["skipped"] if "skipped" in r else
-                                 f"{m.get('input_tokens')} in / {m.get('output_tokens')} out tokens, ~Rp{m.get('cost_idr')}"))
+            write_due(store, time.time())
         except Exception as e:
             store.health("error", f"notes failed: {e!r}")
         time.sleep(900)

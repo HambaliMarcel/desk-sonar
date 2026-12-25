@@ -9,7 +9,7 @@ Cost control:
     with a heartbeat call at most every 3 h so the feed never goes silent for long;
   * one compact JSON digest (~2-4K tokens), thinking off, effort low, short structured output;
   * the instructions are cached for an hour (cache reads are 0.1x);
-  * a daily cap in rupiah (setting `pulse_cap_idr`, default 1500) after which windows are skipped.
+  * a daily cap in rupiah (setting `pulse_cap_idr`, default 1500); once it is reached no note is written, also not by hand.
 Measured cost is stored per call in the `pulses` table.
 """
 import json
@@ -18,6 +18,7 @@ import time
 
 import analysis
 import echo
+import pcmon
 
 WINDOW_S = 600
 HEARTBEAT_S = 3 * 3600
@@ -37,7 +38,7 @@ def _t(ts):
     return time.strftime("%H:%M", time.localtime(ts))
 
 
-SYSTEM = """You are the live voice of "Uranium", an always-on home PC in Indonesia, that watches itself and the room around it.
+SYSTEM = """You are the live voice of "Uranium", an always-on home PC in Indonesia that watches itself and the room around it.
 Every 10 minutes you get one JSON digest of what was logged in that window, each number next to what is usual for this hour
 over the last 7 days ("usual"), plus today's totals and your own last few notes. Write one short live note.
 
@@ -53,7 +54,7 @@ Sensors, so you read them right:
   was moved, a door opened or closed, or someone is standing there.
 - room_sound: loudness in dB re full scale (low 60-300 Hz = fans, traffic, bass; mid 300-3000 Hz = voices, TV; high 3-10 kHz =
   hiss, clatter).
-- speech: what was said near the desk mic, transcribed locally (Whisper small, Indonesian; no audio is kept). Lines can be
+- speech: what was said near the desk mic, transcribed locally (Whisper large-v3-turbo, Indonesian; no audio is kept). Lines can be
   misheard, cut mid-word, or come from a TV/video; voices are not identified, so don't name speakers. Use it as context (people
   talking, a call, a video playing, someone asking about something), quote at most a few words, and never invent what was said.
 - sounds_heard: YAMNet labels (AudioSet classes) for what the mic heard, seconds and confidence, kind = person / animal / household /
@@ -61,7 +62,7 @@ Sensors, so you read them right:
   times match (footsteps with person-room motion, a cat meow with pet-or-small); a label is what a sound resembles, not proof.
 - pc: LibreHardwareMonitor sensors (temps in C, loads in %, fans in RPM, volts, SSD writes in MB/s). wall_w is ESTIMATED from CPU+GPU
   package power plus overhead, not metered; cost uses the PLN 900 VA tariff.
-- network: ping to the router and 1.1.1.1 every 5 s, Cloudflare speed test every 10 min (the line is unlimited).
+- network: ping to the router and 1.1.1.1 every 5 s, Cloudflare speed tests (the line is unlimited).
 - presence: the owner's iPhone over Tailscale: home (on the home Wi-Fi), away, or unknown. Motion while away is someone or something else.
 - outside: weather, air quality (US AQI), BMKG earthquakes with distance from home.
 - health: raw service log lines. Audio dropouts under heavy CPU load can fake sonar motion; those are already filtered out as artifacts.
@@ -144,35 +145,28 @@ class Pulse(threading.Thread):
             if not force and not self.on():
                 self.status = {"state": "off", "t": time.time()}
                 return self.status
+            if not analysis.api_key():
+                return self._skip(analysis.NO_KEY)
+            spent = self.spent_today()[1]
+            if spent >= self.cap():
+                return self._skip(f"daily cap reached (Rp{spent:.0f} of Rp{self.cap():.0f})")
             d = self.digest(t0, t1)
             why = self.novelty(d)
             last = self.store.q("SELECT MAX(ts) FROM pulses")[0][0] or 0
             if not why and time.time() - last >= HEARTBEAT_S and d["sonar"]["logged_min"] > 1:
                 why = ["heartbeat (3 h without a note)"]
-            n, spent = self.spent_today()
             if not force and not why:
-                self.status = {"state": "skipped", "t": time.time(), "why": "quiet: nothing changed"}
-                self._count_skip()
                 self.last_digest = d
-                return self.status
-            if not force and spent >= self.cap():
-                self.status = {"state": "skipped", "t": time.time(), "why": f"daily cap reached (Rp{spent:.0f} of Rp{self.cap():.0f})"}
-                self._count_skip()
-                return self.status
+                return self._skip("quiet: nothing changed")
             d["why_now"] = why or ["asked from the dashboard"]
             body = self.call(d, t0, t1, why or ["manual"])
             self.last_digest = d
             self.status = {"state": "ok", "t": time.time()}
             return body
 
-    def _count_skip(self):
-        day = time.strftime("%Y-%m-%d")
-        k, v = self.store.setting("pulse_skips", f"{day}:0").split(":")
-        self.store.set_setting("pulse_skips", f"{day}:{int(v) + 1 if k == day else 1}")
-
-    def skips_today(self):
-        k, v = self.store.setting("pulse_skips", "x:0").split(":")
-        return int(v) if k == time.strftime("%Y-%m-%d") else 0
+    def _skip(self, why):
+        self.status = {"state": "skipped", "t": time.time(), "why": why}
+        return {"skipped": why}
 
     # what changed ----------------------------------------------------------
     def novelty(self, d):
@@ -257,7 +251,7 @@ class Pulse(threading.Thread):
         sm = q("SELECT COUNT(*), SUM(motion), AVG(carrier_db), AVG(score), MAX(score) FROM samples WHERE ts>=? AND ts<?", (int(t0), int(t1)))[0]
         evs = q("SELECT start,end,max_speed,approach_s,recede_s,gesture,range_m,kind,kind_conf,kind_why FROM events "
                 "WHERE start>=? AND start<? AND sim=0 AND artifact IS NULL ORDER BY start", (t0, t1))
-        allst = [e[0] for e in q("SELECT start FROM events WHERE start>=? AND start<? AND sim=0 AND artifact IS NULL", (t0 - 1800, t1))]
+        allst = [e[0] for e in q("SELECT start FROM events WHERE start>=? AND start<? AND sim=0 AND artifact IS NULL ORDER BY start", (t0 - 1800, t1))]
         events = []
         for s, e, v, a, r, g, rm, kd, kc, kw in evs[:12]:
             c = analysis.classify((s, e, 0, v, a, r), allst)
@@ -274,10 +268,7 @@ class Pulse(threading.Thread):
         d["room_sound"] = {"low": _r(a[0]), "mid": _r(a[1]), "high": _r(a[2]), "mid_peak": _r(a[3]), "high_peak": _r(a[4])}
 
         # speech (text only); capped so a long conversation can't blow up the note's cost
-        try:
-            sp = q("SELECT ts, dur, text FROM speech WHERE ts>=? AND ts<? ORDER BY ts", (t0, t1))
-        except Exception:
-            sp = []
+        sp = q("SELECT ts, dur, text FROM speech WHERE ts>=? AND ts<? ORDER BY ts", (t0, t1))
         if sp:
             lines, used = [], 0
             for ts_, du, tx in sp:
@@ -285,11 +276,8 @@ class Pulse(threading.Thread):
                     break
                 lines.append({"t": time.strftime("%H:%M:%S", time.localtime(ts_)), "text": tx}); used += len(tx)
             d["speech"] = {"talk_s": _r(sum(x[1] for x in sp), 0), "lines_total": len(sp), "lines": lines}
-        try:
-            snd = q("SELECT label, grp, SUM(MIN(end, ?) - MAX(ts, ?)), MAX(score), MIN(ts) FROM sounds WHERE ts<? AND end>? "
-                    "GROUP BY label ORDER BY 3 DESC LIMIT 12", (t1, t0, t1, t0))
-        except Exception:
-            snd = []
+        snd = q("SELECT label, grp, SUM(MIN(end, ?) - MAX(ts, ?)), MAX(score), MIN(ts) FROM sounds WHERE ts<? AND end>? "
+                "GROUP BY label ORDER BY 3 DESC LIMIT 12", (t1, t0, t1, t0))
         if snd:
             d["sounds_heard"] = [{"label": l, "kind": g, "s": _r(s, 0), "sure": _r(sc, 2), "first": _t(f) if f >= t0 else "before"}
                                  for l, g, s, sc, f in snd if (s or 0) > 0]
@@ -319,10 +307,9 @@ class Pulse(threading.Thread):
               "MAX(gpu_hot), AVG(ram_pct), MAX(ram_pct), AVG(wall_w), MAX(wall_w), AVG(ssd_w), MAX(ssd_temp), AVG(cpu_fan), AVG(gpu_fan), "
               "MIN(vcore), MAX(vcore), MIN(v33), MAX(v33), AVG(net_rx), AVG(net_tx), AVG(mobo_temp) FROM pc WHERE ts>=? AND ts<?",
               (int(t0), int(t1)))[0]
+        tariff = pcmon.cfg(self.store, "tariff_rp")
         if p[0]:
-            import pcmon
             kwh, _, _ = pcmon._kwh(self.store, t0, t1)
-            tariff = float(self.store.setting("tariff_rp", "1352"))
             procs = q("SELECT name, AVG(cpu), MAX(cpu), AVG(mb) FROM procs WHERE ts>=? AND ts<? GROUP BY name ORDER BY SUM(cpu) DESC LIMIT 5",
                       (int(t0), int(t1)))
             d["pc"] = {
@@ -335,17 +322,12 @@ class Pulse(threading.Thread):
                 "top_programs": [{"name": n, "cpu_avg": _r(a, 1), "cpu_max": _r(m, 0), "mb": _r(mb, 0)} for n, a, m, mb in procs],
                 "energy_rp": round(kwh * tariff, 1)}
         day0 = time.mktime(lt[:3] + (0, 0, 0, 0, 0, -1))
-        try:
-            import pcmon
-            kwh_day, _, secs_day = pcmon._kwh(self.store, day0, t1)
-            tariff = float(self.store.setting("tariff_rp", "1352"))
-            d["today"] = {"energy_rp": round(kwh_day * tariff), "kwh": _r(kwh_day, 3),
-                          "if_every_day_rp_per_month": round(kwh_day * tariff / max(secs_day, 1) * 86400 * 30) if secs_day > 3600 else None}
-        except Exception:
-            d["today"] = {}
-        ts = q("SELECT COUNT(*), SUM(motion) FROM samples WHERE ts>=? AND ts<?", (int(day0), int(t1)))[0]
-        d["today"].update({"motion_min": _r((ts[1] or 0) / 60), "events": q(
-            "SELECT COUNT(*) FROM events WHERE start>=? AND sim=0 AND artifact IS NULL", (day0,))[0][0]})
+        kwh_day, _, secs_day = pcmon._kwh(self.store, day0, t1)
+        moving = q("SELECT SUM(motion) FROM samples WHERE ts>=? AND ts<?", (int(day0), int(t1)))[0][0] or 0
+        d["today"] = {"energy_rp": round(kwh_day * tariff), "kwh": _r(kwh_day, 3),
+                      "if_every_day_rp_per_month": round(kwh_day * tariff / secs_day * 86400 * 30) if secs_day > 3600 else None,
+                      "motion_min": _r(moving / 60),
+                      "events": q("SELECT COUNT(*) FROM events WHERE start>=? AND sim=0 AND artifact IS NULL", (day0,))[0][0]}
 
         # network
         net = {}
@@ -377,7 +359,7 @@ class Pulse(threading.Thread):
         aq = q("SELECT aqi, pm25 FROM airq ORDER BY ts DESC LIMIT 1")
         if aq:
             out["aqi_us"], out["pm25"] = _r(aq[0][0], 0), _r(aq[0][1])
-        out["quakes"] = [{"mag": m, "km_from_home": _r(k, 0), "felt": f or None, "place": pl[:60]}
+        out["quakes"] = [{"mag": m, "km_from_home": _r(k, 0), "felt": f or None, "place": (pl or "")[:60]}
                          for m, k, f, pl in q("SELECT mag, km_home, felt, place FROM quakes WHERE ts>=? AND ts<? AND (km_home<400 OR mag>=6)", (t0, t1))]
         d["outside"] = out
 
@@ -393,11 +375,8 @@ class Pulse(threading.Thread):
 
     # the call ----------------------------------------------------------------
     def call(self, d, t0, t1, why):
-        key = analysis.api_key()
-        if not key:
-            raise RuntimeError("no API key")
         import anthropic
-        client = anthropic.Anthropic(api_key=key, timeout=60, max_retries=2)
+        client = anthropic.Anthropic(api_key=analysis.api_key(), timeout=60, max_retries=2)
         resp = client.messages.create(
             model=analysis.MODEL,
             max_tokens=MAX_OUTPUT,
@@ -430,7 +409,7 @@ class Pulse(threading.Thread):
         rows = self.store.q("SELECT ts, body FROM pulses WHERE ts<? ORDER BY ts DESC LIMIT ?", (before or time.time() + 1, limit))
         n, spent = self.spent_today()
         allc = self.store.q("SELECT COUNT(*), COALESCE(SUM(cost_usd),0) FROM pulses")[0]
-        return {"on": self.on(), "cap_idr": self.cap(), "today": {"calls": n, "spent_idr": round(spent, 1), "skipped": self.skips_today()},
+        return {"on": self.on(), "cap_idr": self.cap(), "today": {"calls": n, "spent_idr": round(spent, 1)},
                 "all_time": {"calls": allc[0], "spent_idr": round(allc[1] * analysis.IDR_PER_USD)},
-                "status": self.status, "window_min": WINDOW_S // 60,
+                "status": self.status,
                 "notes": [dict(json.loads(b), ts=t) for t, b in rows]}
