@@ -2,3 +2,5 @@ __pycache__/
 status.json
 data/
 .env
+selftest.json
+selftest.png
