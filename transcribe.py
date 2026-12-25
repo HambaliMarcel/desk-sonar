@@ -1,18 +1,20 @@
 """What the room sounds like -> labels and text, locally. The audio itself is never written anywhere.
 
-The sonar mic (48 kHz) is resampled to 16 kHz in memory and handed to a child process in 20 s chunks over a
-pipe. The child runs YAMNet (AudioSet's 521 sound classes) on every chunk, which also finds the stretches
-with speech; only those go to Whisper (large-v3-turbo on the GPU through the shared whisper.cpp server). Only labels (`sounds`) and text (`speech`) are stored, a few KB a day;
-motion events are re-diagnosed with the labels, and the pulse notes read both. The owner asked for this (2026-11-01): transcripts may go to the AI
-notes, but no audio files and no growing disk use.
+The sonar mic (48 kHz) is resampled to 16 kHz in memory and handed to a child process in windows of 10 minutes over
+a pipe. The child runs YAMNet (AudioSet's 521 sound classes) on every window, which also finds the stretches with
+speech; only those go to Whisper (large-v3-turbo on the GPU through the shared whisper.cpp server). Only labels
+(`sounds`) and text (`speech`) are stored, a few KB a day; motion events are diagnosed again with the labels, and the
+pulse notes read both. The owner asked for this (2026-11-01): transcripts may go to the AI notes, but no audio files
+and no growing disk use.
 
 Run as `python transcribe.py --worker` only from Ears; it reads chunks on stdin and prints JSON lines.
 """
 import json, os, re, struct, subprocess, sys, threading, time
 from collections import deque
-from pathlib import Path
 
 import numpy as np
+
+from child import Child
 
 ASR_SR = 16000
 # Windows of 10 minutes, so Whisper and the AI see whole conversations (the owner's ask, 2026-11-01). If people are
@@ -21,44 +23,43 @@ ASR_SR = 16000
 CHUNK_S = 600
 MAX_CARRY_S = 300
 MAX_BUF_S = 2400             # if the child stalls, keep at most 40 min of audio waiting, oldest dropped first
-GPU_PORT = 8790   # shared with the KMS STT gateway (single whisper-server); not spawned from here
+GPU_PORT = 8790   # one whisper server for the whole PC, shared with live dictation; not started from here
 SPEECHY = ("speech", "conversation", "narration", "babbling", "whispering", "shout", "yell", "singing")
 SPEECH_MIN = 0.2             # YAMNet speech score that sends a stretch of audio to Whisper
 PIECE_S = 20                 # longest audio in one whisper request (~1.5 s of work on the shared server)
 TALK_GAP_S = 8               # pauses shorter than this are still the same conversation
 LANG = "id"                  # Indonesian with English mixed in; auto-detect picked English for Indonesian speech
 YAMNET = ("zeropointnine/yamnet-onnx", "yamnet.onnx", "yamnet_class_map.csv")   # Google YAMNet, AudioSet 521 classes, 16 MB
+YAMNET_REVISION = "ac2ca3bd45d12ec1f19f1144205ea529b4e9dedf"      # these exact files, whatever is uploaded there later
 YAM_HOP, YAM_WIN = 0.48, 0.96                  # YAMNet frame step and window, seconds
 FRAME_MIN, ROW_MIN = 0.25, 0.35                # score for a frame to count / for a label to be logged at all
-# coarse groups by AudioSet display name; first match wins, anything else is "other"
+# coarse groups by whole words in the AudioSet display name; first match wins, anything else is "other"
 GROUPS = (
-    ("animal", ("animal", "dog", "bark", "howl", "growl", "cat", "meow", "purr", "hiss", "caterwaul", "bird", "chirp", "tweet",
-                "crow", "rooster", "chicken", "pigeon", "owl", "squawk", "insect", "mosquito", "fly, housefly", "cricket",
+    ("animal", ("animal", "dog", "bark", "howl", "growling", "cat", "meow", "purr", "hiss", "caterwaul", "bird", "chirp", "tweet",
+                "crow", "crowing", "fowl", "rooster", "chicken", "pigeon", "owl", "squawk", "insect", "mosquito", "fly, housefly", "cricket",
                 "bee, wasp", "buzz", "frog", "croak", "rodent", "mouse", "livestock", "goat", "cattle")),
-    ("person", ("speech", "conversation", "narration", "babbling", "laughter", "giggle", "chuckle", "baby", "crying", "sigh",
+    ("media", ("music", "television", "radio", "song", "musical", "instrument", "guitar", "drum", "piano", "video game", "sound effect")),
+    ("person", ("speech", "conversation", "narration", "babbling", "laughter", "laugh", "giggle", "chuckle", "baby", "crying", "sigh",
                 "cough", "sneeze", "sniff", "breathing", "snoring", "gasp", "footsteps", "walk", "run", "clapping",
-                "whistling", "humming", "singing", "shout", "yell", "scream", "whispering", "chewing", "burping", "hiccup",
+                "whistling", "humming", "singing", "shout", "shouting", "yell", "screaming", "bellow", "crowd", "whispering", "chewing", "burping", "hiccup",
                 "finger snapping", "children", "child", "groan", "grunt")),
-    ("household", ("door", "knock", "slam", "keys", "typing", "keyboard", "drawer", "cupboard", "dishes", "cutlery", "glass",
+    ("household", ("door", "doorbell", "knock", "slam", "keys", "typing", "keyboard", "drawer", "cupboard", "dishes", "cutlery", "glass",
                    "chink", "water tap", "sink", "toilet", "zipper", "packing", "paper", "rustle", "scissors", "writing",
                    "microwave", "blender", "frying", "chopping", "squeak", "creak", "tap", "thump", "bang", "clatter",
-                   "shuffle", "slap", "smash", "wood", "plastic", "mouse click", "click", "tick-tock")),
-    ("machine", ("fan", "air conditioning", "engine", "vehicle", "car", "motorcycle", "truck", "bus", "train", "aircraft",
-                 "helicopter", "alarm", "beep", "bell", "siren", "ringtone", "telephone", "buzzer", "clock", "printer",
-                 "vacuum", "hair dryer", "drill", "hammer", "sawing", "power tool", "hum", "horn", "motor", "mechanisms")),
-    ("media", ("music", "television", "radio", "song", "musical", "guitar", "drum", "piano", "video game", "sound effect")),
-    ("weather", ("rain", "thunder", "wind", "water", "stream", "ocean")),
+                   "shuffle", "shuffling", "slap", "smash", "crunch", "wood", "plastic", "click", "clicking", "clickety-clack", "tick-tock")),
+    ("machine", ("fan", "air conditioning", "engine", "vehicle", "car", "motorcycle", "truck", "bus", "train", "motorboat", "aircraft",
+                 "helicopter", "alarm", "beep", "bell", "siren", "ringtone", "telephone", "busy signal", "buzzer", "clock", "printer",
+                 "vacuum", "hair dryer", "drill", "hammer", "jackhammer", "sawing", "power tool", "power windows", "hum", "horn",
+                 "foghorn", "motor", "mechanisms")),
+    ("weather", ("rain", "raindrop", "thunder", "thunderstorm", "wind", "water", "waterfall", "stream", "ocean")),
 )
+WORDS = [(g, re.compile(r"\b(?:%s)s?\b" % "|".join(map(re.escape, keys)))) for g, keys in GROUPS]
 QUIET = {"silence", "white noise", "pink noise", "static", "noise", "inside, small room", "inside, large room or hall",
          "outside, urban or manmade", "outside, rural or natural", "environmental noise", "echo", "reverberation"}
 
 
 def group_of(label):
-    low = label.lower()
-    for g, keys in GROUPS:
-        if any(k in low for k in keys):
-            return g
-    return "other"
+    return next((g for g, words in WORDS if words.search(label.lower())), "other")
 
 
 # Whisper invents these on noise/silence; a line that is only one of them is dropped
@@ -114,7 +115,8 @@ class Ears(threading.Thread):
                 blocks.append(self.raw.popleft())
             with self.buf_lock:
                 if not self.on():
-                    self.buf, self.buf_t0 = np.zeros(0, np.float32), None; self.status["state"] = "off"
+                    self.buf, self.buf_t0, self.next_cut = np.zeros(0, np.float32), None, None
+                    self.status["state"] = "off"
                     continue
                 if self.child is None and self.status["state"] != "error":
                     self.status["state"] = "listening"
@@ -143,12 +145,8 @@ class Ears(threading.Thread):
     def _ensure_child(self):
         if self.child and self.child.poll() is None:
             return True
-        exe = sys.executable.replace("pythonw.exe", "python.exe")
         try:
-            self.child = subprocess.Popen([exe, "-s", str(Path(__file__)), "--worker"], stdin=subprocess.PIPE,
-                                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0,
-                                          env={**os.environ, "OPENBLAS_NUM_THREADS": "1"},
-                                          creationflags=0x08000000 | 0x00004000)   # no window, below-normal priority
+            self.child = Child("transcribe.py", "--worker", stdin=subprocess.PIPE, bufsize=0, env={**os.environ, "OPENBLAS_NUM_THREADS": "1"})
         except Exception as e:
             self.store.health("warn", f"speech: could not start the transcriber: {e!r}")
             self.status["state"] = "error"; return False
@@ -175,42 +173,47 @@ class Ears(threading.Thread):
     def _read(self, child):
         for line in child.stdout:
             try:
-                m = json.loads(line)
-            except ValueError:
-                continue
-            if m.get("ready"):
-                self.status["state"] = "working"
-            elif m.get("done"):
-                carry = float(m.get("carry_s") or 0)
-                t0, t1 = self.sent or (0, 0)
-                if carry > 0 and self.sent_x is not None:          # talk still going: it opens the next window
-                    tail = self.sent_x[-int(carry * ASR_SR):]
-                    with self.buf_lock:
-                        self.buf, self.buf_t0 = np.concatenate([tail, self.buf]), t1 - len(tail) / ASR_SR
-                    t1 -= len(tail) / ASR_SR
-                self.sent_x, self.busy = None, False
-                child.stdin.close(); self.child = None             # it exits and gives its memory back until the next window
-                if m.get("asr") != self.status.get("asr") and "down" in (m.get("asr"), self.status.get("asr")):
-                    self.store.health("warn" if m["asr"] == "down" else "info", "speech: whisper server not reachable, "
-                                      "only sound labels are kept" if m["asr"] == "down" else "speech: whisper server is back")
-                self.status.update(proc_s=m["proc_s"], asr=m.get("asr"), window_s=round(t1 - t0), carried_s=round(carry),
-                                   last=time.time())
-                if self.on_chunk and self.sent:
-                    try:
-                        self.on_chunk(t0, t1)
-                    except Exception as e:
-                        self.store.health("warn", f"speech: re-diagnosing events failed: {e!r}")
-            elif m.get("sound"):
-                self._sound(m)
-            elif m.get("text"):
-                self.status["lines"] += 1
-                with self.store.lock:
-                    self.store.db.execute("INSERT INTO speech VALUES (?,?,?,?)", (m["t"], m["dur"], m["text"], m["logprob"]))
-        if self.sent_x is not None:               # child died mid-window: put the window back so it isn't lost
+                self._heard(child, json.loads(line))
+            except Exception as e:                # one line that cannot be stored must not end the listening
+                self.store.health("warn", f"speech: could not store a result: {e!r}")
+        ended = child.end()
+        if self.sent_x is not None:               # it died mid-window: put the window back so it isn't lost
+            self.store.health("warn", f"speech: the transcriber stopped, trying again with the next window: {ended}")
             with self.buf_lock:
                 self.buf, self.buf_t0 = np.concatenate([self.sent_x, self.buf]), self.sent[0]
             self.sent_x, self.busy = None, False
             self.child, self.status["state"] = None, "restarting"
+
+    def _heard(self, child, m):
+        if m.get("ready"):
+            self.status["state"] = "working"
+        elif m.get("done"):
+            self._done(child, m)
+        elif not self.on():                       # switched off while this window was being read
+            pass
+        elif m.get("sound"):
+            self._sound(m)
+        elif m.get("text"):
+            self.status["lines"] += 1
+            self.store.q("INSERT INTO speech VALUES (?,?,?,?)", (m["t"], m["dur"], m["text"], m["logprob"]))
+
+    def _done(self, child, m):
+        carry = float(m.get("carry_s") or 0)
+        t0, t1 = self.sent or (0, 0)
+        if carry > 0 and self.sent_x is not None:          # talk still going: it opens the next window
+            tail = self.sent_x[-int(carry * ASR_SR):]
+            with self.buf_lock:
+                self.buf, self.buf_t0 = np.concatenate([tail, self.buf]), t1 - len(tail) / ASR_SR
+            t1 -= len(tail) / ASR_SR
+        self.sent_x, self.busy = None, False
+        child.stdin.close(); self.child = None             # it exits and gives its memory back until the next window
+        if m.get("asr") != self.status.get("asr") and "down" in (m.get("asr"), self.status.get("asr")):
+            self.store.health("warn" if m["asr"] == "down" else "info", "speech: whisper server not reachable, "
+                              "only sound labels are kept" if m["asr"] == "down" else "speech: whisper server is back")
+        self.status.update(proc_s=m["proc_s"], asr=m.get("asr"), window_s=round(t1 - t0), carried_s=round(carry),
+                           last=time.time())
+        if self.on_chunk and self.sent:
+            self.on_chunk(t0, t1)
 
     def _sound(self, m):
         lab = m["sound"]
@@ -237,9 +240,9 @@ def worker():
     opts.enable_cpu_mem_arena = opts.enable_mem_pattern = False      # keeps the peak low, costs 0.2 s per window
     def model(name):                                                 # from disk; only a missing file goes online
         try:
-            return hf_hub_download(YAMNET[0], name, local_files_only=True)
+            return hf_hub_download(YAMNET[0], name, revision=YAMNET_REVISION, local_files_only=True)
         except Exception:
-            return hf_hub_download(YAMNET[0], name)
+            return hf_hub_download(YAMNET[0], name, revision=YAMNET_REVISION)
     yam = ort.InferenceSession(model(YAMNET[1]), opts, providers=["CPUExecutionProvider"])
     with open(model(YAMNET[2]), encoding="utf-8") as f:
         names = [r["display_name"] for r in csv.DictReader(f)]
@@ -337,9 +340,9 @@ def pieces(x, longest=PIECE_S, look=6.0, win=0.2):
 
 
 class Asr:
-    """Whisper large-v3-turbo on the GPU, through the server that the another project STT gateway owns. Audio goes there as an
-    in-memory WAV over loopback; nothing touches the disk. If it is down the window only gets sound labels: loading a
-    second Whisper on the CPU would take memory this PC does not have to spare."""
+    """Whisper large-v3-turbo on the GPU, through the server this PC already runs. Audio goes there as an in-memory WAV
+    over loopback; nothing touches the disk. If it is down the window only gets sound labels: loading a second Whisper
+    on the CPU would take memory this PC does not have to spare."""
 
     def __init__(self):
         self.where = "gpu"
@@ -378,9 +381,10 @@ class Asr:
                                      {"Content-Type": f"multipart/form-data; boundary={bd}"})
         j = json.loads(urllib.request.urlopen(req, timeout=120).read())
         self.where = "gpu"
-        return [{"start": float(s.get("start", 0)), "end": float(s.get("end", 0)), "text": s.get("text", "").strip(),
+        whole = {"text": j.get("text"), "end": len(x) / ASR_SR}           # some servers send only the text, without times
+        return [{"start": float(s.get("start", 0)), "end": float(s.get("end", 0)), "text": (s.get("text") or "").strip(),
                  "logprob": float(s.get("avg_logprob", 0)), "nsp": float(s.get("no_speech_prob", 0)),
-                 "cr": float(s.get("compression_ratio", 1))} for s in j.get("segments", [])]
+                 "cr": float(s.get("compression_ratio", 1))} for s in j.get("segments") or [whole]]
 
 
 if __name__ == "__main__" and "--worker" in sys.argv:
