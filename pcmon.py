@@ -10,18 +10,19 @@ Runs as background threads inside service.py and shares its SQLite store.
 """
 import ctypes
 import json
+import math
 import os
 import re
 import socket
 import statistics
 import subprocess
-import sys
 import threading
 import time
 import urllib.request
-from pathlib import Path
 
 import psutil
+
+from child import Child
 
 LHM_URL = "http://127.0.0.1:8085/data.json"
 SENSOR_S, PING_S, PROC_S = 10, 5, 60
@@ -49,7 +50,31 @@ MAP = {
     "mobo_temp": r"^/lpc/[^/]+/\d+/temperature/2$", "cpu_fan": r"^/lpc/[^/]+/\d+/fan/1$",
 }
 COLS = list(MAP) + ["net_rx", "net_tx", "wall_w"]
+# How long a wattage counts: until the next one. When that came late the sensors or the PC were off, so it counts for nothing.
+ON_S = ("(pc.wall_w IS NOT NULL) * COALESCE((SELECT MIN(n.ts) FROM pc n WHERE n.ts > pc.ts AND n.ts <= pc.ts + 30 "
+        "AND n.wall_w IS NOT NULL) - pc.ts, 0)")
 _num = re.compile(r"-?\d+(?:[.,]\d+)?")
+
+
+def usable(key, text):
+    """A setting as a number, or None when it makes no sense: text, NaN, below zero, an efficiency of 0."""
+    try:
+        v = float(text)
+    except ValueError:
+        return None
+    if key == "psu_eff":
+        fits = 0.5 <= v <= 1
+    elif key == "speedtest_min":
+        fits = v == 0 or 5 <= v < math.inf
+    else:
+        fits = 0 <= v < math.inf
+    return v if fits else None
+
+
+def cfg(store, key):
+    """A setting as a number. What cannot be used falls back to the default, so it never stops the measuring."""
+    v = usable(key, store.setting(key, DEFAULTS[key]))
+    return float(DEFAULTS[key]) if v is None else v
 
 
 def parse_value(s):
@@ -84,12 +109,17 @@ class _Reply(ctypes.Structure):
 
 
 class Pinger:
+    """Raises OSError when Windows cannot ping at all: that is not the same as a reply that never came."""
+    INVALID_HANDLE = 6
+
     def __init__(self):
-        self.api = ctypes.windll.iphlpapi
+        self.api = ctypes.WinDLL("iphlpapi", use_last_error=True)
         self.api.IcmpCreateFile.restype = ctypes.c_void_p
         self.api.IcmpSendEcho.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_ushort,
                                           ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong]
         self.h = self.api.IcmpCreateFile()
+        if self.h in (None, ctypes.c_void_p(-1).value):
+            raise ctypes.WinError(ctypes.get_last_error())
         self.buf = ctypes.create_string_buffer(256)
         self.data = ctypes.create_string_buffer(b"uranium-bench", 32)
 
@@ -97,12 +127,15 @@ class Pinger:
         addr = int.from_bytes(socket.inet_aton(ip), "little")
         n = self.api.IcmpSendEcho(self.h, addr, self.data, 32, None, self.buf, 256, timeout_ms)
         if not n:
+            if ctypes.get_last_error() == self.INVALID_HANDLE:
+                raise ctypes.WinError(self.INVALID_HANDLE)
             return None
         r = _Reply.from_buffer_copy(self.buf.raw[:ctypes.sizeof(_Reply)])
         return float(r.RoundTripTime) if r.Status == 0 else None
 
 
 def default_gateway():
+    """The router's address, or None while there is no network."""
     try:
         out = subprocess.run(["powershell", "-NoProfile", "-Command",
                               "(Get-NetRoute -DestinationPrefix 0.0.0.0/0 | Sort-Object RouteMetric | Select-Object -First 1).NextHop"],
@@ -110,7 +143,7 @@ def default_gateway():
         socket.inet_aton(out)
         return out
     except Exception:
-        return "192.168.1.1"
+        return None
 
 
 def _get(url, timeout=15):
@@ -137,44 +170,51 @@ class PcMon:
                 store.set_setting(k, v)
         self.latest, self.sensors, self.top = {}, [], []
         self.lhm_ok = None
-        self.gateway = default_gateway()
-        self.targets = {"router": self.gateway, "1.1.1.1": "1.1.1.1", "8.8.8.8": "8.8.8.8"}
+        self.gateway = None                       # see _find_gateway
+        self.targets = {"1.1.1.1": "1.1.1.1", "8.8.8.8": "8.8.8.8"}
         self.last_ping = {}
         self.geo, self.wx = json.loads(store.setting("geo", "null") or "null"), None
         self.speed_running = False
         self._net = None
 
-    def cfg(self, k):
-        return float(self.store.setting(k, DEFAULTS[k]))
-
     def start(self):
-        for fn in (self._fast_loop, self._speed_loop, self._geo_loop, self._proc_loop):
+        for fn in (self._find_gateway, self._fast_loop, self._speed_loop, self._geo_loop, self._proc_loop):
             threading.Thread(target=fn, daemon=True).start()
+
+    def _find_gateway(self):
+        """Windows may have no network yet right after a start, so ask until there is a router."""
+        while not (ip := default_gateway()):
+            time.sleep(30)
+        self.gateway, self.targets = ip, {"router": ip, **self.targets}
 
     # sensors + ping + processes ---------------------------------------
     def _fast_loop(self):
-        pinger = Pinger()
-        nxt = {"s": 0, "p": 0}
-        rows = []
+        pinger, next_ping, next_sample = None, 0, 0
         while True:
             now = time.time()
-            try:
-                if now >= nxt["p"]:
-                    nxt["p"] = now + PING_S
-                    for name, ip in self.targets.items():
-                        rtt = pinger.ping(ip)
-                        self.last_ping[name] = rtt
-                        rows.append((now, name, rtt))
-                if now >= nxt["s"]:
-                    nxt["s"] = now + SENSOR_S
+            if now >= next_ping:
+                next_ping = now + PING_S
+                try:
+                    pinger = pinger or Pinger()
+                    self._ping_all(pinger, now)
+                except Exception as e:
+                    pinger = None                     # start with a new one
+                    self.store.health("warn", f"ping: {e!r}")
+            if now >= next_sample:
+                next_sample = now + SENSOR_S
+                try:
                     self._sample(now)
-                    with self.store.lock:
-                        self.store.db.executemany("INSERT INTO ping VALUES (?,?,?)", rows)
-                    rows = []
-            except Exception as e:
-                self.store.health("warn", f"pc monitor: {e!r}")
-                time.sleep(5)
-            time.sleep(max(0.2, min(nxt["p"], nxt["s"]) - time.time()))
+                except Exception as e:
+                    self.store.health("warn", f"sensors: {e!r}")
+            time.sleep(max(0.2, min(next_ping, next_sample) - time.time()))
+
+    def _ping_all(self, pinger, now):
+        rows = []
+        for name, ip in self.targets.items():
+            self.last_ping[name] = rtt = pinger.ping(ip)
+            rows.append((now, name, rtt))
+        with self.store.tx() as db:
+            db.executemany("INSERT INTO ping VALUES (?,?,?)", rows)
 
     def _sample(self, now):
         vals = dict.fromkeys(COLS)
@@ -201,7 +241,8 @@ class PcMon:
             vals["net_tx"] = (io.bytes_sent - self._net[2]) * 8 / dt / 1e6
         self._net = (now, io.bytes_recv, io.bytes_sent)
         if vals["cpu_w"] is not None:
-            vals["wall_w"] = ((vals["cpu_w"] or 0) + (vals["gpu_w"] or 0) + self.cfg("overhead_w")) / self.cfg("psu_eff") + self.cfg("extra_w")
+            inside = vals["cpu_w"] + (vals["gpu_w"] or 0) + cfg(self.store, "overhead_w")
+            vals["wall_w"] = inside / cfg(self.store, "psu_eff") + cfg(self.store, "extra_w")
         self.latest = {"ts": now, **vals}
         with self.store.lock:
             self.store.db.execute(f"INSERT OR REPLACE INTO pc VALUES ({','.join('?' * (len(COLS) + 1))})",
@@ -209,20 +250,21 @@ class PcMon:
 
     def _proc_loop(self):
         """Reads procscan.py's one-line-per-minute output; the scan itself runs in a child process (see its docstring)."""
-        exe = sys.executable.replace("pythonw.exe", "python.exe")
         while True:
             try:
-                child = subprocess.Popen([exe, "-s", str(Path(__file__).with_name("procscan.py")), str(PROC_S), str(os.getpid())],
-                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-                                         creationflags=0x08000000 | 0x00004000)   # no window, below-normal priority
-                for line in child.stdout:
-                    self.top = json.loads(line)
-                    with self.store.lock:
-                        self.store.db.executemany("INSERT INTO procs VALUES (?,?,?,?)",
-                                                  [(int(time.time()), x["name"], x["cpu"], x["mb"]) for x in self.top[:5]])
+                child = Child("procscan.py", str(PROC_S), str(os.getpid()))
+                try:
+                    for line in child.stdout:
+                        self.top = json.loads(line)
+                        with self.store.tx() as db:
+                            db.executemany("INSERT INTO procs VALUES (?,?,?,?)",
+                                           [(int(time.time()), x["name"], x["cpu"], x["mb"]) for x in self.top[:5]])
+                finally:
+                    ended = child.end()
+                self.store.health("warn", f"process scan stopped, starting it again: {ended}")
             except Exception as e:
                 self.store.health("warn", f"process scan: {e!r}")
-            time.sleep(30)                                # child died: restart it
+            time.sleep(30)
 
     # speed test ---------------------------------------------------------
     def _speed_loop(self):
@@ -230,7 +272,7 @@ class PcMon:
         while True:
             every = 10
             try:
-                every = self.cfg("speedtest_min")
+                every = cfg(self.store, "speedtest_min")
                 if every > 0:
                     self.run_speedtest()
             except Exception as e:
@@ -360,21 +402,21 @@ class PcMon:
 
 # ---------------------------------------------------------------- read side (HTTP API)
 def _kwh(store, t0, t1):
-    """Integrate estimated wall power; gaps over 30 s count as off (0 kWh)."""
-    rows = store.q("SELECT ts, wall_w FROM pc WHERE ts>=? AND ts<? AND wall_w IS NOT NULL ORDER BY ts", (int(t0), int(t1)))
-    wh, peak, secs = 0.0, 0.0, 0
-    for (a, w), (b, _) in zip(rows, rows[1:]):
-        dt = min(b - a, 30)
-        wh += w * dt / 3600; secs += dt
-    for _, w in rows:
-        peak = max(peak, w)
-    return wh / 1000, peak, secs
+    """(kWh, highest watts, seconds measured) from the estimated wall power, see ON_S. After 30 days only minutes are left
+    (retention.py); the ones an older version rolled up have no duration and count in full.
+    One statement, so a roll that happens meanwhile cannot count a reading twice."""
+    kwh, peak, secs = store.q(
+        f"SELECT SUM(kwh), MAX(w), SUM(s) FROM ("
+        f"SELECT w * s / 3.6e6 AS kwh, w, s FROM (SELECT wall_w AS w, {ON_S} AS s FROM pc WHERE ts>=? AND ts<?) UNION ALL "
+        f"SELECT COALESCE(kwh, wall_w * 60 / 3.6e6), wall_w, COALESCE(on_s, 60) FROM pc_min WHERE ts>=? AND ts<? AND wall_w IS NOT NULL)",
+        (int(t0), int(t1)) * 2)[0]
+    return kwh or 0, peak or 0, secs or 0
 
 
 def power_summary(store, mon):
     now = time.time()
     day0 = time.mktime(time.localtime(now)[:3] + (0, 0, 0, 0, 0, -1))
-    tariff = mon.cfg("tariff_rp")
+    tariff = cfg(store, "tariff_rp")
     days = []
     for i in range(6, -1, -1):
         a = day0 - i * 86400
@@ -399,10 +441,11 @@ def pc_now(store, mon):
             "hw": sorted({s["hw"] for s in mon.sensors})}
 
 
-def timeline(store, table, cols, hours, bucket=60, extra_where=""):
+def timeline(store, cols, hours, bucket):
+    """Average and highest per `bucket` seconds. `cols` are names from COLS."""
     t0 = int(time.time()) - hours * 3600
     agg = ", ".join(f"AVG({c}), MAX({c})" for c in cols)
-    rows = store.q(f"SELECT CAST(ts/{bucket} AS INTEGER)*{bucket} AS b, {agg} FROM {table} WHERE ts>=? {extra_where} GROUP BY b ORDER BY b", (t0,))
+    rows = store.q(f"SELECT ts/{bucket}*{bucket} AS b, {agg} FROM pc WHERE ts>=? GROUP BY b ORDER BY b", (t0,))
     return {"t0": t0, "bucket": bucket, "cols": cols, "rows": rows}
 
 
@@ -415,7 +458,7 @@ def net_summary(store, mon):
             ok = sorted(x for x in r if x is not None)
             out.setdefault("stats", {}).setdefault(name, {})[label] = {
                 "n": len(r), "loss_pct": 100 * (len(r) - len(ok)) / len(r) if r else None,
-                "avg": sum(ok) / len(ok) if ok else None, "p95": ok[int(len(ok) * 0.95) - 1] if ok else None,
+                "avg": sum(ok) / len(ok) if ok else None, "p95": ok[math.ceil(len(ok) * 0.95) - 1] if ok else None,
                 "max": ok[-1] if ok else None}
     # outages: both public targets lost for 3+ pings in a row (15 s); router lost = local problem
     rows = store.q("SELECT ts, target, rtt FROM ping WHERE ts>=? AND target IN ('1.1.1.1','8.8.8.8') ORDER BY ts", (now - 7 * 86400,))
@@ -437,5 +480,5 @@ def net_summary(store, mon):
     out["outages"] = outages[::-1][:30]
     out["speedtests"] = [dict(zip(("ts", "down", "up", "latency", "jitter", "colo", "isp", "err"), r))
                          for r in store.q("SELECT * FROM speed WHERE ts>=? ORDER BY ts DESC", (now - 2 * 86400,))]
-    out["speedtest_min"] = mon.cfg("speedtest_min")
+    out["speedtest_min"] = cfg(store, "speedtest_min")
     return out

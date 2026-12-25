@@ -324,7 +324,7 @@ class Handler(BaseHTTPRequestHandler):
             elif u.path == "/api/pc/timeline":
                 hours = max(1, min(int(qs.get("hours", ["24"])[0]), 192))
                 cols = [c for c in qs.get("cols", ["cpu_temp,gpu_temp,cpu_load,gpu_load,wall_w"])[0].split(",") if c in pcmon.COLS]
-                self._json(pcmon.timeline(self.store, "pc", cols, hours, 60 if hours <= 24 else 600))
+                self._json(pcmon.timeline(self.store, cols, hours, 60 if hours <= 24 else 600))
             elif u.path == "/api/pc/procs":             # heaviest programs over a window, from the per-minute top 5
                 hours = max(1, min(int(qs.get("hours", ["24"])[0]), 192))
                 rows = self.store.q("SELECT name, AVG(cpu), MAX(cpu), AVG(mb), COUNT(*) FROM procs WHERE ts>=? GROUP BY name "
@@ -676,10 +676,10 @@ def main():
     except Exception as e:
         store.health("warn", f"could not raise priority: {e!r}")
     engine = Engine(store)
-    threading.Thread(target=store.count_logged, daemon=True).start()
     mon = pcmon.PcMon(store)
     mon.start()
-    retention.Retention(store, pcmon.COLS, DB_PATH).start()
+    retention.Retention(store, DB_PATH).start()
+    threading.Thread(target=store.count_logged, daemon=True).start()
     engine.echo = echo.Echo(store, engine)
     engine.echo.start()
     engine.ears = transcribe.Ears(store, SR)

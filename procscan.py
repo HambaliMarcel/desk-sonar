@@ -13,10 +13,16 @@ INTERVAL = int(sys.argv[1]) if len(sys.argv) > 1 else 60
 PARENT = int(sys.argv[2]) if len(sys.argv) > 2 else None
 
 ncpu = psutil.cpu_count() or 1
+for p in psutil.process_iter():                          # the first reading of a process is always 0: take it now
+    try:
+        p.cpu_percent(None)
+    except psutil.Error:
+        pass
+time.sleep(1)
 while PARENT is None or psutil.pid_exists(PARENT):          # never outlive the service
     agg = {}
     for p in psutil.process_iter(["name", "memory_info"]):
-        if p.pid in (0, 4) and p.pid == 0:                    # "System Idle Process" is idle time, not a program
+        if p.pid == 0:                                  # "System Idle Process" is idle time, not a program
             continue
         try:
             c = p.cpu_percent(None) / ncpu          # since the previous pass, as % of the whole CPU
