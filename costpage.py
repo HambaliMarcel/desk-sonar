@@ -1,8 +1,8 @@
 """
 Claude cost page ("Cost" next to Sewa/Talk): what Cursor's Claude usage on this PC costs, in USD and IDR.
 
-The scanning, price table and USD->IDR lookup live in ONE place, the Cursor-side tool
-C:\\Users\\you\\.cursor\\tools\\cursor-cost-meter\\cursor_cost_meter.py, so the CLI and this page can never disagree.
+The scanning, price table and USD->IDR lookup live in ONE place, the Cursor-side tool cursor_cost_meter.py in the folder
+below, so the CLI and this page can never disagree.
 This module only runs it on click (a scan takes ~3 s), keeps the last result in data/cost-last.json and serves it.
 """
 import json
@@ -11,7 +11,7 @@ import threading
 import time
 from pathlib import Path
 
-TOOL_DIR = r"C:\Users\you\.cursor\tools\cursor-cost-meter"
+TOOL_DIR = str(Path.home() / ".cursor/tools/cursor-cost-meter")
 LAST = Path(__file__).parent / "data" / "cost-last.json"
 _lock = threading.Lock()
 

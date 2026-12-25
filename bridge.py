@@ -1,12 +1,12 @@
 """
 Talk page backend ("Talk" tab next to Sewa): chat with the Cursor agent on this PC from the phone.
 
-  phone  --(Tailscale HTTPS, X-Token)-->  service.py /api/bridge/send (+ /upload) --> data/bridge.jsonl
+  phone  --(Tailscale HTTPS, X-Token)-->  web.py /api/bridge/send (+ /upload) --> data/bridge.jsonl
   agent  <-- watch.py (tools/phone-bridge) reads the same file, prints PHONE_MSG, Cursor wakes the agent
   agent  --> say.py [--file ...] --> /api/bridge/say --> shown in the page (images, video, audio, files)
   the page's "Session" view merges the newest Cursor chat (read-only transcript) with the phone messages
 
-Security: every route here needs the secret in data/bridge-token.txt (+ the X-Uranium header, like Sewa), except
+Security: every route here needs the secret in data/bridge-token.txt (and a POST the X-Uranium header, see web.py), except
 file downloads, which use an unguessable 128-bit id in the URL (an <img>/<video> tag cannot send headers).
 A message accepted here is an instruction to an agent that can run commands on this PC, so the token is the whole
 gate: do not share the page link that contains it. 10 wrong tokens from one address = locked out for 10 minutes.
@@ -29,7 +29,8 @@ DATA = HERE / "data"
 LOG = DATA / "bridge.jsonl"
 FILES = DATA / "bridge-files"
 TOKEN_FILE = DATA / "bridge-token.txt"
-TRANSCRIPTS = Path(r"C:\Users\you\.cursor\projects\c-Users\agent-transcripts")
+CURSOR = Path.home() / ".cursor/projects/c-Users"       # where Cursor keeps the chats of the workspace C:\Users
+TRANSCRIPTS, TERMINALS = CURSOR / "agent-transcripts", CURSOR / "terminals"
 MAX_MSG = 4000
 MAX_FILE = 200 * 1024 * 1024
 MAX_FILES_PER_MSG = 10
@@ -45,35 +46,40 @@ INLINE = {
     ".pdf": "application/pdf",
 }
 
+# names Windows keeps for devices, whatever the extension, and our own file beside the upload
+RESERVED = re.compile(r"(con|prn|aux|nul|(com|lpt)[\d\u00b9\u00b2\u00b3]) *(\.|$)|meta\.json$", re.I)
+
 _cond = threading.Condition()
-_fails = {}
+_fails, _fails_lock = {}, threading.Lock()
 _seq = 0
 
 
 def _token():
     DATA.mkdir(exist_ok=True)
     if not TOKEN_FILE.exists():
-        TOKEN_FILE.write_text(secrets.token_urlsafe(24))
-    return TOKEN_FILE.read_text().strip()
+        TOKEN_FILE.write_text(secrets.token_urlsafe(24), encoding="utf8")
+    return TOKEN_FILE.read_text(encoding="utf8").strip()
 
 
 def check(token, ip):
     """True if the token is right. Wrong tries are counted per address and lock it out."""
-    n, first = _fails.get(ip, (0, 0.0))
-    if n and time.time() - first > LOCKOUT_S:       # the lockout wears off, so a typo on the phone is not forever
-        n = 0
-    if n >= MAX_FAILS:
-        return False
-    ok = hmac.compare_digest((token or "").encode(), _token().encode())
-    if not ok:
-        _fails[ip] = (n + 1, first if n else time.time())
+    now = time.time()
+    with _fails_lock:
+        for k in [k for k, (_, first) in _fails.items() if now - first > LOCKOUT_S]:     # a typo on the phone is not forever
+            del _fails[k]
+        n, first = _fails.get(ip, (0, now))
+        if n >= MAX_FAILS:
+            return False
+        ok = hmac.compare_digest((token or "").encode(), _token().encode())
+        if not ok:
+            _fails[ip] = (n + 1, first)
     return ok
 
 
 def _read():
     rows = []
     if LOG.exists():
-        for line in LOG.read_text(encoding="utf8").splitlines():
+        for line in LOG.read_text(encoding="utf8").split("\n"):        # splitlines() would also cut inside a message
             if line.strip():
                 try:
                     rows.append(json.loads(line))
@@ -95,7 +101,7 @@ def init():
 
 def _safe_name(name):
     name = re.sub(r"[^\w.\- ()\[\]]+", "_", (name or "file").replace("\\", "/").split("/")[-1], flags=re.U).strip(" .")
-    return (name or "file")[:120]
+    return ("_" if RESERVED.match(name) else "") + (name or "file")[:120]
 
 
 def _kind(mime):
@@ -221,7 +227,7 @@ def _transcript_items(p):
     if _cache["key"] == key:
         return _cache["items"]
     items, minute, turn, ended = [], "", 0, set()
-    for line in p.read_text(encoding="utf8", errors="ignore").splitlines():
+    for line in p.read_text(encoding="utf8", errors="ignore").split("\n"):
         try:
             r = json.loads(line)
         except ValueError:
@@ -279,15 +285,13 @@ def _transcript_items(p):
 # block, or {"type":"turn_ended"}), and every background shell into terminals/<id>.txt with status/pid/started_at.
 # `status.py "text"` lets the agent add a free-text note for long tasks.
 
-TERMINALS = Path(r"C:\Users\you\.cursor\projects\c-Users\terminals")
 ACKS = DATA / "bridge-acks.json"
 _acks = {}                      # phone message seq -> time the watcher handed it to the agent
 _ack_ver = 0
 _note = {"text": "", "ts": 0.0}
-_st = {"key": None, "kind": None, "label": "", "tool": "", "turn_since": 0.0, "step_since": 0.0}
+_st = {"key": None, "open": None, "turn_since": 0.0, "step_since": 0.0}
 _bgc = {"t": 0.0, "v": ([], None)}
 STALE_S = 1200                  # a turn with no new transcript line for 20 min is treated as finished/abandoned
-_VERB = {"Read": "Reading", "Write": "Writing file", "StrReplace": "Editing", "Delete": "Deleting", "EditNotebook": "Editing notebook"}
 
 
 def _load_acks():
@@ -300,7 +304,7 @@ def _load_acks():
 
 def clientlog(d):
     """Append one error report from the Talk page to data/client-errors.log (size-capped)."""
-    line = "%s %s" % (time.strftime("%Y-%m-%d %H:%M:%S"), json.dumps({k: str(d.get(k, ""))[:700] for k in ("kind", "msg", "stack", "ua", "where")}, ensure_ascii=False))
+    line = "%s %s" % (time.strftime("%Y-%m-%d %H:%M:%S"), json.dumps({k: str(d.get(k) or "")[:700] for k in ("kind", "msg", "stack", "ua", "where")}, ensure_ascii=False))
     f = DATA / "client-errors.log"
     try:
         if f.exists() and f.stat().st_size > 200_000:
@@ -342,40 +346,6 @@ def _last_record(p):
         if isinstance(r, dict) and (r.get("type") == "turn_ended" or r.get("role") in ("user", "assistant")):
             return r
     return None
-
-
-def _tool_label(name, inp):
-    inp = inp if isinstance(inp, dict) else {}
-    base = lambda k: Path(str(inp.get(k, ""))).name
-    if name == "Task":
-        return "subagent", "Subagent: " + str(inp.get("description") or inp.get("subagent_type") or "working")[:80]
-    if name == "Shell":
-        return "tool", "Running: " + (str(inp.get("description") or "").strip()[:80] or "a command")
-    if name in ("CallDynamicTool", "GetDynamicTools"):
-        d = (inp.get("mcpDetails") or {}).get("description") if isinstance(inp.get("mcpDetails"), dict) else ""
-        return "tool", (d or "Using " + str(inp.get("toolName") or inp.get("namespace") or "a tool"))[:90]
-    if name in _VERB:
-        return "tool", "%s %s" % (_VERB[name], base("path") or "a file")
-    if name in ("Grep", "Glob"):
-        return "tool", "Searching the code"
-    if name in ("WebFetch", "WebSearch"):
-        return "tool", "Looking something up online"
-    return "tool", "Using " + str(name)
-
-
-def _classify(r):
-    """(state, label, subagent?) from the newest transcript record."""
-    if r is None or r.get("type") == "turn_ended":
-        return "idle", "", False
-    content = (r.get("message") or {}).get("content")
-    content = content if isinstance(content, list) else []
-    if r.get("role") == "user":
-        return "thinking", "Thinking", False
-    tools = [c for c in content if c.get("type") == "tool_use"]
-    if tools:
-        kind, label = _tool_label(tools[-1].get("name"), tools[-1].get("input"))
-        return "tool", label, kind == "subagent"
-    return "writing", "Writing the answer", False
 
 
 # Cursor's own database (state.vscdb, read-only) is live: every tool call / text block of the chat is a "bubble" the moment it
@@ -513,25 +483,24 @@ def _bg():
 def agent_status():
     now = time.time()
     p = _newest_transcript()
-    last, kind, label, sub = 0.0, "idle", "", False
+    last = 0.0
     if p is not None:
         st = p.stat()
-        key = (str(p), st.st_mtime_ns, st.st_size)
+        last, key = st.st_mtime, (str(p), st.st_mtime_ns, st.st_size)
         if _st["key"] != key:
-            kind, label, sub = _classify(_last_record(p))
-            prev = _st["kind"]
-            if kind != "idle" and prev in (None, "idle"):
-                _st["turn_since"] = now if prev == "idle" else st.st_mtime
-            _st.update(key=key, kind=kind, label=label, tool="subagent" if sub else "", step_since=st.st_mtime)
-        kind, label, sub, last = _st["kind"], _st["label"], _st["tool"] == "subagent", st.st_mtime
-    subs, step_since = [], _st["step_since"]
-    if kind != "idle" and p is not None:                 # a turn is open: ask the live database what exactly is going on
+            newest, was_open = _last_record(p), _st["open"]                  # None before the first look
+            is_open = newest is not None and newest.get("type") != "turn_ended"
+            if is_open and not was_open:
+                _st["turn_since"] = last if was_open is None else now
+            _st.update(key=key, open=is_open, step_since=last)
+    kind, label, subs, step_since = "idle", "", [], _st["step_since"]
+    if p is not None and _st["open"]:                    # a turn is open: ask the live database what exactly is going on
         db = _db_state(p.stem)
         if not (db and db["loading"]) and now - max(last, db["newest_ts"] if db else 0) > STALE_S:
-            kind, label, sub, db = "idle", "", False, None       # open for 20 min with no activity at all: abandoned/blocked turn
-        if not db:                                       # database unreadable right now: do not guess from the lagging transcript
-            kind, label, sub = "thinking", "Working", False
-        if db:
+            pass                                         # open for 20 min with no activity at all: abandoned/blocked turn
+        elif not db:                                     # database unreadable right now: do not guess from the lagging transcript
+            kind, label = "thinking", "Working"
+        else:
             last = max(last, db["newest_ts"])
             if db["loading"]:
                 cur = db["loading"][-1]
@@ -542,8 +511,6 @@ def agent_status():
             else:
                 kind, label = "thinking", "Thinking"
                 step_since = db["newest_ts"] or step_since
-    elif sub:
-        subs = [{"label": label, "since": step_since}]
     tasks, watcher = _bg()
     rows = _read()
     phone = [m for m in rows if m["from"] == "phone"]
