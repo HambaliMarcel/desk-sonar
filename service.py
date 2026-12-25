@@ -34,6 +34,7 @@ import bridge
 import costpage
 import diagnose
 import echo
+import gateway
 import homeintel
 import patterns
 import pcmon
@@ -776,12 +777,16 @@ SECURITY_HEADERS = {                         # on every answer, unless that answ
     "Permissions-Policy": "geolocation=(self), camera=(), microphone=(), payment=(), usb=()"}
 
 
-def page_csp(body):
+def page_csp(body, files=False):
     """Policy for one page: only the inline scripts that are in the file run, so injected text never does.
-    Read from the page each time, so a rebuilt page needs no change here."""
+    Read from the page each time, so a rebuilt page needs no change here.
+    files=True also allows script files of this site, for a page whose content another service sends."""
     text = body.decode("utf-8").replace("\r\n", "\n")       # the browser hashes with plain newlines
     hashes = (base64.b64encode(hashlib.sha256(m.encode()).digest()).decode() for m in re.findall(r"<script>(.*?)</script>", text, re.S))
-    return PAGE_CSP % " ".join("'sha256-%s'" % h for h in hashes)
+    return PAGE_CSP % " ".join(["'self'"] * files + ["'sha256-%s'" % h for h in hashes])
+
+
+PAGES = {"/": "dashboard.html", "/sewa": "sewa.html", "/talk": "bridge.html", "/cost": "cost.html", "/workshop": "workshop.html"}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -814,14 +819,16 @@ class Handler(BaseHTTPRequestHandler):
         global _last_manual
         u = urlparse(self.path); qs = parse_qs(u.query)
         try:
+            if gateway.forward(self):                       # /workshop/... belongs to another service
+                return
             if u.path == "/skin.css":                       # the look shared by dashboard, Sewa and Cost
                 body = (HERE / "skin.css").read_bytes()
                 self.send_response(200); self.send_header("Content-Type", "text/css; charset=utf-8"); self.send_header("Cache-Control", "no-cache")
                 self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
-            elif u.path in ("/", "/sewa", "/talk", "/cost"):
-                body = (HERE / {"/": "dashboard.html", "/sewa": "sewa.html", "/talk": "bridge.html", "/cost": "cost.html"}[u.path]).read_bytes()
+            elif u.path in PAGES:
+                body = (HERE / PAGES[u.path]).read_bytes()
                 self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Security-Policy", page_csp(body))
+                self.send_header("Content-Security-Policy", page_csp(body, files=u.path == "/workshop"))
                 self.send_header("Cache-Control", "no-cache")        # a phone otherwise keeps an old page after updates
                 self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
             elif u.path == "/api/summary":
@@ -1088,7 +1095,14 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(500); return
         self._json(meta)
 
+    def do_PATCH(self):
+        if not gateway.forward(self):
+            self.send_error(404)
+    do_DELETE = do_PATCH
+
     def do_POST(self):
+        if gateway.forward(self):
+            return
         u = urlparse(self.path); qs = parse_qs(u.query)
         if u.path == "/api/bridge/upload":
             if not self._bridge_ok():
