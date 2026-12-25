@@ -34,7 +34,7 @@ from engine import CARRIER, HOP, NFFT, SIG_COLS, SR, VIEW_HZ
 
 HERE = Path(__file__).parent
 # the names this site answers to; nobody but Tailscale can hand out a ts.net name
-OURS = re.compile(r"127\.0\.0\.1|localhost|::1|[\w-]+\.[\w-]+\.ts\.net|pc\.example\.com")
+OURS = re.compile(r"127\.0\.0\.1|localhost|::1|[\w-]+\.[\w-]+\.ts\.net")
 MAX_BODY = 20_000             # JSON a page may post; files have their own limits in bridge.py and gateway.py
 SESSION_GAP_S = 90            # events closer than this belong to one "presence session"
 PAGES = {"/": "dashboard.html", "/sewa": "sewa.html", "/talk": "bridge.html", "/cost": "cost.html", "/workshop": "workshop.html"}
@@ -449,6 +449,13 @@ class Handler(BaseHTTPRequestHandler):
     @route("GET", "/api/sound")
     def sound(self):
         self._json(api_sound(self.store, self.engine.ears, self._number("hours", 6, 0.1, 168)))
+
+    @route("POST", "/api/sound/settings")                    # off: motion only, nothing the mic hears is labelled or written down
+    def sound_setting(self):
+        on = self._choice("on", ("0", "1")) == "1"
+        self.store.set_setting("asr", "on" if on else "off")
+        self.store.health("info", f"listening for sounds and speech {'on' if on else 'off'}")
+        self._json({"on": on})
 
     @route("POST", "/api/settings")
     def wave_setting(self):
