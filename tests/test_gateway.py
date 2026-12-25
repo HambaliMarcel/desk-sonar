@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-import gateway, service  # noqa: E402
+import gateway, web  # noqa: E402
 
 seen = []
 
@@ -32,7 +32,7 @@ class Other(BaseHTTPRequestHandler):
 
 
 def serve(handler):
-    srv = service.Site(("127.0.0.1", 0), handler); srv.daemon_threads = True
+    srv = web.Site(("127.0.0.1", 0), handler); srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, srv.server_port
 
@@ -45,7 +45,7 @@ def ask(method, path, body=None, **headers):
 
 
 other, port = serve(Other)
-_, site = serve(service.Handler)
+_, site = serve(web.Handler)
 gateway.SERVICES["workshop"] = port
 
 # a file comes back whole, with its own type, and with the headers every answer of this site has
@@ -63,9 +63,9 @@ for method in ("POST", "PATCH", "DELETE"):
 
 # only this site's own names, only sane sizes, only the services that are listed
 n = len(seen)
-for name in ("evil.example", "pc.example.com.evil.example"):
+for name in ("evil.example", "desk.tail1234.ts.net.evil.example"):
     assert ask("GET", "/workshop/api/state", Host=name)[0].status == 403
-for name in ("uranium.tail1234.ts.net", "pc.example.com"):
+for name in ("desk.tail1234.ts.net", "localhost"):
     assert ask("GET", "/workshop/api/state", Host=name)[0].status == 200
 assert ask("POST", "/workshop/api/item", b"", Content_Length="-5")[0].status == 400
 assert ask("POST", "/workshop/api/item", b"", Content_Length=str(gateway.MOST + 1))[0].status == 413
@@ -78,10 +78,10 @@ assert r.status == 200 and b"data-workshop" in page and "script-src https://cdnj
 r, _ = ask("GET", "/sewa")
 assert r.status == 200 and "'self'" not in r.headers["Content-Security-Policy"].split(";")[1]
 for name in ("dashboard.html", "sewa.html", "bridge.html", "cost.html"):
-    assert 'href="/workshop"' in (service.HERE / name).read_text(encoding="utf-8"), name
+    assert 'href="/workshop"' in (web.HERE / name).read_text(encoding="utf-8"), name
 
 # a page full of pictures: over Tailscale the browser asks for all of them at the same moment, before the first is answered
-late = service.Site(("127.0.0.1", 0), service.Handler)
+late = web.Site(("127.0.0.1", 0), web.Handler)
 waiting = [socket.create_connection(late.server_address, timeout=5) for _ in range(60)]
 for c in waiting: c.close()
 late.server_close()

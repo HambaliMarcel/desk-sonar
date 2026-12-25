@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#08080a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&family=Geist+Mono&family=Unbounded:wght@200;300;400&display=swap">
 <style>
 /* Penumbra: onyx, hairlines, one light source. Colour means direction and nothing else:
@@ -147,10 +147,10 @@ th{font-weight:500;text-align:left;color:var(--ink-3);padding:6px 8px;position:s
 td{padding:9px 8px;border-top:1px solid var(--edge);white-space:nowrap;vertical-align:middle} td.n{font-size:13px;color:var(--scr-ink)}
 tbody tr{transition:background-color .15s} tbody tr:hover{background:var(--hi)}
 canvas.fp{width:64px;height:26px;border-radius:2px;background:var(--scr);display:block;image-rendering:pixelated}
-tr.sim td{color:var(--ink-2)} .gtag{font-weight:550}
+tr.sim td{color:var(--ink-2)}
 .empty{color:var(--ink-2);font-size:14px;padding:14px 8px}
 .lvl-warn{color:var(--warn)} .lvl-error{color:var(--bad)} .lvl-info{color:var(--ink-2)}
-.note,.echo-how{font-size:13px;color:var(--ink-2);max-width:72ch;margin:10px 0 0}
+.note{font-size:13px;color:var(--ink-2);max-width:72ch;margin:10px 0 0}
 details.how{margin-top:12px;font-size:13px;color:var(--ink-2)} details.how>summary{cursor:pointer;color:var(--ink-2);display:inline-flex;gap:7px;align-items:center} details.how>summary:hover{color:var(--ink)}
 details.how>summary::before{content:"+";width:17px;height:17px;border-radius:50%;border:1px solid var(--edge-2);display:grid;place-items:center;font-size:12px;line-height:1} details.how[open]>summary::before{content:"−"}
 .more{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:13px;color:var(--ink-2)}
@@ -221,15 +221,14 @@ dialog.cm::backdrop{background:rgba(4,4,6,.66);backdrop-filter:blur(6px)} .cm in
 .glist{display:grid;margin:0;padding:0;list-style:none} .glist li{display:grid;grid-template-columns:84px 1fr;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--edge)} .glist li:last-child{border:0} .glist b{font-weight:550} .glist p{margin:2px 0 0;font-size:13.5px;color:var(--ink-2)} .glist canvas{width:84px;height:34px;border-radius:2px}
 .rep{padding:18px 0;border-bottom:1px solid var(--edge);display:grid;gap:14px} .rep h3,.nc-block h4,.nc-area h4,.nc-pat b,.cols h3{font:550 14px var(--ui);margin:0 0 6px} .rep p{margin:0;max-width:74ch} .rep .day,.nc-date{font:400 38px/1.05 var(--disp);margin:0;letter-spacing:-.015em}
 .guess{display:grid;grid-template-columns:110px 64px 1fr;gap:2px 12px;font-size:14px;padding:8px 0;border-bottom:1px solid var(--edge)} .guess .w{color:var(--ink-2);font-size:13px} .guess .e{grid-column:3;font-size:13px;color:var(--ink-2)}
-.hl{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-width:84ch} .hl li{display:grid;grid-template-columns:82px 1fr;gap:10px;font-size:14px;align-items:baseline} .hl li span{font-size:13px;color:var(--ink-2)} .hl li span::before,.nc-area h4 i,.dot,.pl h3 i{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;background:var(--ink-3)}
-.hl .lv-good span::before,.dot.lv-good,.lv-good h4 i,.mood-calm h3 i{background:var(--ok)} .hl .lv-watch span::before,.dot.lv-watch,.lv-watch h4 i{background:var(--warn)} .hl .lv-warn span::before,.dot.lv-warn,.lv-warn h4 i,.mood-attention h3 i{background:var(--bad)} .hl .lv-wow span::before,.mood-busy h3 i{background:var(--lilac)}
+.hl{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-width:84ch} .hl li{display:grid;grid-template-columns:82px 1fr;gap:10px;font-size:14px;align-items:baseline} .hl li span{font-size:13px;color:var(--ink-2)} .hl li span::before,.nc-area h4 i,.dot{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;background:var(--ink-3)}
+.hl .lv-good span::before,.dot.lv-good,.lv-good h4 i{background:var(--ok)} .hl .lv-watch span::before,.dot.lv-watch,.lv-watch h4 i{background:var(--warn)} .hl .lv-warn span::before,.dot.lv-warn,.lv-warn h4 i{background:var(--bad)} .hl .lv-wow span::before{background:var(--lilac)}
 .note-card{display:grid;gap:20px;padding:16px 0 6px} .note-card header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:6px 16px} .nc-kind,.nc-meta{font-size:13px;color:var(--ink-2)} .nc-sum{font:400 25px/1.35 var(--disp);margin:0;max-width:58ch;text-wrap:pretty}
 .nc-areas,.nc-pat{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))} .nc-area,.nc-pat div{border:1px solid var(--edge);border-radius:3px;padding:14px} .nc-area h4{display:flex;align-items:center} .nc-area h4 em{margin-left:auto;font:normal 12.5px var(--ui);color:var(--ink-2)} .nc-area p,.nc-pat p{margin:0;font-size:14px}
 .nc-tips{margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px;max-width:74ch} .nc-dq,.stale{margin:0;font-size:13px;color:var(--ink-2);max-width:80ch} .stale{padding:10px 13px;border-radius:2px;background:color-mix(in srgb,var(--warn) 11%,transparent);color:var(--ink)} .nc-story{margin:0;font-size:15px;max-width:74ch} .nc-ev{display:block;margin-top:6px;font-size:12.5px;color:var(--ink-2)}
 .nc-row{border-bottom:1px solid var(--edge)} .nc-row>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:200px minmax(0,1fr) auto;gap:6px 16px;align-items:center;padding:13px 4px} .nc-row>summary::-webkit-details-marker{display:none} .nc-row>summary:hover{background:var(--hi)} .nc-rdate{font-weight:550;font-size:14px;display:grid} .nc-rdate small,.nc-dots small{font-weight:400;font-size:12.5px;color:var(--ink-2)} .nc-rsum{font-size:14px;color:var(--ink-2);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical} .nc-dots{display:flex}
 .conf-high{color:var(--ok)} .conf-medium{color:var(--warn)} .conf-low{color:var(--ink-2)}
 .pulse-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:13px;color:var(--ink-2)} .pulse-cap input{width:92px;padding:6px 10px}
-.pl{display:grid;grid-template-columns:74px minmax(0,1fr);gap:4px 16px;padding:18px 0;border-bottom:1px solid var(--edge)} .pl time{font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums} .pl time small{display:block;font-size:12px;color:var(--ink-3)} .pl h3{margin:0;font:400 23px/1.25 var(--disp);display:flex;align-items:baseline} .pl h3 i{flex:none;transform:translateY(-3px)} .pl p{margin:6px 0 0;font-size:14px;color:var(--ink-2);max-width:80ch} .pl .hl{margin-top:12px} .pl .meta{font-size:12px;color:var(--ink-3);margin-top:10px}
 table.diag td{vertical-align:top;white-space:normal} .snd-groups{display:flex;flex-wrap:wrap;gap:6px 20px;margin:10px 0;font-size:13px} .snd-groups b{font-weight:550;font-size:15px} .snd-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px} .snd-hours{display:block;width:100%;height:120px} .snd-talk td{white-space:normal;vertical-align:top;font-size:14px} .snd-talk td.n{white-space:nowrap}
 .tag{display:inline-block;font-size:12.5px;border:1px solid var(--edge-2);border-radius:2px;padding:2px 8px;margin:0 5px 2px 0;color:var(--ink-2)}
 .cols{display:grid;gap:12px 28px;grid-template-columns:repeat(auto-fit,minmax(188px,1fr))} .cols dl.ro dt,.cols dl.ro dd{padding:8px 0;font-size:14px} details>summary{list-style:none} details>summary::-webkit-details-marker{display:none}
@@ -244,7 +243,7 @@ table.diag td{vertical-align:top;white-space:normal} .snd-groups{display:flex;fl
   .main{margin-left:0;padding:max(10px,env(safe-area-inset-top)) 14px 104px} .top{grid-template-columns:42px 1fr 42px;gap:8px;top:max(8px,env(safe-area-inset-top));margin-bottom:14px} .cmd{width:42px;height:42px;padding:0;justify-content:center} .cmd span,.cmd kbd{display:none} .sys-btn{width:42px;height:42px;padding:0;justify-content:center} .sys-btn span:not(.pip){display:none}
   .top::before{inset:-12px -14px -22px} .isle-slot{width:100%;max-width:250px} .isle{max-width:calc(100vw - 28px)}
   .hero{grid-template-columns:minmax(0,1fr);min-height:0;gap:26px;padding-bottom:12px} .disc{order:-1;justify-self:center;max-width:340px;margin-top:12px} .say{font-size:clamp(50px,15.5vw,68px)} .say-sub{margin-top:14px} .hstats{margin-top:24px;grid-template-columns:repeat(3,1fr)} .hstats>div{padding:0 12px} .hstats dd{font-size:27px}
-  .tab>section,.halves>section,.split>section,.stack>section{padding:17px 15px 15px;border-radius:3px} .sig{grid-template-columns:1fr 1fr} .tree svg.wires{display:none} .tree{gap:12px} .evr{grid-template-columns:62px minmax(0,1fr) auto} .evr canvas{display:none} .pl{grid-template-columns:1fr} .nc-row>summary{grid-template-columns:minmax(0,1fr) auto} .nc-rsum{grid-column:1/-1;grid-row:2} .gname{font-size:54px} .key{min-height:42px} .key.mini{min-height:38px} input:not([type=checkbox]),select{font-size:16px} #map{height:380px} .form label{grid-template-columns:1fr 120px}
+  .tab>section,.halves>section,.split>section,.stack>section{padding:17px 15px 15px;border-radius:3px} .sig{grid-template-columns:1fr 1fr} .tree svg.wires{display:none} .tree{gap:12px} .evr{grid-template-columns:62px minmax(0,1fr) auto} .evr canvas{display:none} .nc-row>summary{grid-template-columns:minmax(0,1fr) auto} .nc-rsum{grid-column:1/-1;grid-row:2} .gname{font-size:54px} .key{min-height:42px} .key.mini{min-height:38px} input:not([type=checkbox]),select{font-size:16px} #map{height:380px} .form label{grid-template-columns:1fr 120px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
@@ -278,12 +277,12 @@ table.diag td{vertical-align:top;white-space:normal} .snd-groups{display:flex;fl
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px} .kpi{position:relative;min-height:172px;border-radius:3px;padding:18px 20px;background:radial-gradient(140% 120% at 100% 100%,rgba(196,168,245,.07),transparent 60%),#0e0e11;box-shadow:inset 0 0 0 1px var(--edge);display:flex;flex-direction:column;opacity:0;transform:translateY(22px);filter:blur(8px);transition:opacity .6s,transform .75s var(--ease),filter .6s;transition-delay:calc(var(--k)*70ms)} .kpis.is-in .kpi{opacity:1;transform:none;filter:none}
 .kpi>span{font-size:13.5px;color:var(--ink-2)} .kpi>b{font:400 40px/1.05 var(--disp);letter-spacing:-.02em;margin-top:6px;white-space:nowrap} .kpi>small{font-size:13px;color:var(--ink-2)} .viz{margin-top:auto;padding-top:14px}
 .kb{display:flex;align-items:flex-end;gap:2px;height:36px} .kb i{flex:1;border-radius:1px;background:rgba(255,255,255,.2);transform-origin:bottom;animation:gr .7s var(--ease) both;animation-delay:calc(var(--k)*18ms)} .kb .hot{box-shadow:0 0 14px rgba(200,215,255,.5)} @keyframes gr{from{transform:scaleY(0)}}
-.strip{display:block;position:relative;height:36px;border-radius:2px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.13) 0 1px,transparent 1px 12.5%),rgba(255,255,255,.035)} .strip i{position:absolute;top:7px;bottom:7px;border-radius:1px;background:var(--ice);box-shadow:0 0 10px rgba(157,188,255,.55)} .dots24{display:grid;grid-template-columns:repeat(12,1fr);gap:7px;justify-items:center;height:36px;align-content:center} .dots24 i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.1);animation:fi .4s both;animation-delay:calc(var(--k)*28ms)} .dots24 .on{background:var(--ink)}
+.strip{display:block;position:relative;height:36px;border-radius:2px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.13) 0 1px,transparent 1px 12.5%),rgba(255,255,255,.035)} .strip i{position:absolute;top:7px;bottom:7px;border-radius:1px;background:var(--ice);box-shadow:0 0 10px rgba(157,188,255,.55)}
 
 /* boards, road, power */
 .boards{display:grid;grid-template-columns:repeat(auto-fit,minmax(196px,1fr));gap:14px} .dial{position:relative;width:138px;margin:14px auto 4px;aspect-ratio:1} .dial svg{width:100%;transform:rotate(135deg)} .dial circle{fill:none;stroke-width:5;stroke:rgba(255,255,255,.08);stroke-dasharray:75 100;stroke-linecap:round} .dial circle+circle{stroke:var(--c);filter:drop-shadow(0 0 6px var(--c));transition:stroke-dasharray .8s var(--ease)} .dial b{position:absolute;inset:0;display:grid;place-content:center;grid-auto-flow:column;align-items:baseline;font:400 42px/1 var(--disp)} .dial b small{font:13px var(--ui)}
 .pcb dl{display:grid;grid-template-columns:1fr auto;margin:0;padding:4px 14px 12px;font-size:13.5px} .pcb dt{color:var(--ink-2);padding:5px 0} .pcb dd{margin:0;padding:5px 0;text-align:right;font-variant-numeric:tabular-nums} .pcb dd small{display:inline;margin-left:3px;font-size:12px}
-.asleep section:has(#pcTemp),.asleep section:has(#pcLoad),.asleep section:has(#ssd),.asleep section:has(#allSensors),.asleep #sndStat,.asleep #sndHours,.asleep section:has(#talkRows),.asleep .sh:has(#sndRange),.asleep .sh:has(+.tbl #sndRows),.asleep .tbl:has(#sndRows){display:none} .asleep .halves{grid-template-columns:1fr} #tab-pc.asleep>section:first-of-type>.sh{display:none}
+.asleep section:has(#pcTemp),.asleep section:has(#pcLoad),.asleep section:has(#ssd),.asleep section:has(#allSensors),.asleep #sndStat,.asleep #sndHours,.asleep section:has(#talkRows),.asleep .sh:has(+.tbl #sndRows),.asleep .tbl:has(#sndRows){display:none} .asleep .halves{grid-template-columns:1fr} #tab-pc.asleep>section:first-of-type>.sh{display:none}
 .ld{display:inline-block;width:74px;height:4px;border-radius:1px;background:rgba(255,255,255,.08);margin-right:12px;vertical-align:middle;overflow:hidden} .ld i{display:block;height:100%;border-radius:1px;background:var(--ink);transition:width .6s var(--ease)}
 .road{display:grid;grid-template-columns:1fr minmax(50px,.5fr) 1fr minmax(50px,.5fr) 1fr minmax(50px,.5fr) 1fr;align-items:center} .road .oc-f span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .hop{position:relative;height:2px;background:linear-gradient(90deg,#3b3b44,#5b5b67);margin:0 3px} .hop::before,.hop::after{content:"";position:absolute;top:-3px;width:8px;height:8px;border-radius:50%;background:#0f0f12;border:1.5px solid #6a6a76} .hop::before{left:-5px} .hop::after{right:-5px} .hop i{position:absolute;inset:-2px 0;overflow:hidden} .hop i::before{content:"";position:absolute;top:1px;height:4px;width:34px;border-radius:1px;background:linear-gradient(90deg,transparent,#fff);box-shadow:0 0 12px var(--ice);animation:go var(--s,2s) cubic-bezier(.45,0,.55,1) infinite} @keyframes go{from{left:-34px}to{left:100%}} .hop span{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font-size:12.5px;color:var(--ink-2);white-space:nowrap} .hop.cut{background:repeating-linear-gradient(90deg,var(--bad) 0 6px,transparent 6px 12px)} .hop.cut i{display:none} .hop.cut span{color:var(--bad)}
 .duo{display:grid;grid-template-columns:1fr 1fr} .duo>div+div{border-left:1px solid var(--edge);padding-left:20px} .duo span,.wx span{font-size:13px;color:var(--ink-2);display:block} .duo b{font:400 54px/1.05 var(--disp);letter-spacing:-.02em} .duo small,.wx small{font-size:13px;color:var(--ink-2)} .spd{display:flex;flex-direction:column} .wx{margin-top:auto;padding-top:14px;border-top:1px solid var(--edge);display:grid;grid-template-columns:auto 1fr;gap:0 14px;align-items:center} .wx span{grid-column:1/-1} .wx b{font:400 34px/1.1 var(--disp)}
@@ -361,7 +360,7 @@ html{background:#030304} body{background:none}
 .say,.pg,.big,.kpi>b,.duo b,.wx b,.blank b,.win b,.dial b,.flow em,.brk em,.gname,.hstats dd{letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums}
 .say{font-weight:200;font-size:clamp(34px,4.9vw,78px);line-height:1.14;letter-spacing:-.035em} .say em,.say i{font-style:normal} .brand{font-weight:300;font-size:17px;letter-spacing:0} .hstats dd{font-weight:200;font-size:25px;line-height:1.35}
 .pg{font-weight:200;font-size:clamp(30px,3.7vw,50px);line-height:1.15;margin-bottom:14px} .kpi>b{font-size:28px;font-weight:200;line-height:1.3} .big{font-size:38px;font-weight:200} .big small{letter-spacing:0} .duo b{font-size:37px;font-weight:200;line-height:1.25} .duo small{display:block} .wx b{font-size:24px;font-weight:200} .blank b{font-size:19px;font-weight:300;margin-top:14px} .win b{font-size:15.5px;font-weight:400;line-height:1.35} .dial b{font-size:29px;font-weight:200} .flow em,.brk em{font-size:15px;font-weight:300} .gname{font-size:42px;font-weight:200}
-.nc-sum,.pl h3{font:550 17px/1.45 var(--ui)} .rep .day,.nc-date{font-weight:200;font-size:28px}
+.nc-sum{font:550 17px/1.45 var(--ui)} .rep .day,.nc-date{font-weight:200;font-size:28px}
 
 /* black glass: the blur keeps the colour behind it but drops its brightness, so panels read black, not grey */
 :root{--glass:linear-gradient(168deg,rgba(255,255,255,.055),rgba(255,255,255,0) 26%),rgba(3,3,5,.66);--frost:blur(30px) saturate(210%) brightness(.72);
@@ -379,7 +378,7 @@ th{background:#08080b} .seg{background:rgba(0,0,0,.5)!important} .skel i{backgro
 
 /* square controls to match the panels */
 .switch input::after{border-radius:1px} .bars i{border-radius:1px 1px 0 0}
-@media (max-width:820px){.amb::before{opacity:.55} .dots24{gap:7px 4px} .dots24 i{width:7px;height:7px} .evr span,.evr small{min-width:0} .evr small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+@media (max-width:820px){.amb::before{opacity:.55} .evr span,.evr small{min-width:0} .evr small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 .marker .in{color:var(--ice)} .marker .out{color:var(--ember)}
 
 /* audit fixes */
@@ -535,7 +534,6 @@ td .sw{margin-right:8px} .fr small{display:block;color:var(--ink-2);font-size:12
         <div class="lane"><span>Low</span><canvas id="lnLow" role="img" aria-label="Low sounds, recent level"></canvas><em id="aLowV">—</em></div>
         <div class="lane"><span>Voice</span><canvas id="lnMid" role="img" aria-label="Voice range, recent level"></canvas><em id="aMidV">—</em></div>
         <div class="lane"><span>High</span><canvas id="lnHigh" role="img" aria-label="High sounds, recent level"></canvas><em id="aHighV">—</em></div>
-        <i id="aLow" hidden></i><i id="aMid" hidden></i><i id="aHigh" hidden></i>
       </div>
       <div class="gate">
         <div class="big"><span id="score">—</span><small class="tipd" tabindex="0" data-tip="How far the echo stands above the quiet room. Past the tick, it counts as motion.">dB motion</small><span class="chip" id="gateChip">quiet</span></div>
@@ -567,7 +565,6 @@ td .sw{margin-right:8px} .fr small{display:block;color:var(--ink-2);font-size:12
     </div>
   </details>
   <ul id="ins" hidden></ul>
-  <span hidden><span id="lastG"></span><span id="lastGSub"></span></span>
 </div>
 
 <!-- GESTURES -->
@@ -694,7 +691,6 @@ td .sw{margin-right:8px} .fr small{display:block;color:var(--ink-2);font-size:12
       <div class="hop" id="hop3"><span id="hop3T"></span><i></i></div>
       <div class="oc" style="--c:#9dbcff"><div class="oc-t"><span class="av" style="--c:#9dbcff"><svg viewBox="0 0 7 7" aria-hidden="true"><circle cx="2.5" cy="0.5" r=".37" style="--k:6"/><circle cx="3.5" cy="0.5" r=".37" style="--k:9"/><circle cx="4.5" cy="0.5" r=".37" style="--k:1"/><circle cx="1.5" cy="1.5" r=".37" style="--k:8"/><circle cx="3.5" cy="1.5" r=".37" style="--k:3"/><circle cx="5.5" cy="1.5" r=".37" style="--k:9"/><circle cx="0.5" cy="2.5" r=".37" style="--k:10"/><circle cx="3.5" cy="2.5" r=".37" style="--k:8"/><circle cx="6.5" cy="2.5" r=".37" style="--k:6"/><circle cx="0.5" cy="3.5" r=".37" style="--k:4"/><circle cx="1.5" cy="3.5" r=".37" style="--k:7"/><circle cx="2.5" cy="3.5" r=".37" style="--k:10"/><circle cx="3.5" cy="3.5" r=".37" style="--k:2"/><circle cx="4.5" cy="3.5" r=".37" style="--k:5"/><circle cx="5.5" cy="3.5" r=".37" style="--k:8"/><circle cx="6.5" cy="3.5" r=".37" style="--k:0"/><circle cx="0.5" cy="4.5" r=".37" style="--k:9"/><circle cx="3.5" cy="4.5" r=".37" style="--k:7"/><circle cx="6.5" cy="4.5" r=".37" style="--k:5"/><circle cx="1.5" cy="5.5" r=".37" style="--k:6"/><circle cx="3.5" cy="5.5" r=".37" style="--k:1"/><circle cx="5.5" cy="5.5" r=".37" style="--k:7"/><circle cx="2.5" cy="6.5" r=".37" style="--k:3"/><circle cx="3.5" cy="6.5" r=".37" style="--k:6"/><circle cx="4.5" cy="6.5" r=".37" style="--k:9"/></svg></span><span><b>Internet</b><small>1.1.1.1</small></span></div><div class="oc-f"><span id="nInetSub"></span></div></div>
     </div>
-    <span hidden><span id="nInet"></span><span id="nRouter"></span></span>
   </section>
   <div class="split">
     <section>
@@ -743,7 +739,7 @@ td .sw{margin-right:8px} .fr small{display:block;color:var(--ink-2);font-size:12
       <details class="fold in" id="spotBox"><summary><span>Set the exact spot</span></summary>
       <form class="find" id="findForm">
         <label for="findQ">Search an address, or paste coordinates / a Google Maps link</label>
-        <div><input id="findQ" autocomplete="off" placeholder="Jl. Merdeka 1, Jakarta  ·  -6.17, 106.82  ·  maps.app.goo.gl/…"><button class="key" type="submit">Find</button></div>
+        <div><input id="findQ" autocomplete="off" placeholder="Jl. Merdeka 1, Jakarta  ·  -6.17, 106.82"><button class="key" type="submit">Find</button></div>
         <ul class="find-res" id="findRes"></ul>
       </form></details>
       <div class="sh" style="margin-top:18px"><h2>Position</h2></div>
@@ -830,7 +826,7 @@ td .sw{margin-right:8px} .fr small{display:block;color:var(--ink-2);font-size:12
       <button class="key" id="btnSync" type="button">Sync now</button>
       <button class="key" id="btnAnalyze" type="button">Re-analyze last 24 h</button>
     </div>
-    <p class="note" id="actNote">Sync reloads the logs (free). Re-analyze sends the last 24 h of numbers (sonar, PC, power, network; never audio) to Claude, about Rp20–50 a note. One is also written automatically after 06:00.</p>
+    <p class="note" id="actNote">Sync reloads the logs (free). Re-analyze sends the last 24 h of numbers (sonar, PC, power, network; never audio) to Claude, about Rp20–50 a note.</p>
     <div id="dailyStatus" class="empty">Loading…</div>
     <div id="dailyBody"></div>
   </section>
@@ -931,7 +927,6 @@ const PX = {
   air: '.......|.##...#|#..###.|.......|.##...#|#..###.|.......', faint: '.......|...#...|.......|.#.#.#.|.......|...#...|.......', pet: '.#...#.|.#.#.#.|...#...|..###..|.#####.|.#####.|..#.#..',
   what: '..###..|.#...#.|.....#.|...##..|...#...|.......|...#...', echo: '.#####.|#.....#|..###..|.#...#.|.......|...#...|.......', level: '......#|......#|...#..#|...#..#|#..#..#|#..#..#|#..#..#',
   keys: '.......|#######|#.#.#.#|#######|#.###.#|#######|.......', far: '.......|#.....#|#.....#|#.#.#.#|#.....#|#.....#|.......', phone: '.#####.|.#...#.|.#...#.|.#...#.|.#...#.|.#.#.#.|.#####.',
-  pc: '#######|#.....#|#.....#|#######|...#...|.#####.|.......', router: '#.....#|#.....#|#.....#|#######|#.#.#.#|#######|.......', globe: '..###..|.#.#.#.|#..#..#|#######|#..#..#|.#.#.#.|..###..', tower: '#.....#|.#.#.#.|#..#..#|...#...|...#...|..###..|.#...#.',
   chip: '.#.#.#.|#######|.#...#.|##.#.##|.#...#.|#######|.#.#.#.', ram: '.......|#######|#.#.#.#|#.#.#.#|#######|#.#.#.#|.......', disk: '.#####.|#.....#|#.###.#|#.#.#.#|#.###.#|#.....#|.#####.', board: '#######|#.#...#|#.#.#.#|#...#.#|#.#...#|#.#.#.#|#######', gpu: '.......|#######|#.#.#.#|##.#.##|#.#.#.#|#######|.#.#...',
 };
 const px = (n, c) => `<span class="av" style="--c:${c}"><svg viewBox="0 0 7 7" aria-hidden="true">${PX[n].split('|').map((r, y) => [...r].map((q, x) => q === '#' ? `<circle cx="${x + .5}" cy="${y + .5}" r=".37" style="--k:${(x * 3 + y * 5) % 11}"/>` : '').join('')).join('')}</svg></span>`;
@@ -943,7 +938,6 @@ const ART = {
   fly1: () => ART.fly(1),
   sleep: () => `<svg class="art nap" viewBox="-58 -10 116 108" aria-hidden="true"><path class="ln" d="M-46 -2H46"/><g class="sway"><path class="ln" d="M-4 -2V9M4 -2V9"/><path class="wg" d="M-1 7C-21 14 -25 42 -13 64C-6 57 -1 42 -1 7Z"/><path class="wg" d="M1 7C21 14 25 42 13 64C6 57 1 42 1 7Z"/><path class="bd" d="M-8 62Q-10 72 -7 77L-10 90L-2 81H2L10 90L7 77Q10 72 8 62Q0 55 -8 62Z"/><path class="lid" d="M-5 71q2 2.4 4 0M1 71q2 2.4 4 0"/></g><g class="zz"><circle cx="25" cy="58" r="1.6"/><circle cx="33" cy="47" r="2.2"/><circle cx="42" cy="34" r="3"/></g></svg>`,
   plug: () => `<svg class="art plug" viewBox="0 0 200 84" aria-hidden="true"><g class="in"><path class="ln" d="M-10 58C28 58 26 26 54 26S84 42 104 42"/><rect class="wg" x="102" y="29" width="25" height="26" rx="6"/><path class="ln" d="M127 36h11M127 48h11"/></g><g class="spark"><path d="M145 26l-4 -9M151 42h-5M145 58l-4 9"/></g><rect class="wg" x="158" y="22" width="32" height="40" rx="10"/><path class="ln" d="M167 36h5M167 48h5M190 42h20"/></svg>`,
-  line: () => `<svg class="art flat" viewBox="0 0 220 60" aria-hidden="true"><path class="ln" d="M0 30H78q6 0 9 -9t8 18t8 -26t8 26t8 -9H220"/><path class="run" pathLength="100" d="M0 30H78q6 0 9 -9t8 18t8 -26t8 26t8 -9H220"/></svg>`,
 };
 const empty = (art, t, s, more = '') => `<div class="blank">${ART[art]()}<b>${t}</b>${s ? `<p>${s}</p>` : ''}${more}</div>`;
 function fill(el, key, html) { if (el._k === key) return false; el._k = key; el.innerHTML = html; el.classList.remove('swap'); if (!RM) { void el.offsetWidth; el.classList.add('swap'); } return true; }
@@ -1132,7 +1126,7 @@ function drawHeat(s) {                               // a punch card: the dot gr
 function deskToday(s) { return sittings(s).reduce((a, [x, y]) => a + Math.max(0, y - Math.max(x, s.day0)), 0); }
 
 function insights(s) {
-  const ev = s.events.filter(e => !e.sim), durs = ev.map(e => e.end - e.start).sort((a, b) => a - b), speeds = ev.map(e => e.speed).sort((a, b) => a - b);
+  const ev = s.events.filter(e => !e.sim), durs = ev.map(e => e.end - e.start).sort((a, b) => a - b), speeds = ev.map(e => e.speed).filter(v => v != null).sort((a, b) => a - b);
   const med = a => a.length ? a[Math.floor(a.length / 2)] : null;
   const items = [
     ['Last movement', s.last_motion ? `${fmtDur(s.now - s.last_motion)} ago` : 'none yet'],
@@ -1140,7 +1134,7 @@ function insights(s) {
     ['Time at the desk today', `${fmtDur(deskToday(s))} · ${s.sessions_today} sittings`],
     ['Busiest hour this week', s.busiest_hour == null ? '—' : `${String(s.busiest_hour).padStart(2, '0')}:00–${String((s.busiest_hour + 1) % 24).padStart(2, '0')}:00`],
     ['Longest stillness', fmtDur(s.longest_quiet_s)],
-    ['Typical event', durs.length ? `${fmtDur(med(durs))} at ${med(speeds).toFixed(2)} m/s` : '—'],
+    ['Typical event', durs.length ? fmtDur(med(durs)) + (speeds.length ? ` at ${med(speeds).toFixed(2)} m/s` : '') : '—'],
     ['Logging since', s.logged_since ? dayTime(s.logged_since) : '—'],
   ];
   $('ins').innerHTML = items.map(([k, v]) => `<li><span>${k}</span><span>${v}</span></li>`).join('');
@@ -1170,7 +1164,7 @@ let EV_KEY = '', EV_SEL = null, EV_PINNED = false, EV_ROWS = [], EV_SEEN = null,
 const KICON = { flutter: 'air', faint: 'faint', insect: 'bug', 'pet-or-small': 'pet', typing: 'keys' }, face = e => KICON[e.kind] || LANES[laneOf(e)][3];
 // one story per movement: the diagnosed cause and how sure the PC was, looked up by start time on every page
 const KINDS = new Map(), CONF = new Map(), at10 = t => Math.round(t * 10), noteKinds = E => E.forEach(e => KINDS.set(at10(e.start), e.kind || 'unexplained')), sure = e => e.conf ?? CONF.get(at10(e.start));
-const paceOf = e => laneOf(e) === 'sound' ? fmtDur(e.end - e.start) : `${fmtDur(e.end - e.start)} at ${e.speed.toFixed(2)} m/s`;       // a knock has no speed worth reading
+const paceOf = e => laneOf(e) === 'sound' || e.speed == null ? fmtDur(e.end - e.start) : `${fmtDur(e.end - e.start)} at ${e.speed.toFixed(2)} m/s`;       // a knock has no speed worth reading
 // neighbours with the same cause become one row
 function bunch(rows) { const G = []; for (const e of rows) { const g = G[G.length - 1]; if (g && g.name === evName(e) && g.sim === !!e.sim && g.tail.start - e.start < 3600) { g.ids.push(e.id); g.tail = e; } else G.push({ e, kind: e.kind, name: evName(e), sim: !!e.sim, ids: [e.id], tail: e }); } return G; }
 const evRow = g => { const e = g.e, n = g.ids.length; return `<button type="button" class="evr${EV_SEEN && !EV_SEEN.has(e.id) && e.start > Date.now() / 1000 - 120 ? ' new' : ''}" data-id="${e.id}" data-ids="${g.ids.join()}" aria-pressed="${g.ids.includes(EV_SEL)}"><span></span><span><b>${esc(g.name)}${n > 1 ? `<i class="times">×${n}</i>` : ''}${e.sim ? ' · test' : ''}</b><small>${n > 1 ? hhmm(g.tail.start) === hhmm(e.start) ? 'within a minute' : `${hhmm(g.tail.start)} to ${hhmm(e.start)}` : `${paceOf(e)} · ${esc(evWay(e))}`}</small></span>${e.has_sig ? `<canvas aria-hidden="true" class="fp" data-id="${e.id}" width="48" height="42"></canvas>` : '<span></span>'}<time>${hhmm(e.start)}<br>${new Date(e.start * 1000).toLocaleDateString([], { day: 'numeric', month: 'short' })}</time></button>`; };
@@ -1253,9 +1247,7 @@ function tables(s) {
   $('uptime').textContent = `up ${fmtDur(s.uptime_s)}`;
   // gestures tab
   gestures();
-  $('waveSw').checked = s.wave_action === 'media';
-  const g = s.gestures[0];
-  $('lastG').textContent = g ? GNAME[g.gesture] || g.gesture : '—'; $('lastGSub').textContent = g ? `${fmtDur(s.now - g.t)} ago${g.sim ? ' · test' : ''}` : '';
+  if (!$('waveSw').disabled) $('waveSw').checked = s.wave_action === 'media';
 }
 
 $('evMore').addEventListener('click', async () => {
@@ -1273,9 +1265,9 @@ $('evMore').addEventListener('click', async () => {
 });
 
 // ---- fingerprints: each event's echo spectrum, fetched once and cached (they never change)
-const SIG = new Map();
+const SIG = new Map(), keep = (map, most) => { for (const k of map.keys()) { if (map.size <= most) break; map.delete(k); } };
 async function sig(id) {
-  if (!SIG.has(id)) SIG.set(id, getJSON(`/api/sig?id=${id}`).catch(() => null));
+  keep(SIG, 400); if (!SIG.has(id)) SIG.set(id, getJSON(`/api/sig?id=${id}`).catch(() => null));
   return SIG.get(id);
 }
 function drawSig(cv, s) {
@@ -1316,7 +1308,7 @@ const REF = [
 function drawRef() { fill($('glist'), 'x', REF.map(([k, n, d]) => `<li>${gest2d(k)}<div><b>${n}</b><p>${d}</p></div></li>`).join('')); }
 
 async function refreshSlow() {
-  try { const s = await getJSON('/api/summary'); window._sum = s; insights(s); tables(s); kpis(s); ready('gest'); if (TAB === 'live') drawHeat(s); } catch (e) {}
+  try { const s = await getJSON('/api/summary'); window._sum = s; insights(s); tables(s); kpis(s); ready('gest'); if (TAB === 'live') drawHeat(s); } catch (e) { console.error('summary:', e); }
 }
 async function refreshDay() { const tl = await getJSON('/api/timeline?hours=24'); window._tl = tl; if (window._sum) kpis(window._sum); drawDay(tl); ready('live'); }
 
@@ -1338,10 +1330,7 @@ function onLive(d) {
   $('snr').textContent = sign(d.snr_db, 1);
   $('health').textContent = d.health === 'ok' ? 'healthy' : d.health === 'carrier-weak' ? 'speaker volume too low' : 'speaker muted or volume changed';
   $('health').style.color = d.health === 'ok' ? '' : C.bad;
-  if (d.audio) for (const [k, id] of [['low', 'aLow'], ['mid', 'aMid'], ['high', 'aHigh']]) {
-    const v = d.audio[k], pct = Math.max(0, Math.min(100, (v + 90) / 70 * 100));   // -90..-20 dBFS
-    $(id).style.width = pct + '%'; $(id + 'V').textContent = v.toFixed(0) + ' dB';
-  }
+  if (d.audio) for (const [k, id] of [['low', 'aLowV'], ['mid', 'aMidV'], ['high', 'aHighV']]) $(id).textContent = d.audio[k].toFixed(0) + ' dB';
   $('resid').textContent = (d.score - (window._quiet ?? d.score)).toFixed(1);
   if (!d.motion) window._quiet = window._quiet == null ? d.score : window._quiet * 0.98 + d.score * 0.02;
   if (d.gesture) { SIG.delete(d.gesture.id); showGesture(d.gesture); refreshSlow(); }
@@ -1386,10 +1375,11 @@ $('btnListen').addEventListener('click', () => {
 
 // ---- wave action switch
 $('waveSw').addEventListener('change', async e => {
-  const want = e.target.checked ? 'media' : 'off';
-  try { const r = await fetch(`/api/settings?wave_action=${want}`, { method: 'POST' }); if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const want = e.target.checked ? 'media' : 'off'; e.target.disabled = true;
+  try { await post(`/api/settings?wave_action=${want}`); if (window._sum) window._sum.wave_action = want;
     $('waveNote').textContent = want === 'media' ? 'On. A wave now presses play/pause on the PC.' : 'Off.'; }
   catch (err) { e.target.checked = !e.target.checked; $('waveNote').textContent = `Could not change it: ${err.message}`; }
+  e.target.disabled = false;
 });
 
 // ---- shared time-series screen: lines, stacked areas, bars and dots over a time axis
@@ -1505,7 +1495,8 @@ async function loadPower(full) {
   $('pw24').textContent = f1(p.avg_w_24h, 0); $('pw24k').textContent = `${f1(p.kwh_24h, 2)} kWh over ${f1(p.logged_h_24h, 1)} h logged`;
   $('pwMonth').textContent = rp(p.month_rp); $('pwMonthK').textContent = p.month_kwh ? `${f1(p.month_kwh, 0)} kWh in 30 days at the 24 h average` : 'needs a few hours of data';
   $('pwTariff').textContent = `Rp${(+st.tariff_rp).toLocaleString('id-ID')}/kWh`; $('pwTariffL').textContent = st.tariff_label;
-  $('pwDaysBox').hidden = !p.days.some(d => d.logged_h > 0); $('pwDays').innerHTML = p.days.filter(d => d.logged_h > 0).reverse().map(d => `<tr><td>${d.day}</td><td class="n">${f1(d.kwh, 2)}</td><td class="n">${rp(d.rp)}</td><td class="n">${d.avg_w ? f1(d.avg_w, 0) + ' W' : '—'}</td><td class="n">${d.peak_w ? f1(d.peak_w, 0) + ' W' : '—'}</td><td class="n">${f1(d.logged_h, 1)} h</td></tr>`).join('');
+  const useRow = (name, d) => `<tr><td>${esc(name)}</td><td class="n">${f1(d.kwh, 2)}</td><td class="n">${rp(d.rp)}</td><td class="n">${d.avg_w ? f1(d.avg_w, 0) + ' W' : '—'}</td><td class="n">${d.peak_w ? f1(d.peak_w, 0) + ' W' : '—'}</td><td class="n">${f1(d.logged_h, 1)} h</td></tr>`;
+  $('pwDaysBox').hidden = !p.days.some(d => d.logged_h > 0); $('pwDays').innerHTML = p.days.filter(d => d.logged_h > 0).reverse().map(d => useRow(d.day, d)).join('');
   const f = $('pwForm'); if (!f.contains(document.activeElement)) for (const k of ['tariff_rp', 'tariff_label', 'overhead_w', 'psu_eff', 'extra_w']) f.elements[k].value = st[k];
   if (full && !none) {
     const tl = await getJSON('/api/pc/timeline?hours=24&cols=wall_w,cpu_w,gpu_w'), now = Date.now() / 1000, eff = +st.psu_eff;
@@ -1520,7 +1511,7 @@ async function loadPower(full) {
 $('pwForm').addEventListener('submit', async e => {
   e.preventDefault();
   const q = new URLSearchParams(new FormData(e.target));
-  try { const r = await fetch(`/api/pc/settings?${q}`, { method: 'POST' }); if (!r.ok) throw new Error(`HTTP ${r.status}, check the numbers`); $('pwSaved').textContent = 'Saved. New samples use it right away.'; loadPower(true); }
+  try { await post(`/api/pc/settings?${q}`); $('pwSaved').textContent = 'Saved. New samples use it right away.'; loadPower(true); }
   catch (err) { $('pwSaved').textContent = `Not saved: ${err.message}`; }
 });
 document.querySelectorAll('.presets [data-t]').forEach(b => b.addEventListener('click', () => { $('pwForm').elements.tariff_rp.value = b.dataset.t; $('pwForm').elements.tariff_label.value = b.dataset.l; }));
@@ -1531,9 +1522,7 @@ async function loadNet(full) {
   const [s, n] = await Promise.all([getJSON('/api/net/summary'), getJSON('/api/pc/now')]);
   const st = s.stats || {}, i1 = st['1.1.1.1'] || {}, rt = st.router || {};
   hops(s);
-  $('nInet').textContent = s.now['1.1.1.1'] == null ? 'lost' : f1(s.now['1.1.1.1'], 0);
   $('nInetSub').textContent = i1['1h'] ? `${f1(i1['1h'].loss_pct)}% lost this hour` : '';
-  $('nRouter').textContent = s.now.router == null ? 'lost' : f1(s.now.router, 0);
   $('nRouterSub').textContent = rt['1h'] ? `${f1(rt['1h'].loss_pct)}% lost this hour` : '';
   const last = s.speedtests.find(x => !x.err);
   $('nSpeed').textContent = last ? f1(last.down, 0) : '—'; $('nUp').textContent = last ? f1(last.up, 0) : '—';
@@ -1560,7 +1549,7 @@ async function loadNet(full) {
 $('btnSpeed').addEventListener('click', async () => {
   const b = $('btnSpeed'); b.disabled = true; $('spNote').textContent = 'Testing… about 10 s';
   try {
-    await fetch('/api/net/speedtest', { method: 'POST' });
+    await post('/api/net/speedtest');
     for (let i = 0; i < 30; i++) { await new Promise(r => setTimeout(r, 2000)); const s = await getJSON('/api/net/summary'); if (!s.speed_running) break; }
     const s = await getJSON('/api/net/summary'), x = s.speedtests[0];
     $('spNote').textContent = x && !x.err ? `↓ ${f1(x.down, 0)} · ↑ ${f1(x.up, 0)} Mbit/s` : `Failed: ${x ? x.err : 'no result'}`;
@@ -1624,9 +1613,8 @@ async function confirmPin(lat, lon, how) {
   if (!confirm(`Pin this PC at ${lat.toFixed(5)}, ${lon.toFixed(5)}${how === 'device' ? ' (from this device)' : ''}?`)) return;
   $('pinNote').textContent = 'Saving your pin…';
   try {
-    const r = await fetch(`/api/net/pin?lat=${lat}&lon=${lon}`, { method: 'POST' });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    showGeo(await r.json()); setPinMode(false); $('pinNote').textContent = 'Pinned. Weather and the area name now use your pin.';
+    const g = await post('/api/net/pin', { lat, lon }); if (g.error) throw new Error(g.error);
+    showGeo(g); setPinMode(false); $('pinNote').textContent = 'Pinned. Weather and the area name now use your pin.';
   } catch (e) { $('pinNote').textContent = `Could not save the pin: ${e.message}`; }
 }
 function setPinMode(on) {
@@ -1645,12 +1633,12 @@ $('btnHere').addEventListener('click', () => {
 });
 $('btnUnpin').addEventListener('click', async () => {
   if (!confirm('Remove your pin and go back to the automatic position?')) return;
-  try { const r = await fetch('/api/net/pin?clear=1', { method: 'POST' }); if (!r.ok) throw new Error(`HTTP ${r.status}`); showGeo(await r.json()); $('pinNote').textContent = 'Pin removed.'; }
+  try { const g = await post('/api/net/pin', { clear: true }); if (g.error) throw new Error(g.error); showGeo(g); $('pinNote').textContent = 'Pin removed.'; }
   catch (e) { $('pinNote').textContent = `Could not remove the pin: ${e.message}`; }
 });
 $('btnGeo').addEventListener('click', async () => {
   $('geoNote').textContent = 'Locating… up to 30 s';
-  try { const r = await (await fetch('/api/net/geo', { method: 'POST' })).json(); if (r.error) throw new Error(r.error); loadNet(false); }
+  try { const r = await post('/api/net/geo'); if (r.error) throw new Error(r.error); loadNet(false); }
   catch (e) { $('geoNote').textContent = `Could not locate: ${e.message}`; }
 });
 
@@ -1683,12 +1671,12 @@ async function loadMap(full) {
     const pts = [[s.geo.lat, s.geo.lon], ...p.hops.filter(h => h.lat != null).map(h => [h.lat, h.lon])];
     L.polyline(pts, { color: '#9dbcff', weight: 2, dashArray: '4 4' }).addTo(geoMap.over.path);
     p.hops.filter(h => h.lat != null).forEach(h => L.circleMarker([h.lat, h.lon], { radius: 4, color: '#9dbcff', weight: 1, fillOpacity: .9 })
-      .bindTooltip(`hop ${h.n} · ${h.ip} · ${h.ms ?? '?'} ms · ${esc(h.city || '')}`).addTo(geoMap.over.path));
+      .bindTooltip(`hop ${h.n} · ${esc(h.ip)} · ${h.ms ?? '?'} ms · ${esc(h.city || '')}`).addTo(geoMap.over.path));
   }
   // rain radar: latest RainViewer frame
   try {
     const rv = await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json(), fr = rv.radar.past.at(-1);
-    const url = `${rv.host}${fr.path}/256/{z}/{x}/{y}/2/1_1.png`;
+    const url = `https://tilecache.rainviewer.com${fr.path}/256/{z}/{x}/{y}/2/1_1.png`;
     if (url !== RAIN_URL) { RAIN_URL = url; geoMap.over.rain.clearLayers(); L.tileLayer(url, { opacity: .55, maxNativeZoom: 7, maxZoom: 19, attribution: 'RainViewer' }).addTo(geoMap.over.rain); }
   } catch (e) { /* radar is optional */ }
 }
@@ -1702,11 +1690,11 @@ $('findForm').addEventListener('submit', async e => {
   const q = $('findQ').value.trim(); if (!q) return;
   const c = coordsFrom(q);
   if (c) { geoMap.map && geoMap.map.setView(c, 18); confirmPin(c[0], c[1], 'paste'); return; }
-  if (/goo\.gl|maps\.app/.test(q)) { $('findRes').innerHTML = '<li class="note">Short links hide the coordinates. Open it, tap the pin, and copy the numbers shown (like -6.40, 106.81), or use "Share › Copy link" from the full map.</li>'; return; }
+  if (/goo\.gl|maps\.app/.test(q)) { $('findRes').innerHTML = '<li class="note">Short links hide the coordinates. Open it, tap the pin, and copy the numbers shown (like -6.17, 106.82), or use "Share › Copy link" from the full map.</li>'; return; }
   $('findRes').innerHTML = '<li class="note">Searching…</li>';
   try {
     const r = await (await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=id&q=${encodeURIComponent(q)}`)).json();
-    $('findRes').innerHTML = r.length ? r.map(x => `<li><button type="button" class="find-hit" data-lat="${x.lat}" data-lon="${x.lon}">${esc(x.display_name)}</button></li>`).join('') : '<li class="note">No match. Try the street and kelurahan, or paste coordinates.</li>';
+    $('findRes').innerHTML = r.length ? r.map(x => `<li><button type="button" class="find-hit" data-lat="${+x.lat}" data-lon="${+x.lon}">${esc(x.display_name)}</button></li>`).join('') : '<li class="note">No match. Try the street and kelurahan, or paste coordinates.</li>';
     document.querySelectorAll('.find-hit').forEach(b => b.addEventListener('click', () => {
       geoMap.map && geoMap.map.setView([+b.dataset.lat, +b.dataset.lon], 18);
       $('findRes').innerHTML = '<li class="note">Zoomed in. Press "Pin home on the map" and tap your exact roof.</li>'; setPinMode(true);
@@ -1715,7 +1703,7 @@ $('findForm').addEventListener('submit', async e => {
 });
 $('btnTrace').addEventListener('click', async () => {
   $('traceNote').textContent = 'Tracing… about a minute';
-  try { await fetch('/api/intel/trace', { method: 'POST' }); setTimeout(() => { loadMap(true); $('traceNote').textContent = ''; }, 60000); }
+  try { await post('/api/intel/trace'); setTimeout(() => { loadMap(true); $('traceNote').textContent = ''; }, 60000); }
   catch (e) { $('traceNote').textContent = `Failed: ${e.message}`; }
 });
 
@@ -1723,9 +1711,9 @@ $('btnTrace').addEventListener('click', async () => {
 async function loadAlerts() {
   const i = await getJSON('/api/intel');
   $('topic').textContent = i.ntfy_topic;
-  $('rules').innerHTML = i.rules.map(r => `<label class="switch"><input type="checkbox" data-rule="${r.key}"${r.on ? ' checked' : ''}><span>${esc(r.desc)}</span></label>`).join('');
+  $('rules').innerHTML = i.rules.map(r => `<label class="switch"><input type="checkbox" data-rule="${esc(r.key)}"${r.on ? ' checked' : ''}><span>${esc(r.desc)}</span></label>`).join('');
   document.querySelectorAll('#rules input').forEach(cb => cb.addEventListener('change', async () => {
-    try { const res = await fetch(`/api/intel/settings?alert_${cb.dataset.rule}=${cb.checked ? 'on' : 'off'}`, { method: 'POST' }); if (!res.ok) throw new Error(res.status); }
+    try { await post(`/api/intel/settings?alert_${cb.dataset.rule}=${cb.checked ? 'on' : 'off'}`); }
     catch (e) { cb.checked = !cb.checked; $('testNote').textContent = `Could not save: ${e.message}`; }
   }));
   const P = { home: 'At home', away: 'Away', unknown: 'Phone offline' }, pr = i.presence;
@@ -1737,7 +1725,8 @@ async function loadAlerts() {
   $('alertEmpty').hidden = i.alerts.length > 0;
 }
 $('presDev').addEventListener('change', async e => {
-  await fetch(`/api/intel/settings?presence_device=${encodeURIComponent(e.target.value)}`, { method: 'POST' });
+  try { await post(`/api/intel/settings?presence_device=${encodeURIComponent(e.target.value)}`); }
+  catch (err) { $('testNote').textContent = `Could not save: ${err.message}`; }
   setTimeout(() => loadAlerts().catch(() => {}), 3000);
 });
 $('btnCopyTopic').addEventListener('click', async () => {
@@ -1747,7 +1736,7 @@ $('btnCopyTopic').addEventListener('click', async () => {
 });
 $('btnTestAlert').addEventListener('click', async () => {
   const b = $('btnTestAlert'); b.disabled = true; $('testNote').textContent = 'Sending…';
-  try { const r = await (await fetch('/api/intel/test', { method: 'POST' })).json(); $('testNote').textContent = r.sent ? 'Sent. Check your phone.' : 'Could not reach ntfy.sh from the PC.'; loadAlerts(); }
+  try { const r = await post('/api/intel/test'); $('testNote').textContent = r.sent ? 'Sent. Check your phone.' : 'Could not reach ntfy.sh from the PC.'; loadAlerts(); }
   catch (e) { $('testNote').textContent = `Failed: ${e.message}`; }
   b.disabled = false;
 });
@@ -1845,12 +1834,12 @@ function redrawAll() {
 // ---- daily notes
 async function loadDaily(rethrow) {
   let r;
-  try { r = await getJSON('/api/reports'); r.reports = r.reports.filter(x => !x.day.includes(':')); }
+  try { r = await getJSON('/api/reports'); r.reports = r.reports.filter(x => x.day.startsWith('live:')); }
   catch (e) { $('dailyStatus').textContent = `Could not load notes: ${e.message}`; if (rethrow) throw e; return; }
   $('dailyCost').textContent = `${r.count_all} notes · about Rp${Math.round(r.spent_usd_all * 16500).toLocaleString('id-ID')} spent so far`;
   if (!r.reports.length) {
     $('dailyStatus').textContent = r.has_key
-      ? 'No note yet. Press "Re-analyze last 24 h" for one now, or wait for the automatic run after 06:00.'
+      ? 'No note yet. Press "Re-analyze last 24 h" for one now.'
       : 'No API key yet: put ANTHROPIC_API_KEY=... in desk-sonar/.env. Logging continues meanwhile.';
     $('dailyBody').innerHTML = ''; return;
   }
@@ -1858,10 +1847,10 @@ async function loadDaily(rethrow) {
   const AREA = { room: 'Room', pc: 'PC', power: 'Power', network: 'Network' };
   const RANK = { warn: 3, watch: 2, info: 1, good: 0 };
   const LVL_TXT = { warn: 'needs a look', watch: 'keep an eye on', info: 'normal', good: 'good' };
-  // "live 2026-10-26 13:21" = on-demand note over the last 24 h; "2026-10-25" = the automatic full-day note
+  // "live:2026-10-26 13:21" = asked for by hand, over the last 24 h; "live:2026-10-25" = the whole-day note of the first version
   const title = rep => {
-    const live = rep.day.startsWith('live '), d = new Date((live ? rep.day.slice(5) : rep.day + ' 12:00').replace(' ', 'T'));
-    const date = isNaN(d) ? rep.day : d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+    const key = rep.day.slice(5), live = key.includes(' '), d = new Date((live ? key : key + ' 12:00').replace(' ', 'T'));
+    const date = isNaN(d) ? key : d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
     return { date, kind: live ? `last 24 h, written ${new Date(rep.created * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'whole day, automatic' };
   };
   const stale = rep => r.cleanup_ts && rep.created < r.cleanup_ts
@@ -1907,6 +1896,12 @@ async function getJSON(path) {
   if (!r.ok) throw new Error(`${path} → HTTP ${r.status}`);
   return r.json();
 }
+// change something on the PC: it only listens to this site, which the header proves, and says what was wrong
+async function post(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'X-Uranium': '1' }, body: body && JSON.stringify(body) });
+  if (!r.ok) throw new Error(await r.json().then(x => x.error, () => `HTTP ${r.status}`));
+  return r.json();
+}
 let lastSync = null;
 $('btnSync').addEventListener('click', async () => {
   const b = $('btnSync'); b.disabled = true; $('actNote').style.color = ''; $('actNote').textContent = 'Syncing with the PC…';
@@ -1932,7 +1927,7 @@ $('btnAnalyze').addEventListener('click', async () => {
   const b = $('btnAnalyze'); b.disabled = true; const t0 = Date.now(); $('actNote').style.color = '';
   const tick = setInterval(() => $('actNote').textContent = `Claude is reading the last 24 h… ${Math.round((Date.now() - t0) / 1000)} s`, 500);
   try {
-    const r = await getJSON('/api/analyze_now?hours=24');
+    const r = await post('/api/analyze_now?hours=24');
     $('actNote').textContent = r.skipped ? `Not run: ${r.skipped}` : r.error ? `Failed: ${r.error}` : `Done in ${Math.round((Date.now() - t0) / 1000)} s, about Rp${r._meta.cost_idr}.`;
   } catch (e) { $('actNote').textContent = `Failed: ${e.message}`; }
   clearInterval(tick); b.disabled = false; loadDaily();
@@ -1969,24 +1964,26 @@ async function loadPulse() {
   $('notesCost').textContent = `live notes so far: ${r.all_time.calls} · ${rp1(r.all_time.spent_idr)}`;
   $('pulseToggle').setAttribute('aria-pressed', r.on); $('pulseToggle').textContent = r.on ? 'Live notes on' : 'Live notes off';
   if (document.activeElement !== $('pulseCap')) $('pulseCap').value = r.cap_idr;
-  { const h = pulseFeed(PULSE); if ($('pulseFeed')._k !== h) { $('pulseFeed')._k = h; $('pulseFeed').innerHTML = h; } } 0 && ('<div class="empty">No live note yet. The first one comes at the next 10-minute mark when something changed, or press "Read the last 10 min now".</div>');
+  { const h = pulseFeed(PULSE); if ($('pulseFeed')._k !== h) { $('pulseFeed')._k = h; $('pulseFeed').innerHTML = h; } }
   $('pulseMore').hidden = PULSE_ALL || PULSE.length < 30; $('pulseShown').textContent = PULSE.length ? `${PULSE.length} shown` : '';
 }
 $('pulseMore').addEventListener('click', () => { PULSE_ALL = true; loadPulse(); });
 $('btnPulse').addEventListener('click', async () => {
   const b = $('btnPulse'); b.disabled = true; const t0 = Date.now();
   const tick = setInterval(() => $('pulseNote').textContent = `Claude is reading the last 10 minutes… ${Math.round((Date.now() - t0) / 1000)} s`, 500);
-  try { const r = await getJSON('/api/pulse/run'); $('pulseNote').textContent = r.skipped ? `Not run: ${r.skipped}` : r.error ? `Failed: ${r.error}` : `Done in ${Math.round((Date.now() - t0) / 1000)} s, ${rp1(r._meta && r._meta.cost_idr)}.`; }
+  try { const r = await post('/api/pulse/run'); $('pulseNote').textContent = r.skipped ? `Not run: ${r.skipped}` : r.error ? `Failed: ${r.error}` : `Done in ${Math.round((Date.now() - t0) / 1000)} s, ${rp1(r._meta && r._meta.cost_idr)}.`; }
   catch (e) { $('pulseNote').textContent = `Failed: ${e.message}`; }
   clearInterval(tick); b.disabled = false; loadPulse();
 });
 $('pulseToggle').addEventListener('click', async () => {
   const on = $('pulseToggle').getAttribute('aria-pressed') !== 'true';
-  await fetch(`/api/pulse/settings?on=${on ? 1 : 0}`, { method: 'POST' }); loadPulse();
+  try { await post(`/api/pulse/settings?on=${on ? 1 : 0}`); } catch (e) { $('pulseNote').textContent = `Could not change it: ${e.message}`; }
+  loadPulse();
 });
 $('pulseCap').addEventListener('change', async () => {
   const v = Math.max(0, Math.min(20000, Math.round(+$('pulseCap').value || 0)));
-  await fetch(`/api/pulse/settings?cap=${v}`, { method: 'POST' }); $('pulseCap').blur(); loadPulse();
+  try { await post(`/api/pulse/settings?cap=${v}`); } catch (e) { $('pulseNote').textContent = `Could not save it: ${e.message}`; }
+  $('pulseCap').blur(); loadPulse();
 });
 
 const SCOPE_TXT = { day: ['Daily', 'hour by hour against the same hours of the last 7 days', 'Write today so far'],
@@ -2029,7 +2026,7 @@ async function loadDeep() {
 $('btnDeep').addEventListener('click', async () => {
   const b = $('btnDeep'); b.disabled = true; const t0 = Date.now(), scope = NOTE_SCOPE;
   const tick = setInterval(() => $('deepNote').textContent = `Claude is reading the ${scope === 'day' ? 'day' : scope === 'month' ? 'month' : 'whole history'}… ${Math.round((Date.now() - t0) / 1000)} s`, 500);
-  try { const r = await getJSON(`/api/notes/run?scope=${scope}`); $('deepNote').textContent = r.skipped ? `Not run: ${r.skipped}` : r.error ? `Failed: ${r.error}` : `Done in ${Math.round((Date.now() - t0) / 1000)} s, ${rp1(r._meta && r._meta.cost_idr)}.`; }
+  try { const r = await post(`/api/notes/run?scope=${scope}`); $('deepNote').textContent = r.skipped ? `Not run: ${r.skipped}` : r.error ? `Failed: ${r.error}` : `Done in ${Math.round((Date.now() - t0) / 1000)} s, ${rp1(r._meta && r._meta.cost_idr)}.`; }
   catch (e) { $('deepNote').textContent = `Failed: ${e.message}`; }
   clearInterval(tick); b.disabled = false; if (NOTE_SCOPE === scope) loadDeep();
 });
@@ -2118,8 +2115,7 @@ function drawEcho() {
 }
 $('echoToggle').addEventListener('click', async () => {
   const on = $('echoToggle').getAttribute('aria-pressed') !== 'true';
-  await fetch(`/api/echo/settings?on=${on ? 1 : 0}`, { method: 'POST' });
-  loadEcho().catch(() => {});
+  try { await post(`/api/echo/settings?on=${on ? 1 : 0}`); await loadEcho(); } catch (e) { $('echoStatus').textContent = `Could not change it: ${e.message}`; }
 });
 
 let dirty = false;
@@ -2421,8 +2417,7 @@ const CMDS = [...[...document.querySelectorAll('.tab-btn')].map(b => ({ g: 'Go t
   { g: 'Do', n: 'Listen to the echo', i: DOTI, f: () => { showTab('live'); $('btnListen').click(); } },
   { g: 'Do', n: 'Run a speed test', i: DOTI, f: () => { showTab('net'); $('btnSpeed').click(); } },
   { g: 'Do', n: 'Trace the internet path', i: DOTI, f: () => { showTab('map'); $('btnTrace').click(); } },
-  { g: 'Do', n: 'Write a live note now', s: 'asks Claude, about Rp15', i: DOTI, f: () => { NOTE_SCOPE = 'pulse'; showTab('daily'); $('btnPulse').click(); } },
-  { g: 'Do', n: 'Switch the Sewa and Cost theme', s: () => { try { return localStorage.getItem('sonarTheme') || 'auto'; } catch (e) { return 'auto'; } }, i: DOTI, f: () => { const T = ['auto', 'light', 'dark']; try { localStorage.setItem('sonarTheme', T[(T.indexOf(localStorage.getItem('sonarTheme') || 'auto') + 1) % 3]); } catch (e) {} } }];
+  { g: 'Do', n: 'Write a live note now', s: 'asks Claude, about Rp15', i: DOTI, f: () => { NOTE_SCOPE = 'pulse'; showTab('daily'); $('btnPulse').click(); } }];
 let cmHits = [], cmI = 0;
 const MORE = $('navMore'), DOCK = ['live', 'pc', 'net', 'daily'];
 function moreMark() { const b = document.querySelector('.tab-btn[role=tab][aria-selected="true"]'), out = b && !DOCK.includes(b.dataset.tab); MORE.classList.toggle('on', !!out); $('navMoreT').textContent = out ? b.textContent.trim().split(' & ')[0] : 'More'; }

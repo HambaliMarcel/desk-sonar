@@ -72,7 +72,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:0;box-sh
 ::placeholder{color:var(--ink-3);opacity:1}
 input[type=checkbox]{accent-color:var(--ink);width:16px;height:16px;margin:0}
 .lamp{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;white-space:nowrap}
-.pip,.lamp i{width:7px;height:7px;border-radius:50%;background:#5b5a64;flex:none}
+.lamp i{width:7px;height:7px;border-radius:50%;background:#5b5a64;flex:none}
 .lamp[data-on="1"] i{background:var(--ok)} .lamp[data-on="0"] i{background:var(--bad)}
 dialog{border:0;border-radius:var(--r);padding:22px;width:min(560px,calc(100vw - 24px));color:var(--ink);background:linear-gradient(168deg,rgba(255,255,255,.07),rgba(255,255,255,0) 40%),rgba(4,4,7,.86);box-shadow:var(--rim);
   -webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost)}

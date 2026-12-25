@@ -186,14 +186,17 @@ const group = l => DONE.includes(l.status) ? 'done' : l.stage;
 async function api(path, body) {
   const r = body ? await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Uranium': '1' }, body: JSON.stringify(body) })
                  : await fetch(path, { cache: 'no-store' });
-  if (!r.ok) throw new Error(r.status);
+  if (!r.ok) throw new Error(await r.json().then(x => x.error, () => 'HTTP ' + r.status));
   return r.json();
 }
+// run what a button does and say so beside it when it fails
+const tell = (id, fn) => async e => { try { await fn(e); } catch (err) { if ($(id)) $(id).textContent = 'Gagal: ' + err.message; } };
 
-let REV = null, LISTSIG = '', CHATSIG = '';
+let REV = null, LISTSIG = '', CHATSIG = '', LOADS = 0;
 async function load() {
-  DATA = await api('/api/sewa');
-  REV = DATA.rev;
+  const n = ++LOADS, d = await api('/api/sewa');
+  if (n !== LOADS) return;                 // a newer answer is on its way, this one is old
+  DATA = d; REV = d.rev;
   const s = DATA.settings, L = DATA.leads;
   $('unitName').textContent = DATA.unit.name;
   const cnt = g => L.filter(l => group(l) === g).length;
@@ -223,7 +226,7 @@ function renderList() {
   $('list').innerHTML = L.length ? L.map(l => {
     const tag = l.status === 'blocked' ? '<span class="pill" style="--c:var(--bad)">blokir</span>'
       : DONE.includes(l.status) ? `<span class="pill out">${l.status === 'won' ? 'deal' : 'batal'}</span>`
-      : `<span class="pill" style="--c:${stageColor(l)}">${STAGE[l.stage][0]}</span>`;
+      : `<span class="pill" style="--c:${stageColor(l)}">${(STAGE[l.stage] || STAGE.cold)[0]}</span>`;
     const lastBy = { admin: 'Admin: ', owner: 'Kamu: ', 'follow-up': 'Follow-up: ' }[l.last_role] || '';
     return `<button class="item" type="button" data-jid="${esc(l.jid)}" ${l.jid === SEL ? 'aria-current="true"' : ''}>
       <span class="av" style="--c:${stageColor(l)}">${esc(initials(l))}${l.waiting && l.status !== 'lost' ? '<i title="nunggu balasan"></i>' : ''}</span>
@@ -244,7 +247,9 @@ async function openLead(jid, user) {
   SEL = jid; history.replaceState(null, '', '#lead=' + encodeURIComponent(jid));
   document.querySelectorAll('.item').forEach(b => b.dataset.jid === jid ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
   const l = DATA.leads.find(x => x.jid === jid); if (!l) return;
-  DETAIL = await api('/api/sewa/lead?jid=' + encodeURIComponent(jid));
+  const d = await api('/api/sewa/lead?jid=' + encodeURIComponent(jid));
+  if (jid !== SEL) return;                 // another chat was opened meanwhile: never show this one under that name
+  DETAIL = d;
   if (user) $('app').classList.add('open');
   $('chatHead').hidden = $('compose').hidden = false;
   $('hAv').textContent = initials(l); $('hAv').style.setProperty('--c', stageColor(l));
@@ -258,7 +263,7 @@ async function openLead(jid, user) {
     const label = { prospect: who(l), admin: 'Admin otomatis', owner: 'Kamu', 'follow-up': 'Follow-up otomatis', ignored: who(l) + ' · diabaikan, tidak dibalas' };
     let lastDay = '', html = '';
     // the chat with the system events (stage changes, take-overs, recaps) woven in at their time
-    const events = [...DETAIL.msgs.map(m => ({ ...m, k: 'm' })), ...DETAIL.trail.filter(t => t.who !== 'Budi' || !/^kirim pesan/.test(t.what)).map(t => ({ ...t, k: 't' }))]
+    const events = [...DETAIL.msgs.map(m => ({ ...m, k: 'm' })), ...DETAIL.trail.filter(t => !/^kirim pesan/.test(t.what)).map(t => ({ ...t, k: 't' }))]
       .sort((a, b) => a.ts - b.ts);
     for (const e of events) {
       const d = day(e.ts); if (d !== lastDay) { html += `<span class="day">${d}</span>`; lastDay = d; }
@@ -281,7 +286,7 @@ function renderSide(l, fresh) {
   if (!fresh && side.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
   if (!l) {          // no chat open: the unit and everything that happened lately
     const u = DATA.unit;
-    side.innerHTML = `<div class="sec unitbox"><h3>Unit</h3><dl><dt>Unit</dt><dd>${esc(u.name)}</dd><dt>Lokasi</dt><dd>${esc(u.where)}</dd><dt>Harga</dt><dd>${esc(u.price)}</dd><dt>Nomor bot</dt><dd class="n">${esc(u.bot)}</dd><dt>Listing</dt><dd><a href="${esc(u.listing)}" target="_blank" rel="noopener">Mamikos</a></dd></dl></div>` + bookingsHtml() + activity();
+    side.innerHTML = `<div class="sec unitbox"><h3>Unit</h3><dl><dt>Unit</dt><dd>${esc(u.name)}</dd><dt>Lokasi</dt><dd>${esc(u.where)}</dd><dt>Harga</dt><dd>${esc(u.price)}</dd><dt>Nomor bot</dt><dd class="n">${esc(u.bot)}</dd>${/^https:/.test(u.listing) ? `<dt>Listing</dt><dd><a href="${esc(u.listing)}" target="_blank" rel="noopener">Buka iklan</a></dd>` : ''}</dl></div>` + bookingsHtml() + activity();
     bindBookings(); bindActivity(); return;
   }
   const keep = id => (!fresh && document.activeElement === $(id)) ? $(id).value : null;
@@ -298,17 +303,17 @@ function renderSide(l, fresh) {
       <textarea id="lNote" rows="2"></textarea>
       <div style="margin-top:10px"><button class="btn pri" type="button" id="lSave">Simpan</button><span class="saved" id="lSaved"></span></div></div>` + bookingsHtml(l) + activity(l.jid);
   $('lInstr').value = ki ?? (l.instruction || ''); $('lNote').value = kn ?? (l.note || '');
-  document.querySelectorAll('#lStage button').forEach(b => b.addEventListener('click', () => patch({ stage: b.dataset.v })));
-  $('lSave').addEventListener('click', async () => { await patch({ instruction: $('lInstr').value, note: $('lNote').value }); $('lSaved').textContent = 'Tersimpan'; });
+  document.querySelectorAll('#lStage button').forEach(b => b.addEventListener('click', tell('lSaved', () => patch({ stage: b.dataset.v }))));
+  $('lSave').addEventListener('click', tell('lSaved', async () => { await patch({ instruction: $('lInstr').value, note: $('lNote').value }); $('lSaved').textContent = 'Tersimpan'; }));
   bindBookings(l); bindActivity();
 }
 
 // booked stays: what the admin tells prospects is taken (dates only); Airbnb and other channels go in here too
 const dmy = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}` : '';
 function bookingsHtml(l) {
-  const B = DATA.bookings || [], today = new Date().toISOString().slice(0, 10);
+  const B = DATA.bookings || [], today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   return `<div class="sec"><h3>Booking${l ? ' · catat dari chat ini' : ''}</h3>
-    <ul class="feed">${B.length ? B.map(b => `<li class="bk"><div><b class="n">${dmy(b.start)} → ${dmy(b.end)}</b>
+    <ul class="feed">${B.length ? B.map(b => `<li class="bk"><div><b class="n">${esc(dmy(b.start))} → ${esc(dmy(b.end))}</b>
       <div class="what">${esc(b.source)}${b.name ? ' · ' + esc(b.name) : ''}${b.note ? ' · ' + esc(b.note) : ''}${b.end < today ? ' · selesai' : ''}</div></div>
       <button class="btn icon" type="button" data-del="${b.id}" aria-label="Hapus booking"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></li>`).join('')
       : '<li class="none">Belum ada. Catat juga yang dari Airbnb supaya admin nggak nawarin tanggal yang udah kepesen.</li>'}</ul>
@@ -321,18 +326,18 @@ function bookingsHtml(l) {
     <div><button class="btn" type="button" id="bAdd">Catat booking</button><span class="saved" id="bSaved"></span></div></div>`;
 }
 function bindBookings(l) {
-  document.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
+  document.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', tell('bSaved', async () => {
     if (!confirm('Hapus booking ini?')) return;
     await api('/api/sewa/booking', { action: 'delete', id: +b.dataset.del }); await load();
-  }));
-  $('bAdd')?.addEventListener('click', async () => {
+  })));
+  $('bAdd')?.addEventListener('click', tell('bSaved', async () => {
     const s = $('bS').value, e = $('bE').value;
     if (!s || !e || e < s) { $('bSaved').textContent = 'Isi tanggal check-in dan check-out'; return; }
     const r = await api('/api/sewa/booking', { action: 'add', start: s, end: e, source: $('bSrc').value, note: $('bNote').value,
       name: l ? who(l) : '', jid: l ? l.jid : null });
+    await load();                          // redraws this panel, so the note comes after it
     $('bSaved').textContent = r.clash && r.clash.length ? 'Tercatat, tapi bentrok dengan: ' + r.clash.join(', ') : 'Tercatat';
-    await load();
-  });
+  }));
 }
 
 function activity(jid) {
@@ -346,7 +351,7 @@ function activity(jid) {
 function bindActivity() { document.querySelectorAll('.feed button[data-jid]').forEach(b => b.addEventListener('click', () => openLead(b.dataset.jid, true))); }
 
 async function patch(body) { await api('/api/sewa/lead', { jid: SEL, ...body }); await load(); }
-document.querySelectorAll('#hStatus button').forEach(b => b.addEventListener('click', () => patch({ status: b.dataset.v })));
+document.querySelectorAll('#hStatus button').forEach(b => b.addEventListener('click', tell('sendNote', () => patch({ status: b.dataset.v }))));
 document.querySelectorAll('#filter button').forEach(b => b.addEventListener('click', () => {
   FILTER = b.dataset.f; try { localStorage.setItem('sewaFilter', FILTER); } catch (e) {}
   document.querySelectorAll('#filter button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderList();
@@ -372,12 +377,12 @@ $('send').addEventListener('click', async () => {
 });
 $('openGen').addEventListener('click', () => { $('genSaved').textContent = ''; $('genDlg').showModal(); });
 $('genCancel').addEventListener('click', () => $('genDlg').close());
-$('genSave').addEventListener('click', async () => { await api('/api/sewa/settings', { instruction: $('genInstr').value }); $('genSaved').textContent = 'Tersimpan'; await load(); });
-$('botToggle').addEventListener('click', async () => {
+$('genSave').addEventListener('click', tell('genSaved', async () => { await api('/api/sewa/settings', { instruction: $('genInstr').value }); $('genSaved').textContent = 'Tersimpan'; await load(); }));
+$('botToggle').addEventListener('click', tell('botLabel', async () => {
   const on = $('botLamp').dataset.on !== '1';
   if (!on && !confirm('Matikan admin otomatis? Chat calon penyewa tidak dibalas sampai dinyalakan lagi.')) return;
   await api('/api/sewa/settings', { bot_on: on }); await load();
-});
+}));
 load().catch(e => { $('list').innerHTML = `<div class="empty">Gagal memuat: ${esc(e.message)}</div>`; });
 // poll a few bytes; fetch and redraw only when something changed, and never while the tab is in the background
 async function poll() {
