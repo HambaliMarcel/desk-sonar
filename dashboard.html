@@ -700,7 +700,7 @@ td .sw{margin-right:8px} .fr small{display:block;color:var(--ink-2);font-size:12
       <div class="screen"><canvas id="netPing" role="img" aria-label="Ping to the router and the internet, last 24 hours" height="230"></canvas></div>
     </section>
     <section class="spd">
-      <div class="sh"><h2>Speed</h2><p id="spEvery">—</p></div>
+      <div class="sh"><h2>Speed</h2><p><label>Tested <select id="spEvery"><option value="15">every 15 min</option><option value="60">every hour</option><option value="360">every 6 hours</option><option value="1440">once a day</option><option value="0">only by hand</option></select></label></p></div>
       <div class="duo"><div><span>Down</span><b id="nSpeed">—</b><small>Mbit/s</small></div><div><span>Up</span><b id="nUp">—</b><small>Mbit/s</small></div></div>
       <p class="note" id="nSpeedSub"></p>
       <div class="under"><button class="key" id="btnSpeed" type="button">Run a speed test</button><span id="spNote"></span></div>
@@ -1532,7 +1532,8 @@ async function loadNet(full) {
   $('nSpeedSub').textContent = last ? `${fmtDur(Date.now() / 1000 - last.ts)} ago · ${f1(last.latency, 0)} ms to ${last.colo}` : s.speed_running ? 'running…' : 'none yet';
   const L = n.latest || {}; $('nTraffic').textContent = `↓ ${f1(L.net_rx)}  ↑ ${f1(L.net_tx)} Mbit/s`;
   $('nIsp').textContent = (last && last.isp) || (s.geo && s.geo.isp) || '—';
-  $('spEvery').textContent = s.speedtest_min > 0 ? s.speedtest_min >= 1440 ? 'tested once a day' : `tested every ${s.speedtest_min} min` : 'automatic tests are off';
+  const every = $('spEvery'), min = String(s.speedtest_min);
+  if (!every.disabled && every !== document.activeElement) { if (![...every.options].some(o => o.value === min)) every.add(new Option(`every ${min} min`, min), 0); every.value = min; }
   const spMax = Math.max(1, ...s.speedtests.map(x => Math.max(x.down || 0, x.up || 0)));
   $('spRows').innerHTML = s.speedtests.map(x => `<tr><td class="n">${dayTime(x.ts)}</td>${x.err ? `<td colspan="5" class="lvl-error" style="white-space:normal">failed: ${esc(x.err)}</td>` : `<td class="n">${load(x.down, spMax, f1(x.down, 0))}</td><td class="n up">${load(x.up, spMax, f1(x.up, 0))}</td><td class="n">${f1(x.latency, 0)} ms</td><td class="n">${f1(x.jitter, 1)} ms</td><td>${esc(x.colo)}</td>`}</tr>`).join('');
   $('spEmpty').hidden = s.speedtests.length > 0;
@@ -1549,6 +1550,12 @@ async function loadNet(full) {
       lines: [{ pts: router.map(x => [x[0], x[1]]), color: '#85848e', w: 1, label: 'router' }, { pts: inet.map(x => [x[0], x[1]]), color: '#9dbcff', label: 'internet' }] });
   }
 }
+$('spEvery').addEventListener('change', async e => {
+  const sel = e.target; sel.disabled = true;
+  try { await post(`/api/pc/settings?speedtest_min=${sel.value}`); $('spNote').textContent = 'Saved.'; }
+  catch (err) { $('spNote').textContent = `Not saved: ${err.message}`; }
+  sel.disabled = false; sel.blur(); loadNet(false).catch(() => {});
+});
 $('btnSpeed').addEventListener('click', async () => {
   const b = $('btnSpeed'); b.disabled = true; $('spNote').textContent = 'Testing… about 10 s';
   try {

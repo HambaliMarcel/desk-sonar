@@ -268,17 +268,20 @@ class PcMon:
 
     # speed test ---------------------------------------------------------
     def _speed_loop(self):
-        time.sleep(60)
         while True:
-            every = 10
+            time.sleep(60)
             try:
-                every = cfg(self.store, "speedtest_min")
-                if every > 0:
+                if self.speed_due():
                     self.run_speedtest()
             except Exception as e:
                 self.speed_running = False
                 self.store.health("warn", f"speed test loop: {e!r}")
-            time.sleep(every * 60 if every > 0 else 60)
+
+    def speed_due(self):
+        """Asked every minute, so a new interval counts at once and a restart does not mean another 35 MB."""
+        every = cfg(self.store, "speedtest_min") * 60
+        last = self.store.q("SELECT MAX(ts) FROM speed")[0][0] or 0
+        return every > 0 and abs(time.time() - last) >= every
 
     def run_speedtest(self):
         if self.speed_running:
