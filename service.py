@@ -789,6 +789,10 @@ def page_csp(body, files=False):
 PAGES = {"/": "dashboard.html", "/sewa": "sewa.html", "/talk": "bridge.html", "/cost": "cost.html", "/workshop": "workshop.html"}
 
 
+class Site(ThreadingHTTPServer):
+    request_queue_size = 128      # over Tailscale a page asks for all its pictures at once; with the usual 5 some are refused
+
+
 class Handler(BaseHTTPRequestHandler):
     store = engine = mon = intel = None
 
@@ -1311,7 +1315,7 @@ def main():
     pl.start()
     Handler.store, Handler.engine, Handler.mon, Handler.intel, Handler.pulse = store, engine, mon, intel, pl
     bridge.init()
-    srv = ThreadingHTTPServer((HOST, PORT), Handler)
+    srv = Site((HOST, PORT), Handler)
     srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     threading.Thread(target=patterns.scheduler, args=(store,), daemon=True).start()   # day / month / all-time notes

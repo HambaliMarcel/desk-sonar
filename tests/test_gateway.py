@@ -1,9 +1,10 @@
 """python tests/test_gateway.py  (no audio device, no other service needed)"""
 import http.client
 import json
+import socket
 import sys
 import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -31,7 +32,7 @@ class Other(BaseHTTPRequestHandler):
 
 
 def serve(handler):
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), handler); srv.daemon_threads = True
+    srv = service.Site(("127.0.0.1", 0), handler); srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, srv.server_port
 
@@ -78,6 +79,12 @@ r, _ = ask("GET", "/sewa")
 assert r.status == 200 and "'self'" not in r.headers["Content-Security-Policy"].split(";")[1]
 for name in ("dashboard.html", "sewa.html", "bridge.html", "cost.html"):
     assert 'href="/workshop"' in (service.HERE / name).read_text(encoding="utf-8"), name
+
+# a page full of pictures: over Tailscale the browser asks for all of them at the same moment, before the first is answered
+late = service.Site(("127.0.0.1", 0), service.Handler)
+waiting = [socket.create_connection(late.server_address, timeout=5) for _ in range(60)]
+for c in waiting: c.close()
+late.server_close()
 
 # the service is off: a clear answer, not a crash
 other.shutdown(); other.server_close()
