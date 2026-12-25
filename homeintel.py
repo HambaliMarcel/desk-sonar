@@ -19,7 +19,7 @@ import subprocess
 import threading
 import time
 import urllib.request
-from collections import deque
+from urllib.parse import quote
 
 NO_WINDOW = 0x08000000
 UA = {"User-Agent": "uranium-bench/1.0 (personal PC monitor)"}
@@ -62,7 +62,7 @@ class HomeIntel:
         self.store, self.engine, self.mon = store, engine, mon
         with store.lock:
             store.db.executescript("""
-                CREATE TABLE IF NOT EXISTS presence(ts REAL PRIMARY KEY, device TEXT, state TEXT, detail TEXT);
+                CREATE TABLE IF NOT EXISTS presence(ts REAL PRIMARY KEY, device TEXT, state TEXT);
                 CREATE TABLE IF NOT EXISTS alerts(ts REAL PRIMARY KEY, rule TEXT, title TEXT, body TEXT, sent INTEGER, err TEXT);
                 CREATE TABLE IF NOT EXISTS quakes(id TEXT PRIMARY KEY, ts REAL, mag REAL, depth_km REAL, lat REAL, lon REAL,
                     place TEXT, felt TEXT, km_home REAL);
@@ -97,6 +97,8 @@ class HomeIntel:
 
     # presence ------------------------------------------------------------
     def check_presence(self):
+        if not self.mon.gateway:                          # without the home network nobody can be placed: keep the last state
+            return
         out = subprocess.run(["tailscale", "status", "--json"], capture_output=True, text=True, timeout=20, creationflags=NO_WINDOW).stdout
         st = json.loads(out)
         lan = ipaddress.ip_network(self.mon.gateway + "/24", strict=False)
@@ -133,22 +135,32 @@ class HomeIntel:
         if state != self.presence["state"] or dev != self.presence["device"]:
             self.presence.update(state=state, since=time.time())
             with self.store.lock:
-                self.store.db.execute("INSERT OR REPLACE INTO presence VALUES (?,?,?,?)", (time.time(), dev, state, None))
+                self.store.db.execute("INSERT OR REPLACE INTO presence(ts, device, state) VALUES (?,?,?)", (time.time(), dev, state))
         self.presence["device"] = dev
 
     # map feeds -------------------------------------------------------------
     def fetch_quakes(self):
-        home = self.mon.geo
         rows = []
-        for feed, felt in (("gempaterkini", None), ("gempadirasakan", "felt")):
+        for feed in ("gempaterkini", "gempadirasakan"):
             for q in _get_json(f"https://data.bmkg.go.id/DataMKG/TEWS/{feed}.json")["Infogempa"]["gempa"]:
-                lat, lon = (float(x) for x in q["Coordinates"].split(","))
-                ts = calendar.timegm(time.strptime(q["DateTime"][:19], "%Y-%m-%dT%H:%M:%S"))      # BMKG gives UTC
-                rows.append((q["DateTime"] + q["Coordinates"], ts, float(q["Magnitude"]), float(re.sub(r"[^\d.]", "", q["Kedalaman"]) or 0),
-                             lat, lon, q.get("Wilayah"), q.get("Dirasakan") if felt else None,
-                             km(home["lat"], home["lon"], lat, lon) if home else None))
-        with self.store.lock:
-            self.store.db.executemany("INSERT OR REPLACE INTO quakes VALUES (?,?,?,?,?,?,?,?,?)", rows)
+                try:
+                    rows.append(self._quake(q, felt=feed == "gempadirasakan"))
+                except (AttributeError, KeyError, TypeError, ValueError):
+                    pass                                      # a field is missing or broken: skip this one, keep the others
+        if not rows:
+            raise ValueError("no readable earthquake in the feeds")
+        with self.store.tx() as db:                           # `felt` is only in one of the feeds, so the other must not erase it
+            db.executemany("INSERT INTO quakes VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET mag=excluded.mag, "
+                           "depth_km=excluded.depth_km, place=excluded.place, felt=COALESCE(excluded.felt, felt), "
+                           "km_home=COALESCE(excluded.km_home, km_home)", rows)
+
+    def _quake(self, q, felt):
+        home = self.mon.geo
+        lat, lon = (float(x) for x in q["Coordinates"].split(","))
+        ts = calendar.timegm(time.strptime(q["DateTime"][:19], "%Y-%m-%dT%H:%M:%S"))      # BMKG gives UTC
+        return (q["DateTime"] + q["Coordinates"], ts, float(q["Magnitude"]), float(re.sub(r"[^\d.]", "", q["Kedalaman"]) or 0),
+                lat, lon, q.get("Wilayah"), q.get("Dirasakan") if felt else None,
+                km(home["lat"], home["lon"], lat, lon) if home else None)
 
     def fetch_airq(self):
         g = self.mon.geo
@@ -202,7 +214,7 @@ class HomeIntel:
             return False
         err = None
         try:
-            req = urllib.request.Request(f"https://ntfy.sh/{self.store.setting('ntfy_topic')}", data=body.encode(), method="POST",
+            req = urllib.request.Request(f"https://ntfy.sh/{quote(self.store.setting('ntfy_topic'), safe='')}", data=body.encode(), method="POST",
                                          headers={"Title": title.encode("ascii", "ignore").decode(), "Priority": priority, "Tags": tags})
             urllib.request.urlopen(req, timeout=15).read()
         except Exception as e:
@@ -258,7 +270,7 @@ class HomeIntel:
         if self._held("sensors", down, 300) and self._cool("sensors_down", 3600):
             what = "sonar audio" if self.engine.status.get("state") == "offline" else "hardware sensors (LibreHardwareMonitor)"
             self.notify("sensors_down", "Uranium: sensor offline", f"The {what} has been offline for 5 minutes.", "default", "electric_plug")
-        rep = self.store.q("SELECT day, created, body FROM reports WHERE day NOT LIKE 'live %' ORDER BY created DESC LIMIT 1")
+        rep = self.store.q("SELECT SUBSTR(day, 5), created, body FROM reports WHERE day LIKE 'day:%' ORDER BY created DESC LIMIT 1")
         if rep and rep[0][1] > now - 120 and self._cool("daily_note:" + rep[0][0], 10 ** 9):
             b = json.loads(rep[0][2])
             self.notify("daily_note", f"Uranium daily note {rep[0][0]}", b.get("summary", "")[:400], "low", "memo")
@@ -276,7 +288,3 @@ def _public(addr):
         return ipaddress.ip_address(addr).is_global
     except ValueError:
         return False
-
-
-def presence_label(state):
-    return {"home": "home", "away": "away", "unknown": "phone offline"}[state]
