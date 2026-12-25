@@ -413,16 +413,32 @@ def _kwh(store, t0, t1):
     return kwh or 0, peak or 0, secs or 0
 
 
+def _used(store, t0, t1):
+    """What the PC used in that time and what it cost, for the tables of the Power tab."""
+    kwh, peak, secs = _kwh(store, t0, t1)
+    return {"kwh": kwh, "rp": kwh * cfg(store, "tariff_rp"), "peak_w": peak, "avg_w": kwh * 1000 / (secs / 3600) if secs else None,
+            "logged_h": secs / 3600}
+
+
+def months(store):
+    """Every month since the first reading, the newest first."""
+    first = store.q("SELECT MIN(ts) FROM (SELECT MIN(ts) AS ts FROM pc UNION ALL SELECT MIN(ts) FROM pc_min)")[0][0]
+    out, (year, month) = [], time.localtime()[:2]
+    while first is not None:
+        t0, t1 = (time.mktime((year, month + k, 1, 0, 0, 0, 0, 0, -1)) for k in (0, 1))
+        if t1 <= first:
+            break
+        out.append({"year": year, "month": month, **_used(store, t0, t1)})
+        year, month = (year, month - 1) if month > 1 else (year - 1, 12)
+    return out
+
+
 def power_summary(store, mon):
     now = time.time()
     day0 = time.mktime(time.localtime(now)[:3] + (0, 0, 0, 0, 0, -1))
     tariff = cfg(store, "tariff_rp")
-    days = []
-    for i in range(6, -1, -1):
-        a = day0 - i * 86400
-        kwh, peak, secs = _kwh(store, a, a + 86400)
-        days.append({"day": time.strftime("%a %d %b", time.localtime(a)), "kwh": kwh, "rp": kwh * tariff, "peak_w": peak,
-                     "avg_w": kwh * 1000 / (secs / 3600) if secs else None, "logged_h": secs / 3600})
+    starts = [day0 - i * 86400 for i in range(6, -1, -1)]
+    days = [{"day": time.strftime("%a %d %b", time.localtime(a)), **_used(store, a, a + 86400)} for a in starts]
     k24, p24, s24 = _kwh(store, now - 86400, now)
     avg24 = k24 * 1000 / (s24 / 3600) if s24 else None
     return {"now_w": mon.latest.get("wall_w"), "cpu_w": mon.latest.get("cpu_w"), "gpu_w": mon.latest.get("gpu_w"),

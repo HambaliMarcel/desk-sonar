@@ -546,6 +546,10 @@ class Handler(BaseHTTPRequestHandler):
     def pc_power(self):
         self._json(pcmon.power_summary(self.store, self.mon))
 
+    @route("GET", "/api/pc/months")
+    def pc_months(self):
+        self._json({"months": pcmon.months(self.store)})
+
     @route("GET", "/api/pc/sensors")
     def pc_sensors(self):
         self._json({"sensors": self.mon.sensors})

@@ -657,6 +657,8 @@ td .sw{margin-right:8px} .fr small{display:block;color:var(--ink-2);font-size:12
     <section id="pwDaysBox">
       <div class="sh"><h2>Day by day</h2><p>local days, last 7</p></div>
       <div class="tbl"><table><thead><tr><th>Day</th><th>kWh</th><th>Cost</th><th>Average</th><th>Peak</th><th>Logged</th></tr></thead><tbody id="pwDays"></tbody></table></div>
+      <div class="sh" style="margin-top:22px"><h2>Month by month</h2><p>from the log, at today's tariff</p></div>
+      <div class="tbl"><table><thead><tr><th>Month</th><th>kWh</th><th>Cost</th><th>Average</th><th>Peak</th><th>Logged</th></tr></thead><tbody id="pwMonths"></tbody></table></div>
     </section>
     <section>
       <div class="sh"><h2>How it's worked out</h2></div>
@@ -1497,6 +1499,7 @@ async function loadPower(full) {
   $('pwTariff').textContent = `Rp${(+st.tariff_rp).toLocaleString('id-ID')}/kWh`; $('pwTariffL').textContent = st.tariff_label;
   const useRow = (name, d) => `<tr><td>${esc(name)}</td><td class="n">${f1(d.kwh, 2)}</td><td class="n">${rp(d.rp)}</td><td class="n">${d.avg_w ? f1(d.avg_w, 0) + ' W' : '—'}</td><td class="n">${d.peak_w ? f1(d.peak_w, 0) + ' W' : '—'}</td><td class="n">${f1(d.logged_h, 1)} h</td></tr>`;
   $('pwDaysBox').hidden = !p.days.some(d => d.logged_h > 0); $('pwDays').innerHTML = p.days.filter(d => d.logged_h > 0).reverse().map(d => useRow(d.day, d)).join('');
+  if (full) getJSON('/api/pc/months').then(r => { $('pwMonths').innerHTML = r.months.map(m => useRow(new Date(m.year, m.month - 1).toLocaleDateString([], { month: 'long', year: 'numeric' }), m)).join(''); }).catch(() => {});
   const f = $('pwForm'); if (!f.contains(document.activeElement)) for (const k of ['tariff_rp', 'tariff_label', 'overhead_w', 'psu_eff', 'extra_w']) f.elements[k].value = st[k];
   if (full && !none) {
     const tl = await getJSON('/api/pc/timeline?hours=24&cols=wall_w,cpu_w,gpu_w'), now = Date.now() / 1000, eff = +st.psu_eff;
