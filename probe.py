@@ -1,7 +1,10 @@
 """Find which speaker -> mic path carries near-ultrasonic tones best.
 
-Plays short, quiet, faded tones on each candidate output and measures the
-tone-to-noise ratio on the microphone. Usage: python probe.py
+Plays short, quiet, faded tones on every speaker and measures the tone-to-noise
+ratio (dB) on the microphone set in sonar.py.
+
+  python probe.py                    every speaker Windows has
+  python probe.py Realtek "LG FHD"   only these
 """
 import sys
 import threading
@@ -10,20 +13,13 @@ import time
 import numpy as np
 import sounddevice as sd
 
-SR = 48000
+from sonar import MIC, SR, devices, find
+
 FREQS = [17500, 18500, 19500, 20500, 21500]
 AMP = 0.03          # quiet
 TONE_S = 0.6
 GAP_S = 0.25
 FADE_S = 0.05
-
-
-def find(name, kind):
-    for i, d in enumerate(sd.query_devices()):
-        api = sd.query_hostapis(d["hostapi"])["name"]
-        if api == "Windows WASAPI" and name.lower() in d["name"].lower() and d[f"max_{kind}_channels"] > 0:
-            return i
-    return None
 
 
 def tone(f, seconds):
@@ -46,10 +42,7 @@ def snr_at(rec, f):
     return 20 * np.log10(peak / noise)
 
 
-def probe(out_name, mic):
-    out = find(out_name, "output")
-    if out is None:
-        return None
+def probe(out, mic):
     seq = np.concatenate([np.concatenate([tone(f, TONE_S), np.zeros(int(SR * GAP_S), np.float32)]) for f in FREQS])
     rec = np.zeros(len(seq) + SR, np.float32)
     pos = {"i": 0}
@@ -78,10 +71,18 @@ def probe(out_name, mic):
     return res
 
 
-if __name__ == "__main__":
-    mic = find("Microphone (KiiP M9)", "input")
-    outs = sys.argv[1:] or ["Headphones (KiiP M9)", "Speakers (Realtek", "1 - LG FHD", "3 - Mi Monitor"]
-    for o in outs:
-        r = probe(o, mic)
-        print(f"{o:28s} {r}")
+def main():
+    try:
+        mic = find(MIC, "input")
+    except RuntimeError as e:                 # without a device Windows would record from another microphone
+        sys.exit(f"{e}. Set MIC in sonar.py to one of these: {', '.join(devices('input')) or 'none connected'}")
+    for name in sys.argv[1:] or devices("output"):
+        try:
+            print(f"{name:28s} {probe(find(name, 'output'), mic)}")
+        except RuntimeError as e:
+            print(e)
         time.sleep(0.3)
+
+
+if __name__ == "__main__":
+    main()

@@ -30,16 +30,30 @@ THRESH_MAD = 5.0           # ...or this many robust std-devs of the quiet score,
 HOLD_FRAMES = 3
 AVG_FRAMES = 8             # spectra averaged per score (~340 ms)
 TOP_BINS = 2               # strongest Doppler bins used for the score
+SPEAKER, MIC = "Speakers (Realtek", "Microphone (KiiP M9)"      # start of the Windows device names
 
 HERE = Path(__file__).parent
 
 
+def devices(kind):
+    """{name: number} of what Windows has to play ("output") or to record ("input") with."""
+    return {d["name"]: i for i, d in enumerate(sd.query_devices())
+            if d[f"max_{kind}_channels"] > 0 and sd.query_hostapis(d["hostapi"])["name"] == "Windows WASAPI"}
+
+
 def find(name, kind):
-    for i, d in enumerate(sd.query_devices()):
-        api = sd.query_hostapis(d["hostapi"])["name"]
-        if api == "Windows WASAPI" and name.lower() in d["name"].lower() and d[f"max_{kind}_channels"] > 0:
+    for full, i in devices(kind).items():
+        if name.lower() in full.lower():
             return i
-    raise SystemExit(f"device not found: {name}")
+    raise RuntimeError(f"{kind} device not found: {name}")
+
+
+def reload_devices():
+    """PortAudio lists the sound devices once, when it starts. Start it again, or a microphone that is plugged in later
+    is never found. This also closes any stream that is still open."""
+    if sd._initialized:
+        sd._terminate()
+    sd._initialize()
 
 
 class Sonar:
@@ -105,10 +119,9 @@ class Sonar:
         return score, 10 * np.log10(carrier), 10 * np.log10(spec[self.view] + 1e-18)
 
     def run(self, seconds=None, on_frame=None, schedule=None):
-        out = sd.OutputStream(device=self.out, samplerate=SR, channels=2, callback=self._out_cb, blocksize=1024)
-        inp = sd.InputStream(device=self.mic, samplerate=SR, channels=1, callback=self._in_cb, blocksize=1024)
         rows, base, hits = [], [], 0
-        with out, inp:
+        with sd.OutputStream(device=self.out, samplerate=SR, channels=2, callback=self._out_cb, blocksize=1024), \
+                sd.InputStream(device=self.mic, samplerate=SR, channels=1, callback=self._in_cb, blocksize=1024):
             t0 = time.time()
             while seconds is None or time.time() - t0 < seconds:
                 time.sleep(HOP / SR)
@@ -134,7 +147,8 @@ class Sonar:
                         self.limit = b + max(THRESH_DB, THRESH_MAD * mad)
                     hits = hits + 1 if score > self.limit else 0
                     state = "MOTION" if hits >= HOLD_FRAMES else "still"
-                rows.append((el, score, carrier_db, state, view))
+                if seconds is not None:            # live mode runs for days and nobody reads them
+                    rows.append((el, score, carrier_db, state, view))
                 if on_frame:
                     on_frame(el, score, carrier_db, state, float(np.median(base)) if base else None)
             # fade out to avoid a click
@@ -216,8 +230,11 @@ def selftest(args):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--out", default="Speakers (Realtek")
-    p.add_argument("--mic", default="Microphone (KiiP M9)")
+    p.add_argument("--out", default=SPEAKER)
+    p.add_argument("--mic", default=MIC)
     p.add_argument("--selftest", action="store_true")
     a = p.parse_args()
-    selftest(a) if a.selftest else live(a)
+    try:
+        selftest(a) if a.selftest else live(a)
+    except RuntimeError as e:
+        raise SystemExit(str(e))

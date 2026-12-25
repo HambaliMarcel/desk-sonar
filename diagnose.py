@@ -163,9 +163,10 @@ def _by_shape(ev, f, ctx):
             return "someone-away", 0.7, "; ".join(why)
         if typing_now or (idle is not None and idle <= 30) or (rng is not None and rng <= 1.2):
             return "person-desk", 0.8, "; ".join(why)
-        if (rng is not None and rng > 1.2) or (ev["speed"] >= 0.8 and dur >= 1.0):
+        speed = ev["speed"] or 0
+        if (rng is not None and rng > 1.2) or (speed >= 0.8 and dur >= 1.0):
             return "person-room", 0.7, "; ".join(why)
-        if night and dur < 1.5 and ev["speed"] < 0.8:
+        if night and dur < 1.5 and speed < 0.8:
             return "pet-or-small", 0.4, "; ".join(why)
         return "person-desk", 0.5, "; ".join(why)
     if sh == "mirrored":
@@ -188,12 +189,10 @@ def context(store, ev, idle_s=None):
     pr = q("SELECT state FROM presence WHERE ts<=? ORDER BY ts DESC LIMIT 1", (t0,))
     cpu = q("SELECT cpu_load FROM pc WHERE ts BETWEEN ? AND ? ORDER BY ABS(ts-?) LIMIT 1", (int(t0) - 15, int(t0) + 15, int(t0)))
     starts = [r[0] for r in q("SELECT start FROM events WHERE start>=? AND start<? AND sim=0", (t0 - 900, t0 - 1))]
-    try:                                       # sound labels overlapping the event (none until its chunk is processed)
-        heard = [{"label": l, "grp": g, "score": s} for l, g, s in
-                 q("SELECT label, grp, MAX(score) FROM sounds WHERE ts<=? AND end>=? AND grp NOT IN ('machine','weather') "
-                   "GROUP BY label ORDER BY 3 DESC LIMIT 5", (t1 + 2, t0 - 2))]
-    except Exception:
-        heard = []
-    return {"heard": heard,"idle_s": idle_s, "sound_jump_db": None if a is None or b is None else round(a - b, 1),
+    # sound labels overlapping the event (none until its chunk is processed)
+    heard = [{"label": l, "grp": g, "score": s} for l, g, s in
+             q("SELECT label, grp, MAX(score) FROM sounds WHERE ts<=? AND end>=? AND grp NOT IN ('machine','weather') "
+               "GROUP BY label ORDER BY 3 DESC LIMIT 5", (t1 + 2, t0 - 2))]
+    return {"heard": heard, "idle_s": idle_s, "sound_jump_db": None if a is None or b is None else round(a - b, 1),
             "presence": pr[0][0] if pr else None, "cpu": cpu[0][0] if cpu and cpu[0][0] is not None else 0,
             "periodic": (t1 - t0) < 1.2 and periodic(starts, t0)}

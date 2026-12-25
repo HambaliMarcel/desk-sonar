@@ -12,20 +12,20 @@ import collections
 import sqlite3
 import sys
 import time
+from contextlib import closing
 
 import diagnose
-import service
+from store import DATA, DB_PATH, Store
 
 
 def main():
     apply = "--apply" in sys.argv
     if apply:
-        src = sqlite3.connect(service.DB_PATH)
-        dst = service.DATA / f"sonar-before-diagnose-{time.strftime('%Y%m%d-%H%M%S')}.db"
-        with sqlite3.connect(dst) as d:
-            src.backup(d)
-        print("backup:", dst)
-    store = service.Store(service.DB_PATH)
+        copy = DATA / f"sonar-before-diagnose-{time.strftime('%Y%m%d-%H%M%S')}.db"
+        with closing(sqlite3.connect(DB_PATH)) as src, closing(sqlite3.connect(copy)) as dst:
+            src.backup(dst)
+        print("backup:", copy)
+    store = Store(DB_PATH)
     rows = store.q("SELECT id,start,end,max_speed,approach_s,recede_s,range_m,artifact,sig,idle_s FROM events "
                    "WHERE sim=0" + ("" if "--redo" in sys.argv else " AND kind IS NULL") + " ORDER BY start")
     cnt, periodic = collections.Counter(), 0
@@ -45,6 +45,7 @@ def main():
     print(f"{periodic} machine-timer events {'filed' if apply else 'would be filed'} as artifact='periodic'")
     if apply:
         store.health("info", f"diagnose_history: {len(rows)} past events diagnosed, {periodic} filed as periodic (marked, not deleted)")
+    store.close()
 
 
 if __name__ == "__main__":

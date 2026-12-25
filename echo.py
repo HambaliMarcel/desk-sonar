@@ -66,6 +66,7 @@ class Echo(threading.Thread):
         self.updated = 0.0
         self.direct_db = None
         self.unlike, self.moved_log = 0, 0.0
+        self.soft = 0                      # updates in a row with the direct sound far below its usual level
         self.snr_db, self.deaf = None, 0
         self.last_save = 0.0
         self.status = "starting"
@@ -184,9 +185,12 @@ class Echo(threading.Thread):
             self.store.health("info", f"echo: chirp heard again ({self.snr_db:.1f} dB)")
         self.deaf = 0
         ddb = 20 * np.log10(direct + 1e-12)
-        if self.direct_db is not None and ddb < self.direct_db - 15:
+        self.soft = self.soft + 1 if self.direct_db is not None and ddb < self.direct_db - 15 else 0
+        if 0 < self.soft < MOVED_N:
             self.status = "no chirp heard (speaker muted?)"
             return
+        if self.soft:                      # still heard clearly after 10 s: the volume was turned down, not off
+            self.direct_db, self.soft = None, 0
         self.direct_db = ddb if self.direct_db is None else 0.98 * self.direct_db + 0.02 * ddb
         live = self._bin(a)
         now = time.time()
