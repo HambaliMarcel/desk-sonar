@@ -2,7 +2,7 @@
 name: cindy
 description: Owner-only - switch this WhatsApp chat back from the rental-admin test mode to Cindy the assistant.
 version: 1.0.0
-author: HambaliMarcel
+author: the owner
 license: MIT
 platforms: [windows]
 metadata:

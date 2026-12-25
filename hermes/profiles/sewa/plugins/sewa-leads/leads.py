@@ -7,6 +7,7 @@
 import argparse
 import json
 import sqlite3
+import sys
 import time
 from pathlib import Path
 
@@ -31,14 +32,12 @@ def main():
             print(f"[{t(ts)}] {role}: {text}")
         return
     since = time.time() - a.days * 86400
-    rows = c.execute("SELECT jid, phone, name, stage, first_ts, last_in_ts, last_out_ts, reported, followup_ts, summary, info, "
-                     "cost_usd FROM leads WHERE COALESCE(last_in_ts, first_ts)>=? ORDER BY CASE stage WHEN 'hot' THEN 0 "
+    rows = c.execute("SELECT jid, phone, name, stage, first_ts, last_in_ts, last_out_ts, reported, followup_ts, summary, info "
+                     "FROM leads WHERE COALESCE(last_in_ts, first_ts)>=? ORDER BY CASE stage WHEN 'hot' THEN 0 "
                      "WHEN 'warm' THEN 1 ELSE 2 END, last_in_ts DESC", (since,)).fetchall()
     counts = {s: sum(1 for r in rows if r[3] == s) for s in ("hot", "warm", "cold")}
-    cost = sum(r[11] or 0 for r in rows)
-    print(f"{len(rows)} lead dalam {a.days:g} hari: {counts['hot']} hot, {counts['warm']} warm, {counts['cold']} cold "
-          f"(biaya penilaian ~Rp{cost * 16500:.0f})")
-    for jid, phone, name, stage, f0, lin, lout, rep, fup, summ, info, _ in rows:
+    print(f"{len(rows)} lead dalam {a.days:g} hari: {counts['hot']} hot, {counts['warm']} warm, {counts['cold']} cold")
+    for jid, phone, name, stage, f0, lin, lout, rep, fup, summ, info in rows:
         info = json.loads(info) if info else {}
         who = name or "(tanpa nama)"
         contact = f"wa.me/{phone}" if phone else jid
@@ -53,4 +52,5 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")            # names have emoji, and a pipe on Windows is not UTF-8
     main()

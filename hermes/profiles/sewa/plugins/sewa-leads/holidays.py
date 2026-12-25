@@ -1,4 +1,4 @@
-"""Peak-season calendar for the rental admin (Budi, 2026-11-02): every long weekend and long holiday in Indonesia
+"""Peak-season calendar for the rental admin (the owners, 2026-11-02): every long weekend and long holiday in Indonesia
 costs Rp550 rb/night instead of 450. Recomputed monthly (Task Scheduler "SewaHolidays") from Google's public
 Indonesian holiday calendar, which carries the national holidays and the government's cuti bersama.
 
@@ -21,12 +21,13 @@ OUT = Path(__file__).with_name("peak.json")
 
 def fetch_holidays():
     raw = urllib.request.urlopen(urllib.request.Request(ICS, headers={"User-Agent": "uranium-sewa"}), timeout=30).read()
+    text = re.sub(r"\r?\n[ \t]", "", raw.decode("utf-8", "replace"))       # a long line goes on in the next one, after a space
     days = {}
-    for ev in re.findall(r"BEGIN:VEVENT(.*?)END:VEVENT", raw.decode("utf-8", "replace"), re.S):
+    for ev in re.findall(r"BEGIN:VEVENT(.*?)END:VEVENT", text, re.S):
         d = re.search(r"DTSTART;VALUE=DATE:(\d{8})", ev)
         name = re.search(r"SUMMARY:(.*)", ev)
         desc = re.search(r"DESCRIPTION:(.*)", ev)
-        if not d or not desc or "libur nasional" not in desc.group(1).lower():
+        if not d or not re.search("libur nasional|cuti bersama", " ".join(m.group(1) for m in (name, desc) if m), re.I):
             continue                                  # "Perayaan" entries (1 Ramadan, Malam Tahun Baru) are not days off
         day = date(int(d.group(1)[:4]), int(d.group(1)[4:6]), int(d.group(1)[6:]))
         days[day] = (name.group(1).strip() if name else "libur").replace(" (belum pasti)", "")
@@ -61,7 +62,9 @@ def peak_periods(holidays, start, end):
 
 def refresh():
     today = date.today()
-    periods = peak_periods(fetch_holidays(), today, today + timedelta(400))
+    # from two weeks back, so that a long weekend that is going on now is seen whole
+    periods = peak_periods(fetch_holidays(), today - timedelta(14), today + timedelta(400))
+    periods = [p for p in periods if p["end"] >= today.isoformat()]
     OUT.write_text(json.dumps({"updated": today.isoformat(), "source": "Google Calendar - Hari libur di Indonesia",
                                "rate": 550000, "periods": periods}, ensure_ascii=False, indent=1), encoding="utf-8")
     return periods
