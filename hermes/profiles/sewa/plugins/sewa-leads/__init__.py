@@ -1,4 +1,4 @@
-"""Rental admin plumbing for the `sewa` profile (Arunika Park 1BR, lantai 17). Set up 2026-11-01.
+"""Rental admin plumbing for the `sewa` profile (one apartment). Set up 2026-11-01.
 
 Every WhatsApp DM that is not from an owner is routed to this profile (gateway.profile_routes in the default
 profile). This plugin:
@@ -10,7 +10,7 @@ profile). This plugin:
     two days later if the lead was warm or hot.
 WhatsApp messages from here go straight to the local Baileys bridge (127.0.0.1:3000/send), the same path the
 gateway uses. leads.py in this folder prints the leads for Cindy / the owner. What is private (the owners, the
-address, the page) is in sewa.json next to SOUL.md.
+unit, the page) is in sewa.json next to SOUL.md.
 """
 import importlib.util
 import json
@@ -36,9 +36,9 @@ HOME = Path(__file__).resolve().parents[2]                      # profiles/sewa 
 DB = HOME / "leads.db"
 FOLLOW_AFTER_S = 24 * 3600
 FOLLOW2_AFTER_S = 48 * 3600                # the day-3 nudge, warm/hot only
-FOLLOW_TEXT = ("Halo Kak, Cindy dari NestHaven Arunika (unit 1BR lantai 17) 😊 Mau cek aja, masih ada yang bisa aku bantu soal "
+FOLLOW_TEXT = ("Halo Kak, Cindy dari [[BRAND]] 😊 Mau cek aja, masih ada yang bisa aku bantu soal "
                "unitnya? Kalau mau lanjut atau survei, kabarin aja ya.")
-FOLLOW_TEXT_EN = ("Hi, Cindy here from NestHaven Arunika (the 1BR unit, 17th floor) 😊 Just checking in, anything else I can help "
+FOLLOW_TEXT_EN = ("Hi, Cindy here from [[BRAND]] 😊 Just checking in, anything else I can help "
                   "with about the unit? If you'd like to go ahead or come view it, just let me know ya.")
 STAGES = {"cold": 0, "warm": 1, "hot": 2}
 _lock = threading.Lock()
@@ -48,18 +48,21 @@ CLASSIFY_AFTER_S = 90
 
 
 def _settings():
-    """The owners as {number: name}, the address of the Sewa page and of the unit. Without the file nobody is an owner:
+    """The owners as {number: name}, the address of the Sewa page, and the unit. Without the file nobody is an owner:
     everyone is a prospect and no recap is sent."""
     try:
         saved = json.loads((HOME / "sewa.json").read_text(encoding="utf-8"))
         owners = {re.sub(r"\D", "", number): name for number, name in saved["owners"].items()}
-        return owners, saved.get("page") or "", (saved.get("unit") or {}).get("where") or ""
+        return owners, saved.get("page") or "", dict(saved.get("unit") or {})
     except Exception as e:
         log.error("sewa-leads: there are no owners, sewa.json cannot be used: %r", e)
-        return {}, "", ""
+        return {}, "", {}
 
 
-OWNERS, PAGE, ADDRESS = _settings()
+OWNERS, PAGE, _unit = _settings()
+ADDRESS, UNIT, PRICE, PEAK = (_unit.get(k) or "" for k in ("where", "name", "price", "peak"))
+UNIT = UNIT or "unit apartemen"
+BRAND = _unit.get("brand") or UNIT             # what the admin says she is from
 
 # --- abuse guard (the owners, 2026-11-01: don't burn tokens on spam, scams, injection or nonsense) ------------
 # Cheap checks run before any LLM call (owner-guard's pre_gateway_dispatch calls guard_inbound and drops the message).
@@ -83,7 +86,7 @@ INJECTION = re.compile(
     r"you\s+are\s+now|kamu\s+sekarang\s+adalah", re.I)
 
 FUNNEL_SYSTEM = """You sort WhatsApp chats between an automated rental admin ("Cindy") and a prospect for one apartment
-(Arunika Park 1BR, Kota Mandalasari; Rp380 rb/hari, Rp2,5 jt/minggu, Rp5,8 jt/bulan). Read the whole chat
+([[UNIT]]; [[HARGA]]). Read the whole chat
 and place the PROSPECT in the funnel:
 - cold: only general questions (price, facilities, location), no concrete plan, or not interested / just browsing.
 - warm: concrete interest - gives or asks about a move-in time, duration, number of people, parking, availability for
@@ -295,7 +298,7 @@ def _strike(jid, reason, text, block=False, log_text=True):
     if report:
         who = (name or "tanpa nama") + (f" (wa.me/{phone})" if phone else f" (ID {jid.split('@')[0]})")
         snippet = " ".join(text.split())[:200]
-        msg = (f"Peringatan admin sewa Arunika\n{who} {'DIBLOKIR 24 jam, pesannya tidak dibalas lagi' if blocked else 'kena peringatan; sekali lagi diblokir 24 jam'}.\n"
+        msg = (f"Peringatan admin sewa {BRAND}\n{who} {'DIBLOKIR 24 jam, pesannya tidak dibalas lagi' if blocked else 'kena peringatan; sekali lagi diblokir 24 jam'}.\n"
                f"Alasan: {reason}\nPesan: \"{snippet}\"\n\nBuka blokir atau lihat chatnya: {PAGE}")
         _report(msg)
     return blocked
@@ -324,10 +327,11 @@ _voiced = set()                      # chats whose reply was written with VOICE.
 
 
 def _fill_in(text):
-    """SOUL.md names no owner, number or address: they are private, so they come from sewa.json."""
+    """What is private is a mark in SOUL.md and in the texts here, and comes from sewa.json."""
     names, numbers = " sama ".join(OWNERS.values()), " atau ".join(f"wa.me/{n}" for n in OWNERS)
     for mark, value in (("[[ALAMAT]]", ADDRESS or "(alamat lengkapnya tanya owner)"), ("[[NAMA OWNER]]", names or "(belum diisi)"),
-                        ("[[NOMOR OWNER]]", numbers or "(belum diisi, bilang owner yang bakal hubungi)")):
+                        ("[[NOMOR OWNER]]", numbers or "(belum diisi, bilang owner yang bakal hubungi)"),
+                        ("[[BRAND]]", BRAND), ("[[UNIT]]", UNIT), ("[[HARGA]]", PRICE or "harganya di owner")):
         text = text.replace(mark, value)
     return text
 
@@ -427,7 +431,7 @@ def on_pre_llm_call(user_message=None, platform="", sender_id="", **kwargs):
     notes.append("Kalender: " + ", ".join(f"{days[time.localtime(now + i * 86400).tm_wday]} {time.strftime('%d/%m', time.localtime(now + i * 86400))}"
                                           for i in range(14)))
     peaks = _peaks()
-    notes.append("Periode PEAK (harian Rp550 rb/malam, lihat aturan nego peak): " +
+    notes.append(f"Periode PEAK ({'harian ' + PEAK + ', ' if PEAK else ''}lihat aturan nego peak): " +
                  ("; ".join(f"{p['start'][8:]}/{p['start'][5:7]}-{p['end'][8:]}/{p['end'][5:7]}/{p['end'][:4]} ({p['name']}), "
                             f"malam peak {p['nights'][0][8:]}/{p['nights'][0][5:7]} s/d {p['nights'][-1][8:]}/{p['nights'][-1][5:7]}"
                             for p in peaks) if peaks else "tidak ada dalam 4 bulan ke depan"))
@@ -477,7 +481,7 @@ def _reply_lang(jid, instr=""):
 
 
 def _peaks():
-    """Long weekends and long holidays (Rp550 rb/night), from peak.json that holidays.py refreshes monthly."""
+    """Long weekends and long holidays (the peak price), from peak.json that holidays.py refreshes monthly."""
     try:
         spec = importlib.util.spec_from_file_location("sewa_holidays", Path(__file__).with_name("holidays.py"))
         mod = importlib.util.module_from_spec(spec)
@@ -791,7 +795,7 @@ def classify(jid):
                   "\n".join(f"{new(t, r)}[{time.strftime('%d/%m %H:%M', time.localtime(t))}] {r}: {x}" for t, r, x in chat))
     judged_to = max(t for t, _, _ in chat)
     # 700 tokens cut the JSON off on long chats with many owner questions (two leads of round 5 were never judged)
-    info = ask(FUNNEL_SYSTEM, transcript, max_tokens=2500, timeout=90, schema=FUNNEL_SCHEMA)
+    info = ask(_fill_in(FUNNEL_SYSTEM), transcript, max_tokens=2500, timeout=90, schema=FUNNEL_SCHEMA)
     info["name"] = _name(info["name"])
     if locked:                               # an owner set the stage: the AI updates the facts, not the stage
         stage = old
@@ -853,7 +857,7 @@ def _owner_questions(jid, phone, name, questions):
                   (json.dumps(asked + new, ensure_ascii=False), time.time(), jid))
         _trail(c, jid, "AI", "ditanyakan ke pemilik: " + "; ".join(new))
     who = (name or "calon penyewa") + (f" (wa.me/{phone})" if phone else "")
-    text = (f"Pertanyaan dari {who} - Arunika 1BR\n" + "\n".join(f"- {q}" for q in new) +
+    text = (f"Pertanyaan dari {who} - {UNIT}\n" + "\n".join(f"- {q}" for q in new) +
             f"\n\nAdmin bilang mau dicek ke owner. Jawab langsung ke dia, atau tulis jawabannya di Arahan chat ini: {PAGE}")
     for o in OWNERS:
         send(o, text, "owner-question")
@@ -870,7 +874,7 @@ def _booking_ready(jid, phone, name, info):
     contact = f"wa.me/{phone}" if phone else f"WhatsApp ID {jid.split('@')[0]}"
     rows = [("Nama", name), ("Tanggal", info.get("bk_dates")), ("Orang", info.get("bk_people")), ("Harga", info.get("bk_price")),
             ("Tau dari", info.get("source"))]
-    text = ("BOOKING SIAP - NestHaven Arunika 1BR\n" + f"Kontak: {contact}\n" + "\n".join(f"{k}: {v}" for k, v in rows if v) +
+    text = (f"BOOKING SIAP - {UNIT}\nKontak: {contact}\n" + "\n".join(f"{k}: {v}" for k, v in rows if v) +
             "\n\nCalon udah setuju. Konfirmasi tanggal + kirim info transfer langsung ke dia, atau tulis jawabannya di "
             f"Arahan chat ini biar admin yang sampein: {PAGE}")
     for o in OWNERS:
@@ -881,7 +885,7 @@ def recap(jid, phone, name, stage, info):
     contact = f"wa.me/{phone}" if phone else f"(nomor belum kebaca, WhatsApp ID {jid.split('@')[0]})"
     rows = [("Nama", name), ("Kebutuhan", info["needs"]), ("Durasi", info["duration"]), ("Masuk", info["move_in"]),
             ("Orang", info["people"]), ("Survei", info["survey"]), ("Harga/nego", info["price_talk"]), ("Tau dari", info.get("source", ""))]
-    lines = [f"Lead {stage.upper()} - NestHaven Arunika 1BR Lt 17", f"Kontak: {contact}"]
+    lines = [f"Lead {stage.upper()} - {UNIT}", f"Kontak: {contact}"]
     lines += [f"{k}: {v}" for k, v in rows if v]
     lines += ["", info["summary"], f"Langkah: {info['next_step']}", "", "(rekap otomatis dari asisten admin)"]
     return "\n".join(lines)
@@ -940,7 +944,7 @@ def follow_up_due(now=None):
         with _lock, _db() as c:     # claim it first, so a slow send can never lead to a second one
             if c.execute(f"UPDATE leads SET {col}=? WHERE jid=? AND {col} IS NULL", (now, jid)).rowcount != 1:
                 continue
-            fallback = FOLLOW_TEXT if _lang(c, jid) == "id" else FOLLOW_TEXT_EN
+            fallback = _fill_in(FOLLOW_TEXT if _lang(c, jid) == "id" else FOLLOW_TEXT_EN)
         task = FOLLOW1_TASK if col == "followup_ts" else FOLLOW2_TASK
         parts = _compose(jid, task) or [fallback]
         if _deliver(jid, parts, "follow-up"):
@@ -1100,8 +1104,8 @@ def on_pre_gateway_dispatch(event=None, **kwargs):
 # 2026-12-25: everyone except the owners gets the rental admin, a bare "hi cindy" too. Only backlog, building
 # notices, promos/spam and a closed chat stay unanswered.
 STALE_S = 30 * 60                       # older than this when it reaches the gateway = backlog, never answered
-GATE_SYSTEM = """Kamu penyaring pesan WhatsApp untuk admin otomatis sewa SATU unit apartemen (Arunika Park 1BR lantai 17,
-Kota Mandalasari; sewa harian/mingguan/bulanan/tahunan). Putuskan apakah admin boleh membalas pesan TERBARU.
+GATE_SYSTEM = """Kamu penyaring pesan WhatsApp untuk admin otomatis sewa SATU unit apartemen ([[UNIT]];
+sewa harian/mingguan/bulanan/tahunan). Putuskan apakah admin boleh membalas pesan TERBARU.
 
 Kalau admin BELUM pernah membalas orang ini (status "belum ngobrol"):
 - reply=true untuk semua pesan yang ditulis orang ke admin: sapaan saja ("hai", "hi cindy", "halo min", "p"), tanya sewa,
@@ -1120,9 +1124,10 @@ GATE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["re
                "properties": {"reply": {"type": "boolean"}, "closed": {"type": "boolean"}, "why": {"type": "string"}}}
 # used to tell a possible renter from small talk (no 24 h follow-up after small talk)
 RENT_WORDS = re.compile(r"\b(?:sewa(?:in|an|kan)?|disewa(?:in|kan)?|nyewa|menyewa|rent|rental|apart|apartemen|apartement|apartment|unit|"
-                        r"kamar|arunika|harian|bulanan|tahunan|mingguan|per\s*(?:malam|hari|minggu|bulan)|nginep|nginap|menginap|"
+                        + "".join(word + "|" for word in re.findall(r"[a-z]{4,}", BRAND.lower())) +
+                        r"kamar|harian|bulanan|tahunan|mingguan|per\s*(?:malam|hari|minggu|bulan)|nginep|nginap|menginap|"
                         r"(?:check|cek)[\s-]?in|booking|available|kosong|ready|harga|hrg|price|survei|survey|mamikos|1\s*br|studio|"
-                        r"(?:masih|msh)\s*(?:ada|on))(?:nya|ny)?\b|空房|房间|租", re.I | re.A)     # re.A: "Arunika的" ends the word too
+                        r"(?:masih|msh)\s*(?:ada|on))(?:nya|ny)?\b|空房|房间|租", re.I | re.A)     # re.A: "unit的" ends the word too
 # may be a notice, an ad or an automatic message: the model decides, and without it these are not answered
 NOTICE_WORDS = re.compile(r"\b(?:yth|jatuh\s*tempo|pppsrs|pom|pengelola|(?:seluruh|para)\s*(?:warga|penghuni)|tagihan|promo|otp|kode\s*verifikasi|resi)\b|https?://|\*[^*\n]{12,}\*", re.I)
 
@@ -1169,7 +1174,7 @@ def gate_decide(jid, text, sent_ts=None, now=None):
     lines = "\n".join(f"[{time.strftime('%d/%m %H:%M', time.localtime(t))}] {who.get(r, r)}: {x[:600]}" for t, r, x in chat)
     prompt = f"Status: {state}\n\nObrolan sebelumnya:\n{lines or '(belum ada)'}\n\nPESAN TERBARU dari dia:\n{text[:3000]}"
     try:                                                        # 20 s: the gateway waits for this
-        d = ask(GATE_SYSTEM, prompt, max_tokens=300, timeout=20, schema=GATE_SCHEMA)
+        d = ask(_fill_in(GATE_SYSTEM), prompt, max_tokens=300, timeout=20, schema=GATE_SCHEMA)
         return bool(d["reply"]), bool(d["closed"]), str(d["why"])[:120]
     except Exception as e:
         log.warning("sewa-leads: reply gate failed for %s: %r (keyword fallback)", jid, e)

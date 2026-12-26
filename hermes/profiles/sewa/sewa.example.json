@@ -3,9 +3,11 @@
   "bot": "+62 812-0000-0003",
   "page": "https://pc.example.ts.net/sewa",
   "unit": {
-    "name": "Apartemen Contoh 1BR, lantai 10",
-    "where": "Jl. Contoh No. 1, Jakarta",
-    "price": "Rp380 rb/hari",
+    "name": "Apartemen Arunika Park 1BR, lantai 17",
+    "brand": "NestHaven Arunika",
+    "where": "Jl. Melati Harapan No. 88, Kota Mandalasari",
+    "price": "Rp380 rb/hari · Rp2,5 jt/minggu · Rp5,8 jt/bulan",
+    "peak": "Rp470 rb/malam",
     "listing": "https://example.com/unit"
   }
 }

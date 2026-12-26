@@ -16,7 +16,7 @@ import fakehermes
 from fakehermes import OTHER_LID, OTHER_OWNER, OWNER, STRANGER
 from support import ROOT, internet, wait_for
 
-ADDRESS, CONTACT = "Jl. Contoh No. 1, Jakarta", f"wa.me/{OWNER} atau wa.me/{OTHER_OWNER}"
+ADDRESS, CONTACT = "Jl. Melati Harapan No. 88, Kota Mandalasari", f"wa.me/{OWNER} atau wa.me/{OTHER_OWNER}"
 
 
 def at(hour, minute=0, day=0):
@@ -73,6 +73,14 @@ class Persona(Leads):
         text = self.leads._fill_in((self.sewa / "SOUL.md").read_text(encoding="utf-8"))
         self.assertNotIn("[[", text)
         self.assertIn("alamat lengkapnya tanya owner", text)
+        self.assertNotIn("[[", self.leads._fill_in(self.leads.FUNNEL_SYSTEM + self.leads.GATE_SYSTEM + self.leads.FOLLOW_TEXT))
+
+    def test_the_other_texts_name_the_apartment_from_the_settings(self):
+        for text, says in ((self.leads.FOLLOW_TEXT, "Cindy dari NestHaven Arunika"), (self.leads.FOLLOW_TEXT_EN, "Cindy here from NestHaven Arunika"),
+                           (self.leads.FUNNEL_SYSTEM, "1BR, lantai 17; Rp380 rb/hari"), (self.leads.GATE_SYSTEM, "1BR, lantai 17;")):
+            self.assertIn(says, self.leads._fill_in(text))
+        self.assertTrue(self.leads.RENT_WORDS.search("ini yg di Arunika ya"))
+        self.assertFalse(self.leads.RENT_WORDS.search("ini yg di Melati ya"))
 
     def test_the_voice_is_added_once(self):
         voice = (self.sewa / "VOICE.md").read_text(encoding="utf-8")
