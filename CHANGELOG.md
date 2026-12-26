@@ -1,5 +1,11 @@
 # Changelog
 
+## 26 December 2026
+
+### Changed
+
+- What the rental admin knows and how it writes are examples now, with an invented apartment. The ones in use stay outside git.
+
 ## 25 December 2026
 
 ### Added

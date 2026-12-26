@@ -8,7 +8,7 @@ This folder holds the parts that are not Hermes itself.
 | --- | --- | --- |
 | `plugins/owner-guard` | Only the owners get Cindy and her tools. Everyone else who ends up in her profile gets a short answer and no tools | `plugins` |
 | `skills/admin`, `skills/cindy` | `/admin` lets an owner try the rental admin as if they were a prospect, `/cindy` switches back | `skills` |
-| `profiles/sewa` | The rental admin: what it knows (`SOUL.md`), how it writes (`STYLE.md`, `VOICE.md`), its settings, and the plugin that keeps the leads | `profiles/sewa` |
+| `profiles/sewa` | The rental admin: what it knows (`SOUL`), how it writes (`STYLE`, `VOICE`), its settings, and the plugin that keeps the leads. The apartment in the examples is invented | `profiles/sewa` |
 | `patches` | A change to the WhatsApp part of Hermes, so that `reply_to_mode: off` works | `hermes-agent` |
 | `sim` | Tries the rental admin without WhatsApp | stays here |
 
@@ -17,11 +17,11 @@ This folder holds the parts that are not Hermes itself.
 The third column is a folder in `%LOCALAPPDATA%\hermes`.
 
 1. Copy `profiles/sewa/sewa.example.json` to `%LOCALAPPDATA%\hermes\profiles\sewa\sewa.json` and fill in the owners, the bot's number, the address of the Sewa page and the apartment. Do this first: without that file nobody is an owner, and Cindy loses her tools for everyone.
-2. Copy the folders from the table.
+2. Copy the folders from the table. Save `SOUL.example.md`, `STYLE.example.md` and `VOICE.example.md` without `.example` in the name, and describe your own apartment in them.
 3. In the settings of Hermes, send the owners' numbers to the default profile and everyone else to `sewa` (`gateway.profile_routes`).
 4. Restart the Hermes gateway.
 
-The patch has to be applied again after every update of Hermes. `sewa.json`, `leads.db` and `peak.json` hold private data and never belong in git.
+The patch has to be applied again after every update of Hermes. `sewa.json`, `SOUL.md`, `STYLE.md`, `VOICE.md`, `leads.db` and `peak.json` hold private data and never belong in git.
 
 ## How a chat goes
 

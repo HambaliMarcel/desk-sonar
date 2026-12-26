@@ -34,7 +34,8 @@ class Hermes(support.Case):
         self.sewa = home / "profiles/sewa"
         self.guard_file, self.leads_file = home / "plugins/owner-guard/__init__.py", self.sewa / "plugins/sewa-leads/__init__.py"
         shutil.copytree(support.ROOT / "hermes", home, ignore=shutil.ignore_patterns("sim", "__pycache__"))
-        shutil.copy(self.sewa / "sewa.example.json", self.sewa / "sewa.json")
+        for example in self.sewa.glob("*.example.*"):           # over the real ones, which are here on the owner's PC
+            shutil.copy(example, self.sewa / example.name.replace(".example", ""))
         self.session = {}
         modules = mock.patch.dict(sys.modules, {
             "gateway": module("gateway", __path__=[]),
