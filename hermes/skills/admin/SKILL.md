@@ -19,4 +19,4 @@ The owner-guard plugin has already recorded the switch. From the next message on
 
 Reply with exactly this, nothing else:
 
-Mode admin sewa aktif. Mulai pesan berikutnya kamu dibalas sebagai admin sewa Arunika (tanpa akses PC), dan chatnya tercatat sebagai lead tes di halaman Sewa. Ketik /cindy untuk balik.
+Mode admin sewa aktif. Mulai pesan berikutnya kamu dibalas sebagai admin sewa (tanpa akses PC), dan chatnya tercatat sebagai lead tes di halaman Sewa. Ketik /cindy untuk balik.

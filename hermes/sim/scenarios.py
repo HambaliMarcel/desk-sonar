@@ -1,4 +1,4 @@
-"""20 prospect personas for the NestHaven Arunika rental-admin simulation (2026-11-02).
+"""20 prospect personas for the rental-admin simulation (2026-11-02).
 
 Grounded in what actually happens around Indonesian rentals: DP/transfer scams and fear of them (pinhome, mamikos,
 detik), hidden costs and IPL (jendela360, OCBC), deposits not returned (literasihukum), the checklist renters are told

@@ -1,4 +1,4 @@
-"""Full-cycle simulation of the NestHaven Arunika rental admin against 20 prospect personas.
+"""Full-cycle simulation of the rental admin against 20 prospect personas.
 
 The admin side runs the live plugin (guard, context, polish, classifier) against the real leads.db, so every chat shows
 up on the Uranium Sewa page as its own lead (dummy numbers 620R00000000NN, note "SIMULASI"). Nothing reaches WhatsApp
@@ -22,8 +22,8 @@ ONLY = {int(x) for x in sys.argv[2:]}
 OUT = Path(__file__).parent / ROUND
 MAX_TURNS = 16
 
-SIM_SYSTEM = """Kamu memerankan CALON PENYEWA (bukan admin) yang chat WhatsApp ke admin sewa apartemen "NestHaven Arunika"
-(unit 1BR di Arunika Park, Kota Mandalasari). Tetap di peran, realistis kayak orang beneran di WhatsApp: singkat, typo wajar,
+SIM_SYSTEM = """Kamu memerankan CALON PENYEWA (bukan admin) yang chat WhatsApp ke admin sewa apartemen "{brand}"
+({unit}). Tetap di peran, realistis kayak orang beneran di WhatsApp: singkat, typo wajar,
 gaya sesuai persona. Jangan jelasin kalau kamu simulasi. Jangan nulis atas nama admin.
 
 Persona: {persona}
@@ -42,7 +42,7 @@ def prospect_turn(sc, convo):
     msgs = [{"role": "assistant" if who == "calon" else "user", "content": text} for who, text in convo]
     if not msgs or msgs[0]["role"] == "assistant":
         msgs.insert(0, {"role": "user", "content": "(mulai chat duluan ke admin)"})
-    return ask(SIM_SYSTEM.format(**sc), msgs, max_tokens=1500, timeout=300, schema=SIM_SCHEMA)
+    return ask(SIM_SYSTEM.format(brand=leads.BRAND, unit=leads.UNIT, **sc), msgs, max_tokens=1500, timeout=300, schema=SIM_SCHEMA)
 
 
 def run(sc):
